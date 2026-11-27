@@ -64,6 +64,10 @@ and moves nothing: renaming an existing database is always your call.
 npm test          # golden fixtures + unit tests, no Python needed
 npm run fixtures  # regenerate the golden outputs from the Python reference
 npm run context   # measure what this extension costs the model's context
+
+# more differential fuzz than the suite commits (needs the reference):
+python3 tools/oracle.py difffuzz 1 121 /tmp/df
+node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
 ```
 
 Tests are part of the product, not a dev extra: the spec's ninth principle is that a

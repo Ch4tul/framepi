@@ -182,3 +182,24 @@ O que continua em aberto, e não dá para medir aqui: o **carry** de §7.6 (chec
 foram pedidos no fim do run vêm na próxima requisição do mesmo contexto) precisa de uma
 sessão que continua rodando, e o resumo que um modelo de verdade faz de um frame que
 saiu da cauda mantida é do provedor da pessoa, não deste harness.
+
+## O custo de contexto, medido (`npm run context`)
+
+§8 dá orçamento para o bloco (quantos frames, quantas regras, quantos caracteres de
+visão), mas não escreve o outro lado da conta: o protocolo que vai em toda requisição e
+as duas ferramentas que o modelo tem diante dele. `tools/context-probe.ts` mede com o
+**estimador do próprio pi** (`estimateTokens`, chars ÷ 4) — o mesmo número contra o qual
+a compactação decide. Nesta máquina, com os fixtures:
+
+| | |
+|---|---|
+| protocolo | 407 tok, pagos em toda requisição |
+| as duas ferramentas | 473 tok (nome + descrição + schema) |
+| **fixo por requisição** | **880 tok** |
+| bloco de um pedido | 58–132 tok quando diz algo (6 de 8 pedidos) |
+| uma sessão de 13 turnos | ~12 200 tok |
+
+É o número que explica por que o protocolo é uma seção constante do system prompt (Q4) e
+não uma mensagem por turno: o fixo se paga sempre, o bloco só quando há o que dizer. Se
+o protocolo crescer, cresce 13 vezes numa sessão de 13 turnos. Medir isso é a única forma
+de o crescimento ser visível; por isso está em `npm run context` e não numa nota.
