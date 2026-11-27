@@ -255,3 +255,23 @@ indisponível (§7.8).
 
 Contra-mutação feita: trocar o conteúdo substituído por uma mensagem só com o bloco faz
 um teste grudar; fazê-lo retornar cedo e escrever outra seção faz três grudarem.
+
+## Instalar pelo `pi install` (estado medido em 2026-11-27)
+
+- **Já funciona por diretório**: `pi install ./framepi` num `PI_CODING_AGENT_DIR` à parte
+  carrega a extensão, e um pedido simples gravou um frame em
+  `<agentDir>/framepi/framepi.sqlite`. O mesmo foi testado com o **tarball desempacotado**
+  (`npm pack` → `tar xzf` → `pi install` no diretório): 21 arquivos, 58,7 kB, nenhuma
+  dependência de runtime — o host entrega o que o código importa.
+- `engines.node` estava `>=22.5`, o que era **mentira**: `node:sqlite` só existe sem flag a
+  partir de 22.13 (changelog do próprio node), e o pi pede `>=22.19.0`. Corrigido para
+  `>=22.19.0`.
+- Pra `npm publish` ainda faltam `repository`/`homepage`/`bugs` (o repositório não tem
+  remote). O nome `framepi` está **livre** no registry (consultado hoje).
+- `pi install git:github.com/<dono>/framepi` **não foi testado** — precisa do remote. E o
+  git entrega o repositório inteiro, incluindo `reference/ref104.py`: antes de tornar
+  público, conferir `LICENSE`/`AUTHORS` cobre código que não é nosso.
+- Decisão registrada: **não** pôr campo `exports` agora. O caminho que funciona é
+  `pi.extensions` apontando pro arquivo; um mapa `exports` muda a resolução do pacote e
+  teria que ser re-testado contra `pi install` antes. A cerca "só a porta da frente" fica
+  como intenção, não aplicada.

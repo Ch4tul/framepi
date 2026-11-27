@@ -44,7 +44,23 @@ lives separately as `framepi-eval`; it is evidence, not something needed to run 
 
 ## Install
 
-Not published yet. When it is:
+Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
+from 22.13 (before that it hides behind a flag), while the agent itself asks for 22.19.
+
+From a checkout — this is what is tested, and it needs nothing published:
+
+```bash
+pi install ./framepi          # and stays in settings
+pi -e ./framepi               # or try it for one run, without touching settings
+```
+
+The package declares its extension under `pi.extensions` in `package.json`, so no
+conventional `extensions/` directory is needed. What ships is 21 files (the source, the
+protocol text, README, LICENSE, CHANGELOG): no runtime dependencies of its own, since the
+agent supplies the ones it imports. Unpacking the published tarball and installing that
+directory is the same path, which is how the two are checked to agree.
+
+Not on the registry yet. When it is:
 
 ```bash
 pi install npm:framepi
