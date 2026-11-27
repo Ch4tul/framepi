@@ -29,7 +29,7 @@
   ],
   "main": "./src/pi/extension.ts",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.ts",
     "fixtures": "python3 tools/oracle.py",
     "context": "node tools/context-probe.ts"
   },
