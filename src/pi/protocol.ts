@@ -30,6 +30,6 @@ export const UNAVAILABLE = "memory unavailable right now: nothing was read or sa
 /** §7.2: the checks the last run of this context did not ask come with this request, under this head. */
 export const HELD_HEAD = "[framepi] From the last task:";
 
-/** §7.2, §7.3: what the injected message and the block inside a result are called. */
-export const RECALL_MESSAGE = "framepi-recall";
-export const CHECKPOINT_MESSAGE = "framepi-checkpoint";
+/** §7.2, §7.3: what the injected message and the block inside a result are called. They live in
+ * core (the trail reads them) and are re-exported here so the pi layer keeps one import site. */
+export { RECALL_MESSAGE, CHECKPOINT_MESSAGE } from "../core/config.ts";

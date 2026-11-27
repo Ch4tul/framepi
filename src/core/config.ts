@@ -1,4 +1,10 @@
 // The config table (§8) — one place, the same names the reference uses.
+
+/** §7.2, §7.3: the two custom messages the extension injects, named here rather than in the pi
+ * layer because the trail (core) counts them to know what the run already saw — and core cannot
+ * import from pi. One name, one place; the pi layer re-exports these. */
+export const RECALL_MESSAGE = "framepi-recall";
+export const CHECKPOINT_MESSAGE = "framepi-checkpoint";
 export const C = {
   facts: 5,
   rules: 2,

@@ -1,7 +1,7 @@
 // THE TRAIL — what the session holds, what the request asks for, and the learning checks (§7.2-7.6).
 // Ported from reference/ref104.py (in_ctx / request_focus / error_focus / derive / missed_by_request /
 // learning_checks / check_text / contexts_line). `_old_*` stayed dead in the reference and stays out here.
-import { C, CPI } from "./config.ts";
+import { CHECKPOINT_MESSAGE, C, CPI, RECALL_MESSAGE } from "./config.ts";
 import { endsOf, tokens } from "./language.ts";
 import { isExternal } from "./gate.ts";
 import type { Memory } from "./memory.ts";
@@ -71,7 +71,7 @@ export function derive(trail: TrailEntry[], ctx: string | null = null): [Set<str
   const seen = new Set<string>();
   const inContext = new Set<string>();
   t.forEach((e, k) => {
-    const came = (e.type === "custom" && ["framepi-recall", "framepi-checkpoint"].includes(e.custom ?? "")) ||
+    const came = (e.type === "custom" && [RECALL_MESSAGE, CHECKPOINT_MESSAGE].includes(e.custom ?? "")) ||
       (e.type === "tool_result" && nameOf(e) === "framepi_recall") ||
       (e.type === "tool_result" && e.origin === "error"); // error memory rides inside the failed tool's result
     if (came || (e.type === "tool_result" && nameOf(e) === "framepi_remember")) {
