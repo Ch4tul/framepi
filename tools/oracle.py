@@ -942,6 +942,79 @@ def recall_fixture():
 
 
 
+
+# ---------------------------------------------------------------- the trail and the checks (§7.2-7.6)
+def trail_fixture():
+    m = built_memory()
+    h = lambda i: m.current_hash(i)
+    T = [
+        {"id": "e1", "type": "user", "text": "the deploy failed on the staging box"},
+        {"id": "e2", "type": "tool_call", "name": "framepi_recall"},
+        {"id": "e3", "type": "tool_result", "call": "e2", "hashes": [h(30), h(15)]},
+        {"id": "e4", "type": "tool_call", "name": "bash", "command": "curl https://example.com/api"},
+        {"id": "e5", "type": "tool_result", "call": "e4", "text": "the page said: the api is down since monday"},
+        {"id": "e6", "type": "custom", "custom": "framepi-recall", "hashes": [h(34)]},
+        {"id": "e7", "type": "tool_call", "name": "framepi_remember"},
+        {"id": "e8", "type": "tool_result", "call": "e7", "hashes": [h(52)], "wrote": [h(53)]},
+        {"id": "e9", "type": "tool_call", "name": "bash", "command": "ls"},
+        {"id": "e10", "type": "tool_result", "call": "e9", "text": "build\nsrc\ntest\nnothing matched the pattern", "error": True},
+        {"id": "e11", "type": "tool_result", "call": "e9", "text": "now it builds clean"},
+        {"id": "e12", "type": "compaction", "kept": "e5"},
+        {"id": "e13", "type": "tool_call", "name": "framepi_recall"},
+        {"id": "e14", "type": "tool_result", "call": "e13", "hashes": [h(49)]},
+        {"id": "e15", "type": "user", "text": "what did the api say about the key", "ctx": "p:other"},
+        {"id": "e16", "type": "tool_result", "call": "e13", "hashes": [h(17)], "origin": "error", "ctx": "p:other"},
+        {"id": "e17", "type": "assistant", "text": "the vendor rotated the key on monday", "ctx": "p:viewer"},
+        {"id": "e18", "type": "tool_call", "name": "webfetch"},
+        {"id": "e19", "type": "tool_result", "call": "e18", "text": "external page: the vendor rotated the key"},
+    ]
+    out = {"trail": T}
+    for ctx in (None, "p:other", "p:viewer"):
+        seen, inc, tainted = R.derive(T, ctx)
+        out[f"derive:{ctx}"] = [sorted(seen), sorted(inc), tainted]
+    for user in ("the deploy failed on the staging box", "what did the api say", ""):
+        for ctx in (None, "p:other"):
+            out[f"focus:{ctx}:{user[:14]}"] = R.request_focus(user, T, ctx)
+    out["errorFocus"] = R.error_focus([e for e in T if e.get("error")])
+    out["errorFocusEmpty"] = R.error_focus([])
+    # the checkpoint: what the run did, and what its request missed
+    m.run = R.Run(project="g", session="S1", now=112 * R.DAY, user="bring the containers back online")
+    out["missed"] = R.missed_by_request(m, "docker compose up -d")
+    out["missedNoUser"] = []
+    m.run = R.Run(project="g", session="S1", now=112 * R.DAY, user="")
+    out["missedNoRun"] = R.missed_by_request(m, "docker compose up -d")
+    m.run = R.Run(project="g", session="S1", now=112 * R.DAY, user="bring the containers back online")
+    for opts in [dict(rules=[30, 15, 8], done="docker compose up -d"),
+                 dict(rules=[30, 15, 8], done="docker compose up -d", asked=["use:30", "use:15", "use:8", "missed:25"]),
+                 dict(rules=[], done="ls", failed_then_ok=True),
+                 dict(rules=[], done="ls", failed_then_ok=True, learned=True),
+                 dict(rules=[], done="", end=True, requests_since=9, calls=9, saved=False, usage_pct=90, in_cycle=False),
+                 dict(rules=[], done="", end=True, requests_since=9, calls=9, saved=True, usage_pct=90, in_cycle=True),
+                 dict(rules=[], done="", end=True, requests_since=2, calls=9, saved=False, usage_pct=90),
+                 dict(rules=[], done="", end=False, requests_since=99, calls=99, saved=False, usage_pct=99)]:
+        key = json.dumps(opts, sort_keys=True)
+        out[f"checks:{key}"] = [list(x) for x in R.learning_checks(m, opts["rules"], done=opts.get("done", ""),
+                                    failed_then_ok=opts.get("failed_then_ok", False), learned=opts.get("learned", False),
+                                    calls=opts.get("calls", 0), saved=opts.get("saved", False), usage_pct=opts.get("usage_pct", 0),
+                                    requests_since=opts.get("requests_since", 99), in_cycle=opts.get("in_cycle", False),
+                                    asked=opts.get("asked", ()), end=opts.get("end", False))]
+    lines = ["check: #30 came up in this work. Followed it?", "check: the context is nearly full: save now what must outlast it."]
+    txt, hashes = R.check_text(m, lines)
+    out["checkText"] = [txt, hashes]
+    txt0, hashes0 = R.check_text(m, [])
+    out["checkTextEmpty"] = [txt0, hashes0]
+    # a check whose own words call a rule: the checkpoint is a learning moment too (§6.5)
+    txt1, hashes1 = R.check_text(m, ["check: #34 came up in this work. Followed it?", "the containers are up: compose up again"])
+    out["checkTextRule"] = [txt1, hashes1]
+    m.set_context("p:reader", "leitor", sees=(), writes=("p:reader",), reads=("p:test",))
+    m.set_context("p:many", "muitos", sees=("g", "p:test", "p:viewer"), writes=("p:many",))
+    for proj in ("g", "p:test", "p:viewer", "p:reader", "p:many"):
+        m.run = R.Run(project=proj, session="S1", now=112 * R.DAY)
+        out[f"contexts:{proj}"] = R.contexts_line(m)
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -980,6 +1053,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "trail-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(trail_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "recall-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(recall_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "remember-golden.json.gz"), "wb") as fh:

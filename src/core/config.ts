@@ -36,3 +36,15 @@ export const C = {
   beginningsMin: 5,
   relearn: 1.1,
 } as const;
+
+/** §7.2-7.6: the numbers of the harness layer — the trail, the error memory, the checkpoint. */
+export const CPI = {
+  factsOnError: 3,
+  rulesOnError: 1,
+  errorsPerRun: 2,
+  focusMessages: 8,
+  taintWindow: 30,
+  preCompactPct: 85,
+  callsWithoutSave: 8,
+  checkpointGap: 6,
+} as const;
