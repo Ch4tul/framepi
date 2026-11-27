@@ -206,3 +206,25 @@ a compactação decide. Nesta máquina, com os fixtures:
 não uma mensagem por turno: o fixo se paga sempre, o bloco só quando há o que dizer. Se
 o protocolo crescer, cresce 13 vezes numa sessão de 13 turnos. Medir isso é a única forma
 de o crescimento ser visível; por isso está em `npm run context` e não numa nota.
+
+## O fuzz que compara, não só o que vigia
+
+Dois fuzz, um de cada tipo:
+
+- `test/fuzz.test.ts` — chamadas aleatórias no port e as garantias duras depois de cada
+  uma (TP29): o log só acresce, `check()` fica vazio, o estado em qualquer posição se
+  reproduz, aposentado não volta ativo. Garantias podem passar com o produto *errado*.
+- `test/difffuzz.test.ts` — o mesmo script aleatório rodado no ref104 e replayeia aqui,
+  comparando **cada reply, cada bloco de busca e cada linha do banco**. Oito seeds fixos
+  commitados. Varridos mais 420 seeds além destes: zero divergência.
+
+Cada seed passa por `remember`/`retire` com `in=` de vários contextos (inclusive um
+selado), edição `#n:`, run contaminado, `shown` tirados dos hashes atuais (o caminho de
+eco), `saved` pré-carregado (o limite por run) e comandos externos; no fim, `recall` com
+`as_of`, `as=` de outro contexto, filtro `when`, frame com buracos, `moment` (§6.5),
+`evoke` em forma de ponteiro (o que o handler de erro usa), e as tabelas
+`log`/`current`/`cites` com `check()` e hash/×N/confiança de cada frame visível.
+
+Para varrer mais: `python3 tools/oracle.py difffuzz 1 421 /tmp/df` e
+`node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df`. O que divergir aqui
+vira seed commitado, não teste que emudece.

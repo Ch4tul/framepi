@@ -12,7 +12,7 @@ Environment, this run:
 | Node | v24.22.3, linux x86-64 |
 | SQLite in `node:sqlite` | 3.54.1, compile option `ENABLE_FTS5` |
 | agentDir | `~/.pi/agent` (`docs/configuration.md`) |
-| probe | [`tools/p0-probe.ts`](../tools/p0-probe.ts), loaded with `pi -e ./tools/p0-probe.ts`; and [`tools/probe-compaction.ts`](../tools/probe-compaction.ts), which drives the real extension in-process through the SDK against a mock model |
+| probes | [`tools/p0-probe.ts`](../tools/p0-probe.ts), loaded with `pi -e ./tools/p0-probe.ts`; [`tools/probe-compaction.ts`](../tools/probe-compaction.ts) and [`tools/probe-carry.ts`](../tools/probe-carry.ts), which drive the real extension in-process through the SDK against a mock model — repeatable, no network, and they write only to a temp `PI_CODING_AGENT_DIR` |
 
 ## The checks
 
@@ -74,11 +74,9 @@ repository of its own. Five things observed, each in the session JSONL or the pr
 | error memory | a `bash` result with `isError: true` came back with the block **inside** its content and `details: {hashes: […], origin: "error", rules: [4]}`; because the rule was already in the request's block, it said `(already above: #4 — it matches this)` — the pointer form of §5.4, not the frame. |
 | `/framepi` | registered (`pi.getCommands()` shows `framepi`); in `--print` mode `ctx.hasUI` is false, so the one-screen report goes to stdout: file, scope (`p:585f49d63216b495`, git root printed), counts, taint, what is on. `/framepi rebuild` ran `check()`. |
 
-Two things this does not settle: the **carry** of §7.6 (checks not asked at the end of a run
-come with the next request of the same context) needs a session that keeps running, so it is
-a `--print`-invisible path; and Q10 stays per-provider — the consecutive-user-message and
-after-a-tool-result placements worked here, and the checkpoint re-checks them on the user's
-provider.
+What `--print` could not settle is settled above; what stays out of reach is Q10, which is
+per-provider: the consecutive-user-message and after-a-tool-result placements worked here,
+and the checkpoint re-checks them on the user's provider.
 
 ## Compaction, with framepi's own entries (`tools/probe-compaction.ts`)
 
@@ -103,6 +101,30 @@ the substance of a frame that fell out of the kept tail is not, and cannot be me
 That is the honest residual of Q13, and it argues for what the code already does: the trail
 comes from `getBranch()`, never from the model's messages.
 
+## The carry of §7.6 (`tools/probe-carry.ts`)
+
+This was the last open behaviour, and it was open only because of the tool used to look:
+`--print` gives one run and exits, and §7.6's carry is a check that was not asked at the end
+of a run arriving with the *next* request of the same context. A session driven turn by turn
+in one process is the same context, so the SDK can watch it.
+
+The rule is put in the database before the session starts on purpose: a rule the model just
+saved itself is `already above` and is not in use, so `use:#n` would not be asked — which is
+correct, and would measure nothing.
+
+| turn | what happened |
+|---|---|
+| 1 "the deploy on staging broke" | `before_agent_start` evoked `#1 rule(trigger=[deploy, staging], …)`; it was new to the context, so it was shown and the rule joined rules in use |
+| end of turn 1 | at `agent_settled`, the check worth asking was `use:#1`, and it was held rather than sent: `check: #1 came up in this work. Followed it? record result(parent=#ID of the branch followed, outcome=ok|fail, signal="…")` |
+| 2 "carry on with the release" | the held line came with the request, under `[framepi] From the last task:`, inside the same `custom_message` — persisted, `display: false`, and counted in `details.hashes` |
+| 3 "and again" | nothing new: the same line is not asked twice, and the held buffer was empty, so the turn carried only what the request evoked |
+
+Two things this confirms about the design rather than about pi: the held checks live in the
+extension's own state, not in the transcript (they are written into the next request only
+when that request goes out); and `agent_settled` is where a run's business ends — the check
+was produced there, after `agent_end`, which is exactly why `agent_end` could not have been
+used (Q: a retry or a queued message can still follow it).
+
 ## Not settled
 
 Q10 holds on the model in this harness, and that is the only model any of us can measure
@@ -110,6 +132,8 @@ here: whoever installs the extension runs their own provider, and a template cou
 consecutive user messages or a message after a tool result. So request memory and error
 memory use the placements confirmed above, and the §7.6 checkpoint re-checks both on the
 user's provider at install, degrading to "no block this turn" rather than failing the run
-(principle 5). The §7.6 carry still needs a session that keeps running, and a real
-provider's summary of a frame that fell out of the kept tail is outside what this harness
-can measure. Nothing else in the list is open.
+(principle 5). One thing measured here cannot be measured here: what a real model's summary
+keeps of a frame that fell out of the kept tail after compaction — the mock answers with a
+fixed line. It is the honest residual of Q13, and the code already answers it by reading the
+trail from `getBranch()` rather than from the model's messages. Nothing else in the list is
+open.
