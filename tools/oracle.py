@@ -1091,32 +1091,27 @@ if __name__ == "__main__":
         sys.exit(0 if same else 1)
     os.makedirs(os.path.dirname(FIXTURE), exist_ok=True)
     import gzip
+    # mtime=0 and no stored name: regenerating the fixtures must not dirty the tree.
+    # Without this every `python3 tools/oracle.py` run shows 12 modified files whose
+    # decoded content is byte-identical, which reads as a real change and is not.
+    def write_gz(path, obj):
+        with open(path, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as fh:
+            fh.write(json.dumps(obj, ensure_ascii=False).encode())
+
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "move-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(move_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "trail-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(trail_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "recall-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(recall_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "remember-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(remember_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "similar-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(similar_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "external-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(external_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "gate-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(gate_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "view-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(view_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "index-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(index_fixture(), ensure_ascii=False).encode())
-    with gzip.open(os.path.join(ROOT, "test", "fixtures", "ledger-golden.json.gz"), "wb") as fh:
-        fh.write(json.dumps(ledger_fixture(), ensure_ascii=False).encode())
-    with gzip.open(FRAMES, "wb") as fh:  # the frame texts are the input; gz keeps them ~10x smaller
-        fh.write(json.dumps(frames, ensure_ascii=False).encode())
-    with gzip.open(FIXTURE, "wb") as fh:
-        fh.write(json.dumps(g, ensure_ascii=False).encode())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "move-golden.json.gz"), move_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "trail-golden.json.gz"), trail_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "recall-golden.json.gz"), recall_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "remember-golden.json.gz"), remember_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "similar-golden.json.gz"), similar_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "external-golden.json.gz"), external_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "gate-golden.json.gz"), gate_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "view-golden.json.gz"), view_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "index-golden.json.gz"), index_fixture())
+    write_gz(os.path.join(ROOT, "test", "fixtures", "ledger-golden.json.gz"), ledger_fixture())
+    write_gz(FRAMES, frames)  # the frame texts are the input; gz keeps them ~10x smaller
+    write_gz(FIXTURE, g)
     print("wrote %s (%d cases) + %s (%d frames, %d tokens), unicode %s"
           % (FIXTURE, len(g["cases"]), FRAMES, frames["count"], frames["tokens"], g["unicode"]))
