@@ -266,11 +266,14 @@ um teste grudar; fazê-lo retornar cedo e escrever outra seção faz três gruda
 - `engines.node` estava `>=22.5`, o que era **mentira**: `node:sqlite` só existe sem flag a
   partir de 22.13 (changelog do próprio node), e o pi pede `>=22.19.0`. Corrigido para
   `>=22.19.0`.
-- Pra `npm publish` ainda faltam `repository`/`homepage`/`bugs` (o repositório não tem
-  remote). O nome `framepi` está **livre** no registry (consultado hoje).
-- `pi install git:github.com/<dono>/framepi` **não foi testado** — precisa do remote. E o
-  git entrega o repositório inteiro, incluindo `reference/ref104.py`: antes de tornar
-  público, conferir `LICENSE`/`AUTHORS` cobre código que não é nosso.
+- O repositório existe e é público: `github.com/Ch4tul/framepi`. `repository`, `homepage`
+  e `bugs` estão no `package.json`. O nome `framepi` continua **livre** no registry
+  (consultado de novo hoje), então `npm publish` é o passo que falta pra `pi install
+  npm:framepi` funcionar.
+- `pi install git:github.com/Ch4tul/framepi` **testado**: clona, carrega, e o modelo gravou
+  e lembrou numa sessão seguinte. O git entrega o repositório inteiro, incluindo
+  `reference/ref104.py`; `AUTHORS` declara que nada de terceiro foi copiado e o MIT cobre o
+  que é nosso — foi o que abriu caminho pra tornar público.
 - Decisão registrada: **não** pôr campo `exports` agora. O caminho que funciona é
   `pi.extensions` apontando pro arquivo; um mapa `exports` muda a resolução do pacote e
   teria que ser re-testado contra `pi install` antes. A cerca "só a porta da frente" fica

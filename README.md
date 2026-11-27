@@ -47,12 +47,16 @@ lives separately as `framepi-eval`; it is evidence, not something needed to run 
 Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
 from 22.13 (before that it hides behind a flag), while the agent itself asks for 22.19.
 
-From a checkout — this is what is tested, and it needs nothing published:
+From the repository — all three tested, none of them needs a registry:
 
 ```bash
-pi install ./framepi          # and stays in settings
-pi -e ./framepi               # or try it for one run, without touching settings
+pi install git:github.com/Ch4tul/framepi   # cloned and loaded, stays in settings
+pi install ./framepi                       # from a checkout you already have
+pi -e ./framepi                            # or try it for one run, without touching settings
 ```
+
+Installing from git carries the whole repository, which includes the Python reference this
+port is checked against (`reference/`). The npm tarball ships only what runs.
 
 The package declares its extension under `pi.extensions` in `package.json`, so no
 conventional `extensions/` directory is needed. What ships is 21 files (the source, the
