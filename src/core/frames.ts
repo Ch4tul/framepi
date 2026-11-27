@@ -245,6 +245,15 @@ export function parseItem(text: string): Item {
   return { target, body, frame: fr };
 }
 
+/**
+ * The top-level arguments of a frame **with their positions** (code-point indices), the way
+ * the reference reads them for `without_parent`/`with_parent`: the written text stays byte for
+ * byte around the argument that moves. No `clean_item` here, exactly as in the reference.
+ */
+export function parseArgs(text: string): Arg[] {
+  return new Parser([...text]).parse()[2] as Arg[];
+}
+
 export const frameOf = (text: string): Value => parseItem(text).frame;
 
 /** Relation and roles without case or accents; values exact (NFC) and strings without quotes; named args sorted. */

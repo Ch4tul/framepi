@@ -189,6 +189,77 @@ def parse_cases():
     return out
 
 
+
+# ------------------------------------------------- what a frame means (§3.2–§3.4, §5.2, §2.3)
+TERM_CASES = [
+    "went(who=Ana, to=concert, where=Recife, when=2026-03-07)",
+    "rule(trigger=[slow, lag, timeout], steps=\"1) check the index 2) re-run\")",
+    "rule(trigger=[export, [slow, lag]], steps=\"a\")",
+    "rule(trigger=slow, steps=\"a\")",
+    "branch(parent=#12, trigger=[windows], then=\"restart as admin\")",
+    "result(action=restart, outcome=FAIL, signal=\"ECONNREFUSED\", parent=#7)",
+    "x(a, b=1, c=[1, [2, 3]])",
+    "timezone(of=cdr_export, is=UTC, business=America/S\u00e3o_Paulo)",
+    "lives_in(who=Ana, where=Porto, when=2026-03..2026-05)",
+    "suppose(that=x(a=1))",
+    "said(what=\"the export runs at night and writes the file to the shared folder every monday\")",
+    "said(what=\"short one\")",
+    "went(who=#12, based_on=[#3, #4], follow=#40)",
+    "v(when=Tuesdays)",
+    "v(when=2026-02-30)",
+    "v(when=2024-02-29)",
+    "x(who=\u0e21\u0e35\u0e01\u0e34\u0e19\u0e33, note=\u6f22\u5b57\u641c\u7d22)",
+    "x(note=has a , comma)",
+    "alias(parent=#9, names=[maren, 'the ferryman'])",
+    "went()",
+    "x(a=1, rel=rel2(y=2, z=3))",
+    "x(a=1, rel(y=2, z=3))",
+]
+WHENS = ["2026", "2026-03", "2026-03-07", "2026-03-32", "2026-13", "2026-02-30", "2024-02-29",
+         "2026-03..2026-05", "..2026", "2026-03..", "Tuesdays", "", "0000", "9999-12-31", "2026-3",
+         "2026-03-01..2026-03-01"]
+FITS = [("2026-03-07", "2026-03"), ("2026-03-07", "..2026-04"), ("Ana", "ana"), ("Ana", "?"),
+        ("12", "10..20"), ("abc", "10..20"), ("x", "_"), ("2026-05", "2026-03..2026-04"),
+        ("0x10", "10..20"), ("1e2", "10..200"), ("", "..5"), ("5", "5..5"), ("2500-01-01", "..2100")]
+EXAMPLES = ["owner=Ana, due=..2026-12, status=?", "a", "a=1, b", "x=[a, b], c=2", "k=\"a, b\"",
+            " =1", "ok=1", "n='a,b', m=2"]
+DOUBLINGS = [2, 3, 6, 12, 24, 5, 9, 48]
+
+
+def term_cases():
+    out = []
+    for t in TERM_CASES:
+        fr = R.frame_of(t)
+        trig = R.trigger_conditions(fr) if R.has_trigger(fr) else []
+        out.append({
+            "in": t,
+            "roles": list(R.roles(fr).keys()),
+            "vtext": R.vtext(fr),
+            "words": R.frame_words(fr),
+            "wordsNoNames": R.frame_words(fr, False),
+            "tokens": R.frame_tokens(fr),
+            "valueTokens": R.value_tokens(fr),
+            "references": R.references(fr),
+            "citations": R.citations(fr),
+            "leaves": R.leaves(fr),
+            "kind": R.kind_of(fr),
+            "outcome": R.outcome_of(fr),
+            "parent": R.parent_of(fr),
+            "hasTrigger": R.has_trigger(fr),
+            "conds": [[[list(a) for a in c] for c in trig][0]] if False else [[list(a) for a in cond] for cond in trig],
+            "encoded": R.encode_conditions(trig),
+            "trigWords": R.trigger_words(fr) if trig else [],
+            "condWords": R.condition_words(trig),
+            "whenWords": R.when_words(fr),
+            "period": list(R.period_of(fr)) if R.period_of(fr) else None,
+            "sentenceLike": R.sentence_like(fr),
+            "withoutParent": R.without_parent(t),
+            "withParent": R.with_parent(t, 5),
+        })
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -199,6 +270,12 @@ def build():
                    "pieces": [list(p) for p in R.pieces(s)],
                    "words": R.words_of(s)} for s in cases],
         "parse": parse_cases(),
+        "terms": term_cases(),
+        "when": [list(R.parse_when(w)) if R.parse_when(w) else None for w in WHENS],
+        "whenInputs": WHENS,
+        "fits": [{"have": a, "want": b, "ok": R.value_fits(a, b)} for a, b in FITS],
+        "examples": [{"in": e, "roles": R.example_roles(e)} for e in EXAMPLES],
+        "doublings": [{"n": n, "ok": R.is_doubling(n)} for n in DOUBLINGS],
         "frames_gz": (lambda f: {"inputs": f,
                               "count": len(f),
                               "tokens": sum(len(R.tokens(s)) for s in f),
