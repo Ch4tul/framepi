@@ -1,6 +1,6 @@
 // framepi as a Pi extension (§7). The factory only registers; the database opens lazily; every hook
 // fails open: Pi goes on, the tools answer the unavailable text (spec §7.8).
-import { CONFIG_DIR_NAME, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { C, CPI } from "../core/config.ts";
 import { Ledger } from "../core/ledger.ts";
@@ -12,7 +12,7 @@ import { Recall } from "../core/recall.ts";
 import { checkText, contextsLine, derive, errorFocus, learningChecks, requestFocus } from "../core/trail.ts";
 import { framepiOf, lastId, textOf, trailOf } from "./entries.ts";
 import { HELD_HEAD, PROTOCOL, RECALL_DESCRIPTION, RECALL_MESSAGE, REMEMBER_DESCRIPTION, UNAVAILABLE } from "./protocol.ts";
-import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode } from "./scope.ts";
+import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode, strayDb } from "./scope.ts";
 
 type Core = { l: Ledger; gate: Gate; index: Index; view: View; mem: Memory; rec: Recall };
 type Held = [string, string][];
@@ -95,7 +95,7 @@ export default function framepi(pi: ExtensionAPI): void {
   const open = (): Core | null => {
     if (core) return core;
     try {
-      file = dbPath(agentDir(CONFIG_DIR_NAME));
+      file = dbPath(agentDir());
       prepareFile(file);
       const l = new Ledger(file);
       settleFileMode();
@@ -233,7 +233,7 @@ export default function framepi(pi: ExtensionAPI): void {
       };
       const k = open();
       if (!k) {
-        say(`${UNAVAILABLE}\nfile: ${file || dbPath(agentDir(CONFIG_DIR_NAME))}\n${failure}`, "error");
+        say(`${UNAVAILABLE}\nfile: ${file || dbPath(agentDir())}\n${failure}`, "error");
         return;
       }
       if (args.trim() === "rebuild") {
@@ -251,6 +251,7 @@ export default function framepi(pi: ExtensionAPI): void {
         return;
       }
       const n = (sql: string): number => Number(k.l.q1(sql) ?? 0);
+      const stray = strayDb();
       const d = derived(ctx);
       const kinds = (["fact", "rule", "experience", "result"] as const).map((x) => `${x} ${n(`SELECT count(*) FROM current WHERE kind='${x}'`)}`).join(" · ");
       const root = gitRoot(ctx.cwd);
@@ -264,6 +265,7 @@ export default function framepi(pi: ExtensionAPI): void {
           `taint: ${d.tainted ? "outside content in the last 30 messages" : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
           `on: error memory ${cfg.errorMemory ? "yes" : "no"} · checks ${cfg.checks ? "yes" : "no"} · local tools ${cfg.localTools.length}`,
           `held for the next request: ${[...held.entries()].filter(([, v]) => v.length > 0).map(([p, v]) => `${p} (${v.length})`).join(", ") || "nothing"}`,
+          stray === "" ? "" : `note: a memory at ${stray} is not this agent directory's; nothing was moved`,
           ].join("\n"));
     },
   });

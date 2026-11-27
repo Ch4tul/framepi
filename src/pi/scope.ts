@@ -4,6 +4,12 @@ import { chmodSync, existsSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
+/** pi expands a leading `~` in its own directory variable; do the same for ours. */
+const expandTilde = (p: string): string =>
+  p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p;
+
 const safeReal = (p: string): string => {
   try {
     return realpathSync(p);
@@ -29,9 +35,33 @@ export function projectScope(cwd: string): string {
   return `p:${createHash("sha256").update(root).digest("hex").slice(0, 16)}`;
 }
 
-/** `<agentDir>/framepi/framepi.sqlite` (§3.7). configDir is pi's CONFIG_DIR_NAME, not a hardcoded `.pi`. */
-export function agentDir(configDir = ".pi"): string {
-  return process.env.FRAMEPI_AGENT_DIR ?? join(homedir(), configDir, "agent");
+/**
+ * `<agentDir>/framepi/framepi.sqlite` (§3.7).
+ *
+ * The directory is pi's own, asked of pi: `getAgentDir()` is what `PI_CODING_AGENT_DIR`
+ * moves, and it is the same directory §7.8 installs the extension into
+ * (`<agentDir>/extensions/framepi/`). Resolving `homedir()/.pi/agent` by hand instead
+ * splits one user into two memories, or two profiles into one: with
+ * `PI_CODING_AGENT_DIR` set, pi reads its extensions, settings and models from there
+ * while framepi keeps writing to the default path — so every relocated profile shares
+ * a single database, and contexts the policy keeps apart end up in one file.
+ *
+ * `FRAMEPI_AGENT_DIR` still wins, so a test or a sandbox can hold its own memory.
+ */
+export function agentDir(): string {
+  const own = process.env.FRAMEPI_AGENT_DIR;
+  return own ? expandTilde(own) : getAgentDir();
+}
+
+/**
+ * A database left at the default path while the agent directory moved elsewhere. Not
+ * moved on its own (§7.8: renaming an existing database needs approval) — worth naming
+ * on the `/framepi` screen, because an empty memory next to a full one reads as amnesia.
+ */
+export function strayDb(dir = agentDir()): string {
+  const here = dbPath(dir);
+  const there = dbPath(join(homedir(), ".pi", "agent"));
+  return safeReal(dirname(here)) !== safeReal(dirname(there)) && existsSync(there) && !existsSync(here) ? there : "";
 }
 
 export function dbPath(dir = agentDir()): string {
