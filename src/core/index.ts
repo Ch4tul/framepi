@@ -1,0 +1,199 @@
+// INDEX — which rule the situation calls, what a frame is related to, what a rule scored (§5.4).
+// Ported from reference/ref104.py. The order of the reference is the order of the answer: the same
+// points must come out the same in every run, so the sort is total and does not depend on time.
+import { C } from "./config.ts";
+import { endsOf, norm, tokens } from "./language.ts";
+import { contentOf, frameOf, type Value } from "./frames.ts";
+import { conditionWords, decodeConditions, kindOf, valueTokens, type Alt } from "./terms.ts";
+import { Affixes, overlap, wordHits, type Known } from "./learn.ts";
+import type { Ledger } from "./ledger.ts";
+
+/** rules that match a situation: [(id, strong)] — strong = two or more conditions met (1.01b). */
+export type Hit = [id: number, strong: boolean];
+
+/** Python compares a tuple element by element: numbers (and bools) by value, words by spelling. */
+type Cell = string | number | boolean;
+const cmpElem = (x: Cell, y: Cell): number => {
+  if (typeof x === "number" || typeof x === "boolean") {
+    const nx = Number(x);
+    const ny = Number(y);
+    return nx === ny ? 0 : nx < ny ? -1 : 1;
+  }
+  const sx = String(x);
+  const sy = String(y);
+  return sx === sy ? 0 : sx < sy ? -1 : 1;
+};
+const isKnown = (x: unknown): x is Known => Array.isArray(x) && x.length === 4 && x[0] instanceof Map;
+
+const cmp = (a: Cell[], b: Cell[]): number => {
+  for (let k = 0; k < a.length; k++) {
+    const r = cmpElem(a[k] as Cell, b[k] as Cell);
+    if (r !== 0) return r;
+  }
+  return 0;
+};
+
+export class Index {
+  readonly ledger: Ledger;
+  readonly affixes: Affixes;
+
+  constructor(ledger: Ledger) {
+    this.ledger = ledger;
+    this.affixes = new Affixes(ledger);
+  }
+
+  /** in how many frames of the file a term appears — the rarity that makes a trigger word worth hitting. */
+  df(t: string): number {
+    return Number(this.ledger.q1("SELECT doc FROM fts_vocab WHERE term=?", t) ?? 0);
+  }
+
+  /** a MATCH expression from tokens: quotes keep FTS5 syntax out of a word that contains one. */
+  matchSql(terms: string[], op = "OR"): string {
+    return `(${terms.map((t) => `"${t}"`).join(` ${op} `)})`;
+  }
+
+  /** [(id, hash, indexed words)] of the visible frames of a kind with some of the terms, best first. */
+  byKind(terms: string[], kind: string, limit: number): { id: number; hash: string; text: string }[] {
+    const sc = this.ledger.scopes();
+    return this.ledger.db
+      .prepare(
+        `SELECT b.rowid AS id, a.hash AS hash, b.text AS text FROM fts b JOIN current a ON a.id=b.rowid
+         WHERE fts MATCH ? AND a.scope IN (${sc.map(() => "?").join(",")}) AND a.kind=?
+         ORDER BY bm25(fts) ASC, (a.scope<>?) ASC, b.rowid DESC LIMIT ?`
+      )
+      .all(this.matchSql(terms), ...(sc as never[]), kind, this.ledger.project, limit) as { id: number; hash: string; text: string }[];
+  }
+
+  countSet(terms: string[], kind: string): number {
+    const sc = this.ledger.scopes();
+    return Number(
+      this.ledger.q1(
+        `SELECT count(*) FROM fts b JOIN current a ON a.id=b.rowid WHERE fts MATCH ? AND a.scope IN (${sc.map(() => "?").join(",")}) AND a.kind=?`,
+        this.matchSql(terms, "AND"), ...sc, kind
+      ) ?? 0
+    );
+  }
+
+  /**
+   * Possible relatives of a FACT or EXPERIENCE: visible loose frames of the same kind that share some
+   * value and the relation (no value: the newest of the relation). Rules have their own — `similar`
+   * compares their triggers directly (§6.2).
+   */
+  relatives(fr: Value, sameRel = true): number[] {
+    const kind = kindOf(fr);
+    const rel = norm(fr[0] === "frame" ? fr[1] : "");
+    const terms = valueTokens(fr).slice(0, 12);
+    if (terms.length === 0) return this.ledger.loose(kind, rel, C.candidates);
+    const sc = this.ledger.scopes();
+    return (this.ledger.col(
+      `SELECT b.rowid FROM fts b JOIN current a ON a.id=b.rowid
+         WHERE fts MATCH ? AND a.scope IN (${sc.map(() => "?").join(",")}) AND a.parent=0 AND a.kind=?` +
+        (sameRel ? " AND a.rel=?" : "") + " ORDER BY bm25(fts) ASC, b.rowid DESC LIMIT ?",
+      this.matchSql(terms), ...sc, kind, ...(sameRel ? [rel] : []), C.candidates
+    ) as number[]).map(Number);
+  }
+
+  /** every trigger word of the file, with the rule count of each; and the rarity measure over them. */
+  private triggerDoc(): { rules: [number, ReturnType<typeof decodeConditions>, string, number][]; doc: Map<string, number> } {
+    const rules = this.ledger.rules();
+    const doc = new Map<string, number>();
+    for (const [, Cs] of rules) for (const w of conditionWords(Cs)) doc.set(w, (doc.get(w) ?? 0) + 1);
+    return { rules, doc };
+  }
+
+  /**
+   * Rules that match a situation, best first. With a request — any request, even "ok" or "!!!" — a
+   * rule comes back only if some of its hits are words of the request: the history (earlier messages,
+   * tool output) *completes* its hits, never starts them. Only with NO request (error memory: the
+   * error is the situation) does the focus alone decide (§5.4).
+   */
+  matchTriggers(focusTokens: string[], request: string, strength: true, known?: Known): Hit[];
+  matchTriggers(focusTokens: string[], request?: string, known?: Known): number[];
+  matchTriggers(
+    focusTokens: string[],
+    request = "",
+    strengthOrKnown?: true | Known,
+    known?: Known
+  ): number[] | Hit[] {
+    const { rules, doc } = this.triggerDoc();
+    const strength = strengthOrKnown === true;
+    const kn = known ?? (isKnown(strengthOrKnown) ? strengthOrKnown : this.affixes.get());
+    const I = (g: string): number => Math.log(1 + rules.length / ((doc.get(g) ?? 0) + 0.5));
+    const hit = wordHits(doc.keys(), focusTokens, kn);
+    const rq = tokens(endsOf(request));
+    const scopes = this.ledger.scopes();
+    const cands: (number | boolean)[][] = [];
+    for (const [i, Cs, sc] of rules) {
+      const met = Cs.map((c) => c.filter((a) => a.every((x) => hit.has(x)))).filter((m) => m.length > 0);
+      if (met.length === 0 || !scopes.includes(sc) || met.length < Math.min(C.triggerHits, Cs.length) || !this.ledger.trustedPath(i)) continue;
+      const hits = new Set<string>(met.flat(2) as string[]);
+      if (request !== "" && wordHits(hits, rq, kn).size === 0) continue; // a request without tokens starts no rule
+      // a condition weighs its rarest word met; the min is the word itself, so the order is total
+      const pts: Cell[][] = met
+        .map((m: Alt[]) => {
+          const ws = m.flat() as string[];
+          return [[...ws].sort()[0] as string, Math.max(...ws.map(I))] as Cell[];
+        })
+        .sort(cmp);
+      cands.push([-pts.reduce((s, p) => s + (p[1] as number), 0), sc !== this.ledger.project, -i, met.length >= 2]);
+    }
+    cands.sort(cmp);
+    return strength
+      ? cands.map((x) => [-(x[2] as number), x[3] as boolean] as Hit)
+      : cands.map((x) => -(x[2] as number));
+  }
+
+  /**
+   * Rules the request ALMOST matches, to name in the block's footer (ids only): a trigger of 2+
+   * conditions with one condition met by the request and another half met — a phrase of it with some
+   * of its words in the request ("bring back" / "roll back").
+   */
+  nearTriggers(request: string, skipRoots: number[] = [], known?: Known): number[] {
+    const rq = tokens(endsOf(request));
+    const kn = known ?? this.affixes.get();
+    const out: number[] = [];
+    if (rq.length === 0) return out;
+    for (const [i, Cs, sc] of this.ledger.rules()) {
+      const root = this.ledger.path(i).at(-1) as number;
+      if (Cs.length < 2 || !this.ledger.scopes().includes(sc) || skipRoots.includes(root)) continue;
+      const hit = wordHits(conditionWords(Cs), rq, kn);
+      const full = Cs.filter((c) => c.some((a) => a.every((x) => hit.has(x))));
+      const half = Cs.filter((c) => !full.includes(c) && c.some((a) => a.length > 1 && a.some((x) => hit.has(x))));
+      if (full.length > 0 && half.length > 0 && full.length + half.length >= C.triggerHits && this.ledger.trustedPath(i)) out.push(i);
+    }
+    return out;
+  }
+
+  triggerOf(i: number): string[] {
+    const enc = (this.ledger.q1("SELECT trigger FROM current WHERE id=?", i) as string | null) ?? "";
+    return conditionWords(decodeConditions(enc));
+  }
+
+  /** result children of i created after the content version of i: [(id, outcome)], ascending by id. */
+  resultsSinceVersion(i: number): { id: number; outcome: string }[] {
+    return this.ledger.db
+      .prepare("SELECT id, outcome FROM current WHERE parent=? AND kind='experience' AND id>? ORDER BY id")
+      .all(i, this.ledger.sinceOf(i)) as { id: number; outcome: string }[];
+  }
+
+  /** (ok, fail) — occasions of the results of this rule since its content version; a fail is not an ok (§4.4). */
+  score(i: number): [number, number] {
+    const ok = new Set<string>();
+    const fail = new Set<string>();
+    for (const r of this.resultsSinceVersion(i)) {
+      const into = r.outcome === "ok" ? ok : fail;
+      for (const [se, m] of this.ledger.occasions(r.id)) into.add(`${se}|${m}`);
+    }
+    return [ok.size, fail.size];
+  }
+
+  /** how much of a frame's content another frame already says (§6.2) — the reference's `overlap` on values. */
+  contentOverlap(a: Value, b: Value): number {
+    return overlap(valueTokens(a), valueTokens(b));
+  }
+
+  /** the content of a frame as the reference compares it for "same content, new version" (§2.2). */
+  static sameContent(a: string, b: string): boolean {
+    return contentOf(frameOf(a)) === contentOf(frameOf(b));
+  }
+}

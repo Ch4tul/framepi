@@ -350,6 +350,118 @@ def ledger_fixture():
 
 
 
+
+# ------------------------------------------------ the index and what the memory learned (§5.4, §3.4)
+INDEX_SCRIPT = [
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[migrate, schema], steps="1) dump the db 2) migrate 3) restore")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[slow, lag, timeout], steps="1) check the index")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[bring back, roll back], steps="1) git revert")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[falha], steps="1) tente de novo")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[folder], steps="1) ls")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": "went(who=Ana, to=concert, where=Recife, when=2026-03-07)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'fact(topic=migration, says="the migration of the migrated table during migrating")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'fact(topic=test, says="tests test tested testing tester")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'fact(topic=closing, says="closed closer closing close")'},
+    {"op": 0, "target": 0, "scope": "p:test", "external": 0, "day": 100, "text": 'fact(topic=falha, says="falha falhou falhe")'},
+    # a rule with multi-word alternatives: it can be HALF matched, which is what near_triggers names (§5.4)
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[["alpha beta"], ["gamma delta"], echo], steps="1) nada")'},
+    # results of rule #2, on different days, so the score has two occasions of one and none of the other
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 101, "text": "result(action=restart, outcome=ok, parent=#2)"},
+    # two results of the same rule on the same day: one occasion, not two (§4.2)
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 103, "text": "result(action=restart, outcome=ok, parent=#2, where=node1)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 103, "text": "result(action=restart, outcome=ok, parent=#2, where=node2)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 102, "text": 'result(action=restart, outcome=fail, parent=#2)'},
+]
+
+INDEX_CASES = [
+    {"focus": "migrate the db schema", "request": ""},
+    {"focus": "migrate the db schema", "request": "migrate the schema"},
+    {"focus": "slow lag", "request": ""},
+    {"focus": "timeout", "request": ""},
+    {"focus": "bring back the file", "request": "ok"},
+    {"focus": "bring back the file", "request": ""},
+    {"focus": "the tests tested the migration of the folder", "request": ""},
+    {"focus": "falha no deploy", "request": ""},
+    {"focus": "", "request": "migrate"},
+    {"focus": "alpha delta echo", "request": ""},
+    {"focus": "alpha beta gamma delta echo", "request": ""},
+    {"focus": "the alpha beta phrase", "request": "say alpha beta"},
+]
+
+NEAR_CASES = ["can you roll it back", "alpha delta echo", "alpha and beta", "migrate", "", "!!!", "the folder and the falha"]
+
+# does the memory find the same word again? (§3.4) — spaced scripts, unspaced ones, and COLD
+WORD_HITS = [
+    {"G": ["migrate", "migrated", "migration", "test", "tests", "closing", "falha", "falhou", "folder"],
+     "R": ["migrating", "tested", "test", "closed", "falhe", "folders"]},
+    {"G": ["migrate", "migrated", "test", "tests"], "R": ["migrating", "test"], "cold": True},
+    {"G": ["\u0e21\u0e32\u0e23\u0e28\u0e31\u0e15\u0e23\u0e4c", "\u0e23\u0e32\u0e04\u0e32"], "R": ["\u0e23\u0e32\u0e04\u0e32\u0e2a\u0e39\u0e07"]},
+    {"G": ["\u5e02\u5834", "\u5e02\u5834\u4fa1\u683c"], "R": ["\u4e00\u500b\u5e02\u5834\u4fa1\u683c\u306e"]},
+    {"G": ["\u5e02\u5834"], "R": ["\u4fa1\u683c"]},
+    {"G": ["a"], "R": ["abc", "zzz"]},
+    {"G": ["slow", "lag"], "R": []},
+]
+
+
+def index_fixture():
+    m = R.Memory(":memory:")
+    m.run = R.Run(project="p:aaaa", session="S1", now=100 * R.DAY)
+    for st in INDEX_SCRIPT:
+        m.run = R.Run(project=m.run.project, session=m.run.session, now=st["day"] * R.DAY)
+        ledger_apply(m, st)
+    m.run = R.Run(project="p:aaaa", session="S1", now=104 * R.DAY)
+    kn = m.known()
+    E, eb, B, bb = kn
+    pairs = [("tests", "testing"), ("test", "tests"), ("migrate", "migrated"), ("migrate", "migration"),
+             ("falha", "falhou"), ("closed", "closing"), ("close", "closed"), ("folder", "folders"),
+             ("slow", "slug"), ("schema", "schemes"), ("ok", "ok"), ("a1", "a2")]
+    out = {
+        "script": INDEX_SCRIPT,
+        "vocab": [list(r) for r in m.c.execute("SELECT term, doc FROM fts_vocab ORDER BY term")],
+        "affixes": {"E": [[list(k), v] for k, v in sorted(E.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[1]))],
+                    "eb": eb,
+                    "B": [[list(k), v] for k, v in sorted(B.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[1]))],
+                    "bb": [[k, v] for k, v in sorted(bb.items())]},
+        "sameWord": [[a, b, R.same_word(a, b, kn), R.same_word(a, b)] for a, b in pairs],
+        "cases": [],
+        "near": [],
+        "df": {t: m.df(t) for t in ["migrate", "schema", "slow", "tests", "falha", "zzz"]},
+        "rules": [[i, g, sc, p] for i, g, sc, p in m.rules()],
+        "triggerOf": {str(i): m.trigger_of(i) for i in (2, 3, 4)},
+        "resultsSince": {str(i): [list(r) for r in m.results_since_version(i)] for i in (2, 3)},
+        "score": {str(i): list(m.score(i)) for i in (2, 3, 4)},
+        "byKind": [list(r) for r in m.by_kind(["migrate", "schema"], "rule", 5)],
+        "countSet": [m.count_set(["migrate", "schema"], "rule"), m.count_set(["slow", "lag"], "rule"), m.count_set(["zzz"], "rule")],
+        "relatives": [],
+        "matchSql": [m._match(["a", "b"]), m._match(["a", "b"], "AND"), m._match([])],
+        "trusted": {str(i): m.trusted(i) for i in (1, 2, 6, 10)},
+        "trustedPath": {str(i): m.trusted_path(i) for i in (2, 11)},
+    }
+    allw = sorted({w for _, g, _, _ in m.rules() for w in R.condition_words(g)})
+    for c in INDEX_CASES:
+        toks = R.tokens(R.ends_of(c["focus"]))
+        out["cases"].append({
+            "focus": c["focus"], "request": c["request"], "tokens": toks,
+            "ids": m.match_triggers(toks, c["request"]),
+            "strength": [list(x) for x in m.match_triggers(toks, c["request"], True)],
+            "hits": sorted(R.word_hits(allw, toks, kn)),
+        })
+    out["wordHits"] = []
+    for c in WORD_HITS:
+        out["wordHits"].append({"G": c["G"], "R": c["R"],
+                                "known": sorted(R.word_hits(c["G"], c["R"], kn)),
+                                "cold": sorted(R.word_hits(c["G"], c["R"]))})
+    for q in NEAR_CASES:
+        out["near"].append({"request": q, "ids": m.near_triggers(q), "skip": m.near_triggers(q, [2])})
+    for text in ['fact(topic=migration, says="the migration of the migrated table")',
+                 'went(who=Ana, to=concert, where=Recife, when=2026-03-07)',
+                 'rule(trigger=[slow, lag], steps="1) check the index")']:
+        fr = R.frame_of(text)
+        out["relatives"].append({"text": text, "same": m.relatives(fr), "any": m.relatives(fr, False)})
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -388,6 +500,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "index-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(index_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "ledger-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(ledger_fixture(), ensure_ascii=False).encode())
     with gzip.open(FRAMES, "wb") as fh:  # the frame texts are the input; gz keeps them ~10x smaller

@@ -90,12 +90,12 @@ export class Ledger {
     this.db.close();
   }
 
-  private q1(sql: string, ...a: (string | number)[]): unknown {
+  q1(sql: string, ...a: (string | number)[]): unknown {
     const r = this.db.prepare(sql).get(...(a as never[])) as Record<string, unknown> | undefined;
     return r === undefined ? null : Object.values(r)[0];
   }
 
-  private col(sql: string, ...a: (string | number)[]): (string | number)[] {
+  col(sql: string, ...a: (string | number)[]): (string | number)[] {
     return this.db.prepare(sql).all(...(a as never[])).map((r) => Object.values(r)[0] as string | number);
   }
 

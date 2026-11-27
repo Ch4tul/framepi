@@ -7,7 +7,9 @@
 // test/language.test.ts ("Unicode version drift").
 
 /** §8 constants used by this file. */
-export const END_CHARS = 600;
+import { C } from "./config.ts";
+
+export const END_CHARS = C.endChars;
 
 const RE_MARK = /\p{M}/u;
 const RE_LETTER = /\p{L}/u;
@@ -136,4 +138,67 @@ export function endsOf(t: string, n: number = END_CHARS): string {
 /** the tokens of s: words_of without repeats, at most `limit` (§3.3). */
 export function tokens(s: string, limit = 200, short = true, whole = false): string[] {
   return [...new Set(wordsOf(s, short, whole))].slice(0, limit);
+}
+
+// ── morphology of the memory's own words (§3.3, §3.4) ────────────────────────────────────────
+
+/** \p{N}, as in the tokenizer: a word with a digit in it decides nothing about endings. */
+export function hasDigit(w: string): boolean {
+  return [...w].some((c) => /\p{N}/u.test(c));
+}
+
+/** how many letters a and b share from the start. */
+export function commonStart(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  let k = 0;
+  while (k < n && a[k] === b[k]) k++;
+  return k;
+}
+
+/** what is left of two words after their common start, as an unordered pair: (migrate, migration) -> ('e','ion'). */
+export function endings(a: string, b: string): [string, string] {
+  const n = commonStart(a, b);
+  return [a.slice(n), b.slice(n)].sort() as [string, string];
+}
+
+/**
+ * How many STEMS share each pair of endings. A start of 4+ letters shares (x, y) when s+x and s+y are
+ * both words and x, y begin differently. A pair cannot be shared by more stems than there are words
+ * ending with each side, so endings of fewer than `least` words are not paired at all.
+ */
+export function pairCounts(words: string[], least = 1): Map<string, number> {
+  const S = C.sameStart;
+  const ends = new Map<string, number>();
+  const by = new Map<string, string[]>();
+  for (const w of words) for (let n = S; n <= w.length; n++) {
+    const e = w.slice(n);
+    ends.set(e, (ends.get(e) ?? 0) + 1);
+  }
+  for (const w of words) for (let n = S; n <= w.length; n++) {
+    const e = w.slice(n);
+    if ((ends.get(e) ?? 0) >= least) by.set(w.slice(0, n), [...(by.get(w.slice(0, n)) ?? []), e]);
+  }
+  const E = new Map<string, number>();
+  for (const xs of by.values()) {
+    for (let k = 0; k < xs.length; k++) {
+      for (let j = k + 1; j < xs.length; j++) {
+        const x = xs[k] as string;
+        const y = xs[j] as string;
+        if (x[0] !== y[0]) {
+          const key = [x, y].sort().join("\t");
+          E.set(key, (E.get(key) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  return E;
+}
+
+/**
+ * The Unicode region of a letter: Latin is one (as in norm), every other script its block of 256 code
+ * points, a Korean syllable by its first jamo. Words of different alphabets never share a core of 4
+ * letters, so they never make a pair together.
+ */
+export function alphabet(c: string): number {
+  return c < "\u0250" ? 0 : (c.normalize("NFD").codePointAt(0) as number) >> 8;
 }

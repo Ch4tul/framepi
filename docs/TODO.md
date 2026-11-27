@@ -11,13 +11,31 @@
 | 2 | `docs/PI-API-CHECK.md` | **feito** — 18 perguntas, todas medidas, com a versão do pi (1.6.1), do node (24.22.3) e do SQLite (3.54.1) em que foram medidas. Q10 medido neste harness (`pi -e`); §5 traz a limitação do `.jsonl` de sessão ser por processo |
 | 3 | `src/core/language.ts` | **feito** — 1403 tokens + 378 casos de norm + 10 frames + 8 casos de hash, todos batidos contra `reference/ref104.py` |
 | 4 | `src/core/frames.ts`, `terms.ts`, `ledger.ts` | **feito** (passo 4a+4b) — gramática/forma canônica/hash (88 casos), termos do frame (20 frames + round-trip das condições), ledger (10 passos, `current`/`cites`/`fts`/`fts_vocab`, `as_of`, imutabilidade, `check`/`rebuild`) |
-| 5 | `src/core/index.ts` | **próximo** — `match_triggers`/`score` (§5.4), `plan`/`task` (§5.5), `expand` (§5.6), busca FTS5 com `build_query` (§5.8) |
+| 5a | `src/core/learn.ts`, `src/core/index.ts`, `src/core/config.ts` | **feito** — morfologia aprendida (`learn_affixes`/`same_word`/`word_hits`), gatilhos (`match_triggers`, `near_triggers`), `score`, `by_kind`/`count_set`/`relatives`, `df`, `_match` — 8 casos novos batidos contra ref104 (32/32) |
+| 5b | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5), `expand` (§5.6), `render`/`marks`/`below` (§5.7) |
 | 6 | `src/core/gate.ts` | A — `C`, `RISKS`, `risk_of`, `external_of`, `said_by_user`, `frame_risk`, `refused`, `same_path` (a path de *content*, não de role — §4.7), `similar`, `pattern` |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
 | 9 | `src/core/memory.ts` | A — o `remember` inteiro: `check_body`, gate, `replies`, `ask`, `resolve`, `forget`, cascade de aposentação, `occasions`/`N`/`trusted`/`last_seen` |
 | 10 | `src/pi/extension.ts` | A — ferramentas, os cinco hooks, `on_settled`, o checkpoint de `request-frames` (Q10/Q11) |
 | 11 | `docs/hf-dataset/` | A (fase B) — gerar o corpus de 1500 frames com a lista de anti-exemplos |
+
+## O passo 5b já sabe (medido no fixture de 5a)
+
+- **`near_triggers` só dispara com alternativa de várias palavras.** `trigger=[a, b]` vira uma
+  condição com alternativas de UMA palavra cada; `half` exige `len(alt) > 1`. O que produz
+  alternativa de duas palavras é a **string** dentro da lista aninhada:
+  `trigger=[["alpha beta"], ["gamma delta"], echo]`. Foi assim que o fixture conseguiu o caso
+  "quase": `alpha delta echo` não casa (#11 tem 3 condições, 1 cheia < `triggerHits`) mas aparece
+  em `near`. Isso é o rodapé do bloco (§5.4), não um match.
+- **Aprendizado tem de comprar alguma coisa:** `closed/closing` é `False` para memória fria e
+  `True` depois de aprender. `test/tests` já é `True` frio (regra dos 2/3 do começo comum).
+  `falha/falhou` é `True` pelos **começos** (`bb` do alfabeto latino = 5). Então o teste exige
+  que exista par que só o aprendido liga.
+- **Rasgo de script:** `unspaced` é Thai/Lao/Myanmar/Khmer/kana/Han. **Árabe e hebraico são
+  espaçados** — aspas de caso com `مكتب`/`כתב` não exercitam o ramo de pares; com `ราคา` e `市場`
+  exercitam (`market` achado dentro de `一個市場価格の` pelo ramo de pares).
+- **`loose` usa `C.candidates`** — `src/core/config.ts` nasceu, a tabela inteira do §8 está lá.
 
 ## O que o passo 5 responde antes de escrever linha
 
