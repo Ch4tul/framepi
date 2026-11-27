@@ -5,7 +5,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { norm } from "./language.ts";
 import { FrameError, contentOf, frameOf, hashOf } from "./frames.ts";
-import { citations, decodeConditions, encodeConditions, frameWords, hasTrigger, kindOf, outcomeOf, parentId, periodOf, triggerConditions } from "./terms.ts";
+import { citations, decodeConditions, diff, encodeConditions, frameWords, hasTrigger, kindOf, outcomeOf, parentId, periodOf, triggerConditions } from "./terms.ts";
 import type { Conditions } from "./terms.ts";
 import type { Value } from "./frames.ts";
 
@@ -60,6 +60,8 @@ export class Ledger {
   session = "S1";
   /** set only while reading as another context (§5.5): the marks of a frame of that context lose their bracket. */
   viewer: string | null = null;
+  /** the log position a call started at (§6.1: a frame this call wrote is not "already there") */
+  p0 = 0;
   /** the ids the last render printed — what the block the model saw was made of (§5.7) */
   printed: number[] = [];
   now = 100 * DAY;
@@ -398,6 +400,24 @@ export class Ledger {
   }
 
   /** every frame with a trigger: [(id, conditions, scope, parent)] — rules are few, so they are matched in memory (§5.4). */
+  /** paths where the AI already edited frames of the relation (their last two versions differ only there). */
+  editedPaths(rel: string, limit = 30): Set<string> {
+    const sc = this.scopes();
+    const out = new Set<string>();
+    const ids = (this.col(
+      `SELECT a.id FROM current a WHERE a.rel=? AND a.scope IN (${sc.map(() => "?").join(",")})` +
+      " AND (SELECT count(*) FROM log l WHERE l.id=a.id AND l.op=0) > 1 ORDER BY a.id DESC LIMIT ?",
+      rel, ...sc, limit
+    ) as number[]).map(Number);
+    for (const i of ids) {
+      const t = this.db.prepare("SELECT text FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 2").all(i) as { text: string }[];
+      if (t.length < 2) continue;
+      const d = diff(frameOf(t[0]!.text), frameOf(t[1]!.text));
+      if (d.length === 1) out.add(d[0] as string);
+    }
+    return out;
+  }
+
   rules(): [number, Conditions, string, number][] {
     return (this.db.prepare("SELECT id, trigger, scope, parent FROM current WHERE kind='rule' ORDER BY id").all() as
       { id: number; trigger: string; scope: string; parent: number }[]).map(

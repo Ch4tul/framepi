@@ -13,7 +13,8 @@ Corpus rules, and why:
     ship different Unicode versions, and an unassigned codepoint is normalised differently by
     each. Real text has none of them; see test/language.test.ts "Unicode version drift".
 """
-import json, os, random, sys, unicodedata
+import json
+import random, os, random, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -610,6 +611,125 @@ def external_fixture():
 
 
 
+
+# ------------------------------ what a new frame would duplicate (§6.1, §6.3, §6.4) — a wide sweep
+SIMILAR_EDITS = ['note(says="the port was closed")',
+               'went(who=Ana, to=concert, where=Recife)',
+               'fact(topic=deploy, note="make deploy then verify")']
+SIMILAR_EDITS_NEW = ['note(says="the port stays closed")',
+                     'went(who=Ana, to=concert, where=Porto)',
+                     'fact(topic=deploy, note="make deploy then verify twice")']
+
+SIMILAR_RULE = [
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[slow, lag], steps="1) check the index")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 101, "text": "result(action=index, outcome=fail, parent=#1, where=n1)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 102, "text": "result(action=index, outcome=fail, parent=#1, where=n2)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 103, "text": "result(action=index, outcome=ok, parent=#1, where=n3)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 104, "text": "result(action=index, outcome=fail, parent=#1, where=n4)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 105, "text": "result(action=index, outcome=fail, parent=#1, where=n5)"},
+]
+
+
+
+def mutate(t):
+    """the last quoted value, one letter off; or the last atom."""
+    if '"' in t:
+        i = t.rindex('"'); j = t.rindex('"', 0, i); seg = t[j + 1:i]
+        return t[:j + 1] + ((seg[:-1] + "z") if len(seg) > 1 else "z") + t[i:]
+    return t[:-1] + "z)"
+
+
+def probes_for(seed):
+    """what a save would be asked about, next to what the file already holds: the same thing said
+    again, spelled differently, with one value changed, under another relation, and with a nearby trigger."""
+    out = []
+    for t in seed:
+        fr = R.frame_of(t)
+        out.append(t)                                              # the same content: the scope
+        out.append(t.upper())                                      # another spelling of it
+        out.append(mutate(t))                                      # one value differs
+        out.append("othername" + t[t.index("("):])                 # the same thing under a relation the file has not got
+        if R.has_trigger(fr):
+            out.append(R.without_parent(t).replace("]", ", nearz]", 1) if "[" in t else t)
+            out.append(R.without_parent(t).replace("]", ", nearz]", 1).replace("rule(", "rule(parent=#1, ") if "[" in t else t)
+    return [t for t in out if t and not R.parent_of(R.frame_of(t))] if out else out
+
+
+
+def similar_fixture():
+    rng = random.Random(20260810)
+    good = []
+    for t in frames_corpus(rng, 1200):
+        try:
+            fr = R.frame_of(t)
+        except R.FrameError:
+            continue
+        if R.parent_of(fr) or len(t) > 140 or not R.value_tokens(fr) or "(" not in t:
+            continue
+        good.append(t)
+    TRIGGERS = ['rule(trigger=[slow query, lag], steps="1) look at it")',
+                'rule(trigger=[deploy, staging], steps="2) ship it")',
+                'rule(trigger=[migrate, schema], steps="3) dump it")']
+    uniq, seen_h = [], set()
+    for t in good:                                  # the seed cannot hold two frames with the same hash
+        h = R.hash_of("g", R.frame_of(t))
+        if h in seen_h: continue
+        seen_h.add(h); uniq.append(t)
+    seed, probe = uniq[:70], uniq[70:420]
+    m = R.Memory(":memory:")
+    m.run = R.Run(project="g", session="S1", now=100 * R.DAY)
+    ins = []
+
+    def save(scope, text, target=0):
+        ins.append({"scope": scope, "text": text, "target": target, "day": m.run.now // R.DAY})
+        return ledger_apply(m, {"op": 0, "target": target, "scope": scope, "external": 0, "text": text})
+
+    edited = []
+    for k, t in enumerate(SIMILAR_EDITS):
+        st = {"op": 0, "target": 0, "scope": "g", "external": 0, "text": t}
+        m.run = R.Run(project="g", session="S1", now=100 * R.DAY)
+        a = save("g", t)
+        if SIMILAR_EDITS_NEW[k] is not None:
+            m.run = R.Run(project="g", session="S1", now=101 * R.DAY)
+            b = save("g", SIMILAR_EDITS_NEW[k], a["id"])
+            edited.append({"id": a["id"], "to": SIMILAR_EDITS_NEW[k], "since": b["since"]})
+    cross = []
+    for t in seed:
+        m.run = R.Run(project="g", session="S1", now=102 * R.DAY)
+        save("g", t)
+        if t is seed[0] or t is seed[5] or t is seed[11]:      # the same content in another context: a different hash
+            cross.append(t)
+            m.run = R.Run(project="g", session="S1", now=102 * R.DAY)
+            save("p:test", t)
+    for st in SIMILAR_RULE:
+        m.run = R.Run(project="g", session="S1", now=st["day"] * R.DAY)
+        save(st["scope"], st["text"])
+    for t in TRIGGERS:
+        save("g", t)
+    seed = TRIGGERS + seed
+    probe = probes_for(seed) + [t for t in probes_for(TRIGGERS) if R.has_trigger(R.frame_of(t))]
+    rels = sorted({R.norm(R.frame_of(t)[1]) for t in seed} | {R.norm(R.frame_of(t)[1]) for t in SIMILAR_EDITS})
+    out = {"seed": seed, "probe": probe, "rels": rels, "edited": edited, "cross": cross, "inserts": ins, "edits": SIMILAR_EDITS, "editsNew": SIMILAR_EDITS_NEW,
+           "editedPaths": {r: sorted(m.edited_paths(r)) for r in rels},
+           "similar": [], "pattern": [], "review": []}
+    m._P0 = m.q1("SELECT max(pos) FROM log")
+    out["p0"] = m._P0
+    for t in probe:
+        out["similar"].append([t, m.similar(R.frame_of(t))])
+    m._P0 = 0
+    out["similarCold"] = [[t, m.similar(R.frame_of(t))] for t in probe[:200]]
+    m._P0 = out["p0"]
+    for t in probe[:220]:
+        out["pattern"].append([t, m.pattern(R.frame_of(t))])
+    rule = 1
+    for before in [(0, 0), (0, 2), (1, 3), (1, 4), (0, 4), (5, 4)]:
+        out["review"].append([list(before), list(m.review(rule, tuple(before))) if m.review(rule, tuple(before)) else []])
+    out["score"] = list(m.score(rule))
+    out["resultsSince"] = [list(r) for r in m.results_since_version(rule)]
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -648,6 +768,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "similar-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(similar_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "external-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(external_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "gate-golden.json.gz"), "wb") as fh:

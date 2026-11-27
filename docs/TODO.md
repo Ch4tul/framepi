@@ -16,7 +16,8 @@
 | 5c | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5) |
 | 6a | `src/core/gate.ts` | **feito** — `RISKS`/`risk_of` (11 padrões, primeiro vence, `i`), `said_by_user` (frase que é pergunta não vale), `risk` (só com gatilho ou pai), `external_of`, `refused`; 5 casos × (25 riscos, 42 said, 24 external, 8 refused) = 42/42 |
 | 6b | `src/core/gate.ts` (`program`/`bash_external`/`is_external`) | **feito** — 18 `program`, 33 `bash_external`, 11 `is_external` batidos; loopback local, `localhost.evil.com` **externo**, `systemctl restart ssh`/`/srv/ftp`/`ssh-keygen` locais, `--service HTTPS` externo (o programa é `https`) — 47/47 |
-| 6c | `src/core/gate.ts` (resto) | A — `same_path` (§4.7), `similar`, `pattern` (ref104 715-800) |
+| 6c | `index.ts`: `similar`, `pattern`, `review`; `ledger.ts`: `editedPaths`, `p0` | **feito** — 310 probes de `similar` (4 ramos: `the scope`, `the spelling`, caminho, `the relation`, gatilho), 220 de `pattern`, `review` com dobra de falhas, `editedPaths`, `p0` — **52/52** |
+| 6d | `index.ts` | A — `same_path` (§4.7: a path de *content*, não de role) |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
 | 9 | `src/core/memory.ts` | A — o `remember` inteiro: `check_body`, gate, `replies`, `ask`, `resolve`, `forget`, cascade de aposentação, `occasions`/`N`/`trusted`/`last_seen` |
@@ -69,6 +70,10 @@
   config ← language ← frames ← terms ← ledger ← learn ← index ← view).
 
 ## Handoff — o que falta e onde está no ref104 (linha aproximada)
+> `similar`/`pattern`/`review` foram. O fixture `similar-golden` traz `inserts` (a sequência de
+> gravações, com escopo/texto/alvo/dia) — o replay em TS não reimplementa a ordem, ele obedece.
+> Lição: quando o fixture tem ordem, dumping da ordem > reconstrução no teste.
+
 
 Nada disto precisa de decisão humana; é só trabalho. Para retomar: `cd /root/framepi`,
 `npm test` (47/47), `npx tsc --noEmit`, `python3 tools/oracle.py` (regera os 5 fixtures).
