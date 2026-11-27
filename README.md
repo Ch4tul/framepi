@@ -51,7 +51,12 @@ pi install npm:framepi
 ```
 
 Memory is written to `<agentDir>/framepi/framepi.sqlite` — a plain SQLite file you can
-open with `sqlite3`, checkpoint before copying, and export.
+open with `sqlite3`, checkpoint before copying, and export. `<agentDir>` is pi's own
+directory, so `PI_CODING_AGENT_DIR` moves it along with everything else pi reads from
+there; `FRAMEPI_AGENT_DIR` overrides just the memory. Two agent directories mean two
+memories on purpose — that is what keeps one profile's contexts out of another's log.
+If the directory moved and a memory stayed behind at the old path, `/framepi` names it
+and moves nothing: renaming an existing database is always your call.
 
 ## Development
 

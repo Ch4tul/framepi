@@ -153,3 +153,32 @@ Confirmado empírico neste harness: um `tool_result` de `isError:true` pode ser 
 o resultado **substituído**. Ou seja: memória de erro é possível. Mas o `getBranch()` mostra o
 `customType` — uma leitura posterior sabe o que viu. E há uma limitação nova no P0 §5: o `.jsonl` de
 sessão é por processo, então o estado da extensão precisa viver no SQLite nosso, não no transcript.
+
+## O que o harness entrega, e onde isso foi medido
+
+Dois probes, os dois reproduzíveis sem rede:
+
+- `tools/p0-probe.ts` — carregado com `pi -e`, responde as perguntas do P0 §7.9 na
+  extensão real.
+- `tools/probe-compaction.ts` — SDK em processo (`createAgentSession` +
+  `DefaultResourceLoader` + `SessionManager`) com a extensão do framepi e um modelo
+  Anthropic falso em SSE. É o que fecha Q6 e Q13 (ver `docs/PI-API-CHECK.md`).
+
+Coisas que só se descobrem assim e que hoje estão no código:
+
+- **`agent_end` não é fim de turno.** A doc é explícita: depois dele podem vir retry,
+  recuperação, retry de compactação ou mensagem na fila. A fronteira é
+  `agent_settled`. Quem gravasse o turno em `agent_end` gravaria um turno que depois
+  muda de forma.
+- **`PI_CODING_AGENT_DIR` move o `agentDir`; o framepi ignorava.** A memória continuava
+  em `~/.pi/agent/framepi`, então perfis relocados dividiam um banco — os contextos que
+  §3.6 separa iam para o mesmo log. Agora `scope.ts` pergunta `getAgentDir()`;
+  `FRAMEPI_AGENT_DIR` continua vencendo para teste. Está em `test/scope.test.ts`.
+- **Compactar dentro de um turno é possível**, e o corte pode cair exatamente sobre uma
+  `custom_message` do framepi. A trilha se lê de `getBranch()`, nunca de
+  `session.messages`, por isso.
+
+O que continua em aberto, e não dá para medir aqui: o **carry** de §7.6 (checks que não
+foram pedidos no fim do run vêm na próxima requisição do mesmo contexto) precisa de uma
+sessão que continua rodando, e o resumo que um modelo de verdade faz de um frame que
+saiu da cauda mantida é do provedor da pessoa, não deste harness.
