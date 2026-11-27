@@ -62,6 +62,18 @@ export class Ledger {
   viewer: string | null = null;
   /** the log position a call started at (§6.1: a frame this call wrote is not "already there") */
   p0 = 0;
+  /** hashes the model was shown this run: rereading what was shown is not evidence (§4.2) */
+  shown: string[] = [];
+  /** frames this run saved (C.perRun) */
+  saved = 0;
+  /** rules already healed this run (§6.1) */
+  healed = new Set<number>();
+  /** the run learned something: it saved a lesson, a result or a rule (§7.3) */
+  learned = false;
+  /** the commands of this run, for `literal` (§6.1) */
+  commands: string[] = [];
+  /** hashes this call wrote */
+  wrote: string[] = [];
   /** the ids the last render printed — what the block the model saw was made of (§5.7) */
   printed: number[] = [];
   now = 100 * DAY;

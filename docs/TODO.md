@@ -13,14 +13,14 @@
 | 4 | `src/core/frames.ts`, `terms.ts`, `ledger.ts` | **feito** (passo 4a+4b) — gramática/forma canônica/hash (88 casos), termos do frame (20 frames + round-trip das condições), ledger (10 passos, `current`/`cites`/`fts`/`fts_vocab`, `as_of`, imutabilidade, `check`/`rebuild`) |
 | 5a | `src/core/learn.ts`, `src/core/index.ts`, `src/core/config.ts` | **feito** — morfologia aprendida (`learn_affixes`/`same_word`/`word_hits`), gatilhos (`match_triggers`, `near_triggers`), `score`, `by_kind`/`count_set`/`relatives`, `df`, `_match` — 8 casos novos batidos contra ref104 (32/32) |
 | 5b | `src/core/view.ts` | **feito** — `marks`, `sanitize`, `base_line`, `below` (orçamento de caracteres + `auto`), `render` (um renderizador, `printed`), `viewer`; 5 casos novos (37/37). **Não existe `expand` no ref104**: §5.6 é `path`/`children`/`subtree`/`below`/`render` |
-| 5c | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5) |
+| 8 | `src/core/recall.ts` | **próximo** — `recall`/`_by_example`/`_by_period`/`_as_of` (ref104 990-1118) e `evoke`/`_evoke`/`moment` (1118-1213) |
 | 6a | `src/core/gate.ts` | **feito** — `RISKS`/`risk_of` (11 padrões, primeiro vence, `i`), `said_by_user` (frase que é pergunta não vale), `risk` (só com gatilho ou pai), `external_of`, `refused`; 5 casos × (25 riscos, 42 said, 24 external, 8 refused) = 42/42 |
 | 6b | `src/core/gate.ts` (`program`/`bash_external`/`is_external`) | **feito** — 18 `program`, 33 `bash_external`, 11 `is_external` batidos; loopback local, `localhost.evil.com` **externo**, `systemctl restart ssh`/`/srv/ftp`/`ssh-keygen` locais, `--service HTTPS` externo (o programa é `https`) — 47/47 |
 | 6c | `index.ts`: `similar`, `pattern`, `review`; `ledger.ts`: `editedPaths`, `p0` | **feito** — 310 probes de `similar` (4 ramos: `the scope`, `the spelling`, caminho, `the relation`, gatilho), 220 de `pattern`, `review` com dobra de falhas, `editedPaths`, `p0` — **52/52** |
 | 6d | `index.ts` | A — `same_path` (§4.7: a path de *content*, não de role) |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
-| 9 | `src/core/memory.ts` | A — o `remember` inteiro: `check_body`, gate, `replies`, `ask`, `resolve`, `forget`, cascade de aposentação, `occasions`/`N`/`trusted`/`last_seen` |
+| 9 | `src/core/memory.ts` (`remember`, `_retire`, `_validate`, `_remember_one`, `known_to`, `said_before`, `literal`) | **feito** — 43 chamadas batendo com o ref104: `new`, `already existed ×N`, `updated`, `back`, hint de similar, `pattern:`, `review:`, HEAL, `literal` (comando dito em prosa), cascade de aposentação com hint de undo, `now known to`, `edit refused`, `does not score`, recusa de contexto, limites por chamada e por corrida, avisos (gatilho curto, cita aposentado, risco, sentença, when em palavras) — **54/54**. Falta só o bloco de aprendizado (§7.3), que é do harness |
 | 10 | `src/pi/extension.ts` | A — ferramentas, os cinco hooks, `on_settled`, o checkpoint de `request-frames` (Q10/Q11) |
 | 11 | `docs/hf-dataset/` | A (fase B) — gerar o corpus de 1500 frames com a lista de anti-exemplos |
 

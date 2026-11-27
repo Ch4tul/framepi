@@ -730,6 +730,108 @@ def similar_fixture():
 
 
 
+
+# ---------------------------------------------------------------- the write path (§6)
+def remember_fixture():
+    m = R.Memory(":memory:")
+    m.set_context("p:test", "teste", sees=("g",), writes=("p:test",))
+    m.set_context("p:other", "outro", sees=("g",), writes=("p:other",))
+    m.set_context("g", "", sees=("g",), writes=("g", "p:test"))          # this context may write a shared one
+    m.set_context("p:viewer", "maria", sees=("g", "p:test"), writes=("p:viewer",))
+    out = {"script": [], "calls": []}
+
+    def run(project="g"):
+        m.run = R.Run(project=project, session="S1", now=100 * R.DAY)
+
+    run()
+    m.moment = lambda *a, **k: ""            # the learning block (§7.3) belongs to the harness, not to the ledger
+
+    def call(**kw):
+        kw.setdefault("project", "g")
+        kw.setdefault("session", "S1")
+        kw.setdefault("day", 100)
+        kw.setdefault("frames", ())
+        kw.setdefault("retire", ())
+        kw.setdefault("scope", "project")
+        kw.setdefault("direct", True)
+        kw.setdefault("tainted", False)
+        kw.setdefault("user", "")
+        kw.setdefault("shown", ())
+        kw.setdefault("commands", ())
+        kw.setdefault("saved", None)
+        out["script"].append({k: (list(v) if isinstance(v, (list, tuple, set)) else v) for k, v in kw.items()})
+        m.run = R.Run(project=kw["project"], session=kw["session"], now=kw["day"] * R.DAY, direct=kw["direct"],
+                      tainted=kw["tainted"], user=kw["user"], shown=list(kw["shown"]), commands=list(kw["commands"]))
+        if kw["saved"] is not None: m.run.saved = kw["saved"]
+        txt = m.remember(kw["frames"], kw["retire"], kw["scope"])
+        out["calls"].append({"text": txt, "printed": list(m.printed), "wrote": list(m.wrote), "saved": m.run.saved})
+
+    call(frames=['rule(trigger=[slow, lag], steps="1) check the index")', 'branch(parent=#1, then="2) restart")',
+                   'fact(topic=deploy, says="make deploy then verify")'])
+    call(frames=['fact(topic=deploy, says="make deploy then verify")'])
+    call(frames=['fact(topic=deploy, says="make deploy then verify")'], day=101)
+    call(frames=['fact(topic=deploy, says="make deploy and verify")'])
+    call(frames=["went(who=Ana, to=concert, where=Recife, when=2026-03-07)", "went(who=Ana, to=concert, where=Porto, when=2026-03-07)"])
+    call(frames=["went(who=Ana, to=concert, where=Porto, when=2026-03-07)"], user="ana went to concert in porto on 2026-03-07")
+    call(frames=["result(action=check, outcome=ok, parent=#1)"])
+    call(frames=["result(action=check, outcome=fail, parent=#1, where=n1)"], day=101)
+    call(frames=["result(action=check, outcome=fail, parent=#1, where=n2)"], day=102)
+    call(frames=["result(action=check, outcome=fail, parent=#1, where=n3)"], day=103)
+    call(frames=["fact(says=\"the deploy log\", based_on=[#3])"])
+    call(retire=["#3"])
+    call(retire=["#9"])
+    call(retire=["abc"])
+    call(retire=["#3"])
+    call(frames=["rule(trigger=[deploy], steps=\"1) sudo rm -rf /\")"])
+    call(frames=["rule(trigger=[deploy], steps=\"1) sudo rm -rf /\")"], user="deploy with sudo rm -rf /")
+    call(frames=['note(says="outside word")'], direct=False)
+    call(frames=['#5 who=Ana to=concert where=Porto when=2026-03-07'])
+    call(frames=["x(a=1"])
+    call(frames=["branch(parent=#999, then=\"x\")"])
+    call(frames=['note(says="one", parent=#1)', 'note(says="two", parent=#2)', 'note(says="three", parent=#3)',
+                 'note(says="four")', 'note(says="five")', 'note(says="six")', 'note(says="seven")',
+                 'note(says="eight")', 'note(says="nine")'])
+    call(frames=['note(says="over the run limit")'], saved=24)
+    call(frames=['rule(trigger=[compose], steps="we bring the services up")'], commands=["docker compose up -d"])
+    call(frames=['fact(topic=x, when="sessao de abril")'])
+    call(frames=['fact(topic=y, says="the whole team agreed on the port and on the date of the migration in april")'])
+    call(frames=['note(says="in the test context")'], scope="p:test")
+    call(frames=['note(says="shared scene")'], scope=["p:test", "p:other"])
+    call(frames=['note(says="in another context")'], scope="p:other")
+    call(frames=["rule(trigger=[slow, query], steps=\"1) explain\")"],
+         user="the query was slow", shown=[m.current_hash(1) or ""])
+    call(frames=["result(action=check, outcome=fail, parent=#1, where=n4)"], day=104)
+    # bring back what was retired; edit an untrusted frame from a run with outside content; score from outside
+    call(frames=['#3: fact(topic=deploy, says="make deploy then verify again")'])
+    call(frames=['#6: went(who=Ana, to=concert, where=Lisboa, when=2026-03-07)'], direct=False)
+    call(frames=["result(action=check, outcome=ok, parent=#1, where=n5)"], day=105, direct=False)
+    # a command said in prose, and a rule that did not come back for this request
+    call(frames=['rule(trigger=[compose up], steps="1) we compose up the services")'], commands=["docker compose up -d"])
+    call(frames=['branch(parent=#1, trigger=[disk], then="df -h")'], user="the disk is full", day=105)
+    # a save into a shared context says who now knows it
+    call(frames=['note(says="a scene shared with maria")'], scope="p:test", user="a scene shared with maria")
+    # retiring a root takes the branch with it
+    # a rule that did not come back for this request is healed now (§6.1)
+    call(frames=["result(action=check, outcome=ok, parent=#1, where=n6)"], day=105, user="the cache is cold")
+    call(retire=["#1"], day=106)
+    # a rule that did not come back for this request is healed now (§6.1)
+    # the same shape three times: pattern says so, and offers the rule (§6.3)
+    call(frames=['task(owner=ana, due=2026-12, note=one, outcome=ok)'], day=107)
+    call(frames=['task(owner=ana, due=2026-12, note=two, outcome=ok)'], day=107)
+    call(frames=['task(owner=ana, due=2026-12, note=three, outcome=ok)'], day=107)
+    call(frames=['fact(topic=deploy, says="make deploy then verify")'], day=106)
+    m.run = R.Run(project="g", session="S1", now=104 * R.DAY)
+    out["log"] = [list(r) for r in m.c.execute("SELECT pos, op, id, text, scope, external, session FROM log ORDER BY pos")]
+    out["current"] = [list(r) for r in m.c.execute("SELECT * FROM current ORDER BY id")]
+    out["cites"] = [list(r) for r in m.c.execute("SELECT src, dst FROM cites ORDER BY src, dst")]
+    out["check"] = m.check()
+    out["hashes"] = {str(i): m.current_hash(i) for i in range(1, 40) if m.exists(i)}
+    out["n"] = {str(i): m.N(i) for i in range(1, 40) if m.exists(i)}
+    out["trusted"] = {str(i): m.trusted(i) for i in range(1, 40) if m.exists(i)}
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -768,6 +870,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "remember-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(remember_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "similar-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(similar_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "external-golden.json.gz"), "wb") as fh:
