@@ -1,10 +1,17 @@
 # Changelog
 
-Versions follow the reference they port: framepi 1.04 is this package's 1.04.x. Numbers
-that appear here were measured on the machine they were written on; the command that
-measures them is named, so they can be checked rather than believed.
+The package version is the number the registry accepts, not the number of the reference:
+`1.04.x` is not valid semver (a leading zero is not allowed), and npm rewrites it to
+`1.4.0` without asking. So this package is 1.4.0 and it ports framepi 1.04, with the
+reference's number kept where nothing can rewrite it — `x-spec-version` in `package.json`.
+The heading below carries the package number on purpose: the agent matches changelog
+headings against `package.json`'s `version` when it shows an update notice, and a heading
+of `1.04.0` would never be found.
 
-## 1.04.0
+Numbers that appear here were measured on the machine they were written on; the command
+that measures them is named, so they can be checked rather than believed.
+
+## 1.4.0 — the port of framepi 1.04
 
 The port of framepi 1.04 to TypeScript, as a Pi extension. The reference is a Python
 implementation of the same specification (`reference/ref104.py` in the repository, not in
