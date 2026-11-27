@@ -130,7 +130,7 @@ export function triggerConditions(fr: Value): Conditions {
   const g = roles(fr).get("trigger") as Value;
   const items: Value[] = g[0] === "list" ? g[1] : [g];
   const out: Conditions = [];
-  const key = (c: Condition): string => JSON.stringify(c);
+  const key = (x: Alt | Condition): string => JSON.stringify(x);
   const present = (c: Condition): boolean => out.some((x) => key(x) === key(c));
   for (const v of items) {
     if (v[0] === "list") {

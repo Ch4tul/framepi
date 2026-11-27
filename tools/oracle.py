@@ -260,6 +260,96 @@ def term_cases():
 
 
 
+
+# ---------------------------------------------------------------- the ledger (§3.5, §3.7)
+LEDGER_SCRIPT = [
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "text": "went(who=Ana, to=concert, where=Recife, when=2026-03-07)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "text": 'rule(trigger=[slow, lag], steps="1) check the index")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "text": 'branch(parent=#2, trigger=[windows], then="restart as admin")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "text": "result(action=restart, outcome=ok, parent=#3)"},
+    # an edit whose content changed: since moves to the new pos
+    {"op": 0, "target": 1, "scope": "g", "external": 0, "text": "went(who=Ana, to=concert, where=Porto, when=2026-03-07)"},
+    # an edit of the trigger only: since stays, so xN and the score survive (§2.2)
+    {"op": 0, "target": 2, "scope": "g", "external": 0, "text": 'rule(trigger=[slow, lag, timeout], steps="1) check the index")'},
+    {"op": 2, "target": 1, "scope": "g", "external": 0, "text": ""},
+    {"op": 0, "target": 0, "scope": "g", "external": 1, "text": 'note(says="the port is closed")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "text": "x(a=#7, based_on=[#1])"},
+    {"op": 1, "target": 4, "scope": "g", "external": 0, "text": ""},
+]
+
+
+def ledger_apply(m, step):
+    op, target, scope, external, text = step["op"], step["target"], step["scope"], step["external"], step["text"]
+    if op == 2:
+        h = m.current_hash(target)
+        pos, new = m._append(2, target, h, text, scope, external)
+        return {"pos": pos, "id": new}
+    if op == 1:
+        h = m.current_hash(target)
+        pos, new = m._append(1, target, h, m.text(target), scope, 0)
+        m._unindex(target)
+        return {"pos": pos, "id": new}
+    fr = R.frame_of(text)
+    h = R.hash_of(scope, fr)
+    if target:
+        alive = m.active(target)
+        same = alive and R.content_of(R.frame_of(m.text(target))) == R.content_of(fr)
+        pos, new = m._append(0, target, h, text, scope, external)
+        since = m.since(target) if same else pos
+    else:
+        pos, new = m._append(0, 0, h, text, scope, external)
+        since = pos
+    m._index(new, since, h, fr, text, scope)
+    return {"pos": pos, "id": new, "since": since, "hash": h}
+
+
+def ledger_fixture():
+    m = R.Memory(":memory:")
+    m.run = R.Run(project="p:aaaa", session="S1", now=100 * R.DAY)
+    applied = [ledger_apply(m, st) for st in LEDGER_SCRIPT]
+    rows = lambda sql: [list(r) for r in m.c.execute(sql)]
+    out = {
+        "script": LEDGER_SCRIPT,
+        "applied": applied,
+        "scopes": m.scopes(),
+        "current": rows("SELECT * FROM current ORDER BY id"),
+        "cites": rows("SELECT src, dst FROM cites ORDER BY src, dst"),
+        "fts": rows("SELECT rowid, text FROM fts ORDER BY rowid"),
+        "vocab": rows("SELECT term, doc FROM fts_vocab ORDER BY term"),
+        "check": m.check(),
+        "stateAt": [{"at": a, "holds": {str(i): t for i, t in sorted(m.state_at(a).items())}}
+                    for a in [1, 2, 4, 5, 6, 7, 8, 9, 10]],
+        "tree": {"path2": m.path(2), "children2": m.children(2), "subtree2": m.subtree(2),
+                 "height2": m.height(2), "citers1": m.citers([1]), "rootKind4": m.root_kind(4),
+                 "active4": m.active(4), "active5": m.active(5), "exists3": m.exists(3)},
+        "rules": [[i, g, sc, p] for i, g, sc, p in m.rules()],
+        "columns": rows("PRAGMA table_info(fts_vocab)") and [d[1] for d in m.c.execute("PRAGMA table_info(fts_vocab)")],
+    }
+    # the log is append-only: an UPDATE and a DELETE must fail with the reason, and op has a CHECK
+    def fails(sql, *a):
+        try:
+            m.c.execute(sql, a); m.c.execute("SELECT 1")
+            return None
+        except Exception as e:
+            return str(e)
+    out["immutable"] = {
+        "update": fails("UPDATE log SET text=? WHERE pos=1", "rewritten"),
+        "delete": fails("DELETE FROM log WHERE pos=1"),
+        "badop": fails("INSERT INTO log(pos,ms,op,id,hash,text,scope,external,session) VALUES(99,1,3,1,'h','t','g',0,'S1')"),
+        "stillThere": m.q1("SELECT count(*) FROM log"),
+    }
+    # corrupting fts is what check() exists to find (no trigger can guard a virtual table: P0 Q2)
+    m.c.execute("UPDATE fts SET text='tampered' WHERE rowid=1")
+    out["checkAfterTamper"] = m.check()
+    out["rebuildReturns"] = m.rebuild()
+    out["currentAfterRebuild"] = rows("SELECT * FROM current ORDER BY id")
+    out["occasions1"] = sorted(m.occasions(1))
+    out["n1"] = m.N(1)
+    out["trusted1"] = m.trusted(1)
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -298,6 +388,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "ledger-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(ledger_fixture(), ensure_ascii=False).encode())
     with gzip.open(FRAMES, "wb") as fh:  # the frame texts are the input; gz keeps them ~10x smaller
         fh.write(json.dumps(frames, ensure_ascii=False).encode())
     with gzip.open(FIXTURE, "wb") as fh:
