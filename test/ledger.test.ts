@@ -1,7 +1,9 @@
 // The ledger against the reference: the same script replayed, the same tables derived (§3.5, §3.7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,4 +110,59 @@ test("an occasion is one session and one day; a reaffirmation counts, external e
   assert.equal(l.n(1), g.n1);
   assert.equal(l.trusted(1), g.trusted1);
   assert.equal(l.trusted(8), false, "the frame written from an external source is not trusted");
+});
+
+// Opening a file that is not ours (§7.8, Q15): renamed only with the user's word, and
+// never written into. A downgrade over a live database and an unrelated SQLite file that
+// happens to sit where the memory was asked for are the two ways this goes wrong.
+test("a database from a newer framepi is left exactly as it is, and says which way the mismatch runs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fpver-"));
+  const path = join(dir, "framepi.sqlite");
+  const mine = new Ledger(path);
+  mine.close();
+  const raw = new DatabaseSync(path);
+  raw.exec("INSERT INTO log(pos, ms, op, id, hash, text, scope, external, session) VALUES(1, 1, 0, 1, 'h', 'went(who=Ana)', 'g', 0, 'S1')");
+  raw.exec("PRAGMA user_version=9");
+  raw.close();
+
+  assert.throws(() => new Ledger(path), /newer than this framepi/, "a newer file is not opened, not migrated, not renamed");
+  const after = new DatabaseSync(path);
+  assert.equal((after.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, 9, "the version is untouched");
+  assert.equal((after.prepare("SELECT count(*) AS n FROM log").get() as { n: number }).n, 1, "the frames are untouched");
+  after.close();
+});
+
+test("a sqlite file that is someone else's is refused, and keeps its own tables", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fpforeign-"));
+  const path = join(dir, "framepi.sqlite");
+  const foreign = new DatabaseSync(path);
+  foreign.exec("CREATE TABLE invoices (id INTEGER PRIMARY KEY, total REAL)");
+  foreign.exec("INSERT INTO invoices(total) VALUES(42.5)");
+  foreign.close();
+
+  assert.throws(() => new Ledger(path), /not a framepi database/, "our schema does not go into a foreign file");
+  const after = new DatabaseSync(path);
+  const names = (after.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((r) => r.name);
+  assert.deepEqual(names, ["invoices"], "no framepi table was added");
+  assert.equal((after.prepare("SELECT total FROM invoices").get() as { total: number }).total, 42.5);
+  after.close();
+});
+
+test("a file with the log and no user_version is ours and migrates; an empty file is ours", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fpold-"));
+  const fresh = join(dir, "fresh.sqlite");
+  new Ledger(fresh).close();
+  assert.equal((new DatabaseSync(fresh).prepare("PRAGMA user_version").get() as { user_version: number }).user_version, 2);
+
+  const legacy = join(dir, "legacy.sqlite");
+  const old = new DatabaseSync(legacy);
+  old.exec("CREATE TABLE log (pos INTEGER PRIMARY KEY, ms INTEGER NOT NULL, op INTEGER NOT NULL, id INTEGER NOT NULL, hash TEXT, text TEXT, scope TEXT, external INTEGER, session TEXT)");
+  old.exec("INSERT INTO log(pos, ms, op, id, hash, text, scope, external, session) VALUES(1, 1, 0, 1, 'h', 'went(who=Ana)', 'g', 0, 'S1')");
+  old.close();
+
+  const l = new Ledger(legacy);
+  assert.equal(l.n(1) >= 0, true, "the old file opens as ours");
+  assert.equal((l.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, 2, "and is versioned");
+  assert.ok(l.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='contexts'").get(), "the contexts table arrived");
+  l.close();
 });

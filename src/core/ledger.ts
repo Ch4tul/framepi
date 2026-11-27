@@ -90,7 +90,20 @@ export class Ledger {
     const v = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
     if (v !== 0 && v !== 1 && v !== VERSION) {
       this.db.close();
-      throw new Unavailable(`user_version ${v}`);
+      // Newer than us means something wrote this file after we were written. Renaming it is
+      // a change to the user's memory and needs their word (§7.8, Q15); touching it
+      // certainly does. Say which way the mismatch runs, because "version 7" alone reads as
+      // "upgrade" when the real event was a downgrade over a live database.
+      throw new Unavailable(v > VERSION
+        ? `user_version ${v} is newer than this framepi (writes up to ${VERSION}): nothing was read or written. Upgrade framepi, or move the file aside yourself — it is not renamed on its own`
+        : `user_version ${v} is older than this framepi (${VERSION}) and is not migrated: nothing was read or written`);
+    }
+    if (v === 0 && !this.oursOrEmpty()) {
+      this.db.close();
+      // A file with someone else's tables in it is not an empty framepi database. Creating
+      // our tables inside it would be writing into the user's other store, and the two would
+      // never be told apart again.
+      throw new Unavailable("not a framepi database: it holds tables of its own and no log. Point FRAMEPI_AGENT_DIR somewhere else");
     }
     if (v !== VERSION) {
       // a new file gets the whole schema; a 1.01a file (1) only gains the contexts table. One transaction.
@@ -107,6 +120,12 @@ export class Ledger {
     // only then (§3.7): readers never block a writer; another session's write waits
     this.db.exec("PRAGMA journal_mode=WAL");
     this.db.exec("PRAGMA busy_timeout=3000");
+  }
+
+  /** a file is ours when it holds nothing, or already holds the log; anything else is someone else's store. */
+  private oursOrEmpty(): boolean {
+    const rows = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
+    return rows.length === 0 || rows.some((r) => r.name === "log");
   }
 
   close(): void {
