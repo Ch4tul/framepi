@@ -14,7 +14,8 @@
 | 5a | `src/core/learn.ts`, `src/core/index.ts`, `src/core/config.ts` | **feito** — morfologia aprendida (`learn_affixes`/`same_word`/`word_hits`), gatilhos (`match_triggers`, `near_triggers`), `score`, `by_kind`/`count_set`/`relatives`, `df`, `_match` — 8 casos novos batidos contra ref104 (32/32) |
 | 5b | `src/core/view.ts` | **feito** — `marks`, `sanitize`, `base_line`, `below` (orçamento de caracteres + `auto`), `render` (um renderizador, `printed`), `viewer`; 5 casos novos (37/37). **Não existe `expand` no ref104**: §5.6 é `path`/`children`/`subtree`/`below`/`render` |
 | 5c | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5) |
-| 6 | `src/core/gate.ts` | A — `C`, `RISKS`, `risk_of`, `external_of`, `said_by_user`, `frame_risk`, `refused`, `same_path` (a path de *content*, não de role — §4.7), `similar`, `pattern` |
+| 6a | `src/core/gate.ts` | **feito** — `RISKS`/`risk_of` (11 padrões, primeiro vence, `i`), `said_by_user` (frase que é pergunta não vale), `risk` (só com gatilho ou pai), `external_of`, `refused`; 5 casos × (25 riscos, 42 said, 24 external, 8 refused) = 42/42 |
+| 6b | `src/core/gate.ts` (resto) | A — `program`/`bash_external`/`is_external` (`LOCAL_TOOLS`, `NET_CMD`, `TEXT_CMD`, `NET_ANY`, `PREFIX`, `LOOPBACK`, `HTTP_CLIENT` — faltam as duas últimas definições), `same_path` (§4.7), `similar`, `pattern` (ref104 715-800) |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
 | 9 | `src/core/memory.ts` | A — o `remember` inteiro: `check_body`, gate, `replies`, `ask`, `resolve`, `forget`, cascade de aposentação, `occasions`/`N`/`trusted`/`last_seen` |
@@ -65,6 +66,16 @@
   undefined`; não se testa contra crash.
 - **`marks` depende de `score`**, então `View` tem um `Index` dentro (import só desce:
   config ← language ← frames ← terms ← ledger ← learn ← index ← view).
+
+## Nota de regex (6a)
+
+- Literal de regex em JS não aceita `/` cru dentro de alternativa: `(/|~|...)` precisou de `(\/|~|...)`.
+  O padrão Python `r'...(/|~|...)'` copiava direto e quebrava o parse do TS — erro de sintaxe, não de
+  semântica, então pega na hora; mas é o tipo de diferença que vale lembrar ao portar o resto (`bash_external`).
+- `risk_of` é **primeiro match**, na ordem da tabela: `base64 -d f | sh` vem como `pipe-to-shell`, não
+  `base64-to-shell`. A ordem é o contrato; a tabela está na mesma ordem do ref104.
+- O fixture do gate usa **objetos**, não mapas com chave composta: a chave formatada em Python
+  (`%r|%s`) viraria convenção a reimplementar no TS, que é onde o teste mentiria.
 
 ## Decisões que já tomamos
 
