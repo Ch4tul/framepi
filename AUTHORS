@@ -2,23 +2,35 @@
 
 Recorded here because it matters for the license and for anyone auditing this.
 
-**Human-authored (specification and measurement).** The framepi 1.04 specification
-(`docs/spec-1.04.md`, 89 KB of prose and measured numbers), the version notes
-(`docs/note-1.04.md`), the protocol text the model reads
-(`docs/protocol-1.04.txt`), and the reference implementation and its 128 exact-output
-cases (`reference/ref104.py`, `reference/testes104.py`) were written by the project
-owner, along with the decisions in `docs/spec-1.04.md` §10.
+**Specification and measurement (drafted by a model, directed by the owner).** The framepi
+1.04 specification (`docs/spec-1.04.md`, 89 KB of prose and measured numbers), the version
+notes (`docs/note-1.04.md`), the protocol the model reads (`docs/protocol-1.04.txt`), and
+the reference implementation with its 128 exact-output cases (`reference/ref104.py`,
+`reference/testes104.py`) were drafted in an earlier session with a different model,
+running **outside** the Pi harness, under the project owner's direction: the owner set the
+goals, chose which version to keep, ran and approved the measurements, and made the
+decisions recorded in `docs/spec-1.04.md` §10. It is stated this way rather than as
+"human-authored" because it is not, and because the distinction matters for what the MIT
+licence in this repository can actually protect.
 
-**Model-assisted (this TypeScript port).** The TypeScript implementation in `src/` is a
-port of `reference/ref104.py`, generated with assistance from an LLM running in the Pi
-coding agent, under the owner's direction: the owner chose the language, the package
-layout, the licensing, and the acceptance criteria, and every ported behaviour is
-accepted only when it reproduces the reference's outputs (see `test/`). Where the port
-disagrees with the reference, the reference wins, exactly as the spec states.
+The measurements themselves (the tiny LoCoMo, the adversarial suite, TL2, the latency and
+the blind two-pass judge) are the evidence base. They live separately as `framepi-eval`.
+
+**Model-assisted (this TypeScript port).** The implementation in `src/` is a port of
+`reference/ref104.py`, written with assistance from a model running inside the Pi coding
+agent, under the owner's direction: the owner chose the language (TypeScript over C and
+WebAssembly, for distribution rather than speed), the package layout, the licence and the
+acceptance criteria; the harness and its tests were chosen here. Every ported behaviour is
+accepted only when it reproduces the reference's outputs (`test/`). Where the port and the
+reference disagree about the core, the reference wins, exactly as §0 of the spec says.
 
 **Third-party code.** No source from third-party packages was copied into this
 repository. Pi itself is MIT (checked in `@earendil-works/pi-coding-agent/package.json`)
 and is used only as the host API.
 
-Where a contribution is made, keep this file accurate: it is the record of who designed
-what, and it is the evidence of human authorship behind model-assisted code.
+**Why this file exists.** Copyright needs human authorship; a prompt alone does not create
+it, and selection, direction and judgment do. What is protectable here is the direction —
+what was asked for, what was measured, which version was kept, what was rejected — and that
+is not visible in a diff. Keeping this accurate is the record of it.
+
+Where a contribution is made, add to this file rather than editing the history afterwards.

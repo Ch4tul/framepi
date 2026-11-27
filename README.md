@@ -28,9 +28,9 @@ disagree about the core, [`reference/ref104.py`](reference/ref104.py) wins.
 | step | what | state |
 |---|---|---|
 | 0 | scaffold, licence, provenance | done |
-| 1 | `docs/PI-API-CHECK.md` — the P0 the spec demands before any code | done |
-| 2 | `LANGUAGE` — one tokenizer for every script, fuzz-differential against the reference | next |
-| 3 | grammar parser, canonical form, hash, content | — |
+| 1 | `docs/PI-API-CHECK.md` — the P0 the spec demands before any code | done (Q10 measured in this harness; Q10 per-provider is re-checked at install) |
+| 2 | `LANGUAGE` — one tokenizer for every script, fuzz-differential against the reference | done |
+| 3 | grammar parser, canonical form, hash, content | next |
 | 4 | ledger: append-only `log`, derived `current`, `cites`, `fts` | — |
 | 5 | `GATE` — origin, taint, trust, score, refusals | — |
 | 6 | `LEARNING`, `VIEW`, `MEMORY` — matcher, view, recall, patterns | — |

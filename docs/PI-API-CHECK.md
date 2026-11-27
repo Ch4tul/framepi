@@ -27,7 +27,7 @@ Environment, this run:
 | **Q7** | `tool_call` order in parallel batches | **different** — in parallel mode `tool_result` and `tool_execution_end` may arrive in completion order, while the final `toolResult` messages keep the assistant's source order. **Consequence:** join results to calls by `toolCallId`, never by arrival order. | `docs/extensions.md` §tool_result |
 | **Q8** | registration, idempotent reload | **partial** — `pi.registerTool()` works at load and later, and new tools refresh in the same session. `/reload` re-runs extension load, so a re-registration guard is ours to write. **not tested here.** | `docs/extensions.md` §pi.registerTool |
 | **Q9** | context use, compaction reserve | **confirmed** — `ctx.getContextUsage()` returned real numbers in the probe (`2768` → `3147` tokens across two turns). Automatic compaction starts at `contextTokens > contextWindow − reserveTokens`, `reserveTokens` default `16384`. **Consequence:** block budgets must fit under that reserve, not under the window. | probe run; `docs/settings.md` (compaction.reserveTokens); `docs/compaction.md` |
-| **Q10** | template accepts consecutive user messages, and one after a tool result | **not tested here** — needs a real provider and chat template on the user's model. §7.6 measured this with Qwen3.5's template; this box has none. | — |
+| **Q10** | template accepts consecutive user messages, and one after a tool result | **confirmed in this harness** — the payload the provider actually received was `system \| user \| user` (request memory right after the user's message) and, on the next call, `… \| assistant \| tool \| user` (error memory steered in after the tool result). The provider accepted both and the model read both markers back. **Still open per install** — another user's provider may serialise custom messages differently, which is exactly what the §7.6 checkpoint is for. | probe run: [`tools/q10-probe.ts`](../tools/q10-probe.ts) |
 | **Q11** | project root | **different** — `ctx.getCwd()` and `systemPromptOptions.cwd` exist, but there is no git-root API. The scope hash of §3.6 (sha256 of the real path of the git root above cwd) must be derived by us. | probe run; `docs/extensions.md` |
 | **Q12** | other memory extensions | **different, observed** — another memory extension is installed in this environment (`npm:pi-vcc`, tool `vcc_recall`). Two memories coexist by name only; there is no API between them. framepi must not claim to be the agent's only memory unless the user disables the other. | `pi list` |
 | **Q13** | compaction vs custom messages | **confirmed from docs** — custom messages take part in compaction preparation, and newly appended custom messages do not move the kept cut; metadata alone does not either. | `docs/compaction.md` §134, §138 |
@@ -62,7 +62,9 @@ Q17 and Q18 are both positive, so error memory is on.
 
 ## Not settled
 
-Q10 needs a real model on the user's machine: whether the template accepts consecutive user
-messages and one right after a tool result decides where request memory can be placed.
-Until that is measured, request memory goes in the `before_agent_start` message that Q3
-confirmed, and the checkpoint of §7.6 must re-check it against the user's provider.
+Q10 holds on the model in this harness, and that is the only model any of us can measure
+here: whoever installs the extension runs their own provider, and a template could reject
+consecutive user messages or a message after a tool result. So request memory and error
+memory use the placements confirmed above, and the §7.6 checkpoint re-checks both on the
+user's provider at install, degrading to "no block this turn" rather than failing the run
+(principle 5). Nothing else in this list is open.
