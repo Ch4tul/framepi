@@ -228,6 +228,11 @@ export class Ledger {
     return (this.q1("SELECT scope FROM log WHERE pos=?", i) as string | null) ?? null;
   }
 
+  /** the scope a frame holds now (not the scope of the log row at position `i`, which is `scopeOf`) */
+  currentScope(i: number): string | null {
+    return (this.q1("SELECT scope FROM current WHERE id=?", i) as string | null) ?? null;
+  }
+
   sinceOf(i: number): number {
     return Number(this.q1("SELECT since FROM current WHERE id=?", i) ?? 0);
   }
@@ -418,6 +423,30 @@ export class Ledger {
 
   /** every frame with a trigger: [(id, conditions, scope, parent)] — rules are few, so they are matched in memory (§5.4). */
   /** paths where the AI already edited frames of the relation (their last two versions differ only there). */
+  /** §3.6, the harness or the user only: a frame and its branch go to another context — same ids, same
+   * text, the log keeps where they were. A frame that already exists there stops the whole move. */
+  move(i: number, scope: string): string {
+    if (!this.active(i)) return `#${i} is not active here`;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const x of this.subtree(i)) {
+        const t = this.textOf(x) as string;
+        const fr = frameOf(t);
+        const h = hashOf(scope, fr);
+        if (this.q1("SELECT id FROM current WHERE hash=? AND id<>?", h, x)) throw new FrameError(`#${x} already exists there`);
+        const since = this.sinceOf(x); // the same content: the same version
+        this.unindex(x);
+        this.append(0, x, h, t, scope, 0);
+        this.indexFrame(x, since, h, fr, scope);
+      }
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      return `move failed: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    return `#${i} moved to ${this.label(scope)} (+${this.subtree(i).length - 1} in the branch)`;
+  }
+
   editedPaths(rel: string, limit = 30): Set<string> {
     const sc = this.scopes();
     const out = new Set<string>();

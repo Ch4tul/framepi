@@ -54,8 +54,10 @@ export function requestFocus(userMsg: string, trail: TrailEntry[], ctx: string |
   return out.join(" ");
 }
 
-/** §7.3: the start and end of each tool result with an error in this turn. */
-export const errorFocus = (results: TrailEntry[]): string => results.filter((e) => e.error).map((e) => endsOf(e.text ?? "")).join(" ");
+/** §7.3: the start and end of each tool result with an error in this turn. The reference reads these
+ * two fields off a dict, so a bare `{text, error}` is enough here. */
+export const errorFocus = (results: readonly { text?: string; error?: boolean }[]): string =>
+  results.filter((e) => e.error).map((e) => endsOf(e.text ?? "")).join(" ");
 
 /** §7.4: what the session read, what is in its context now, and whether outside content touched it. */
 export function derive(trail: TrailEntry[], ctx: string | null = null): [Set<string>, Set<string>, boolean] {
@@ -96,7 +98,7 @@ export function missedByRequest(mem: Memory, done: string): number[] {
   return mem.index
     .matchTriggers(tokens(done))
     .filter((x) => !came.has(l.path(x).at(-1) as number) && l.trustedPath(x) && !mem.gate.refused([x]) &&
-      l.writable().has(l.scopeOf(x) as string))
+      l.writable().has(l.currentScope(x) as string))
     .slice(0, 2);
 }
 

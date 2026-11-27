@@ -1015,6 +1015,47 @@ def trail_fixture():
 
 
 
+
+# ---------------------------------------------------------------- moving a frame to another context (§3.6)
+def move_fixture():
+    m = built_memory()
+    m.set_context("p:two", "dois", sees=("g",), writes=("p:two",))
+    m.set_context("p:test", "teste", sees=("g", "p:test"), writes=("p:test", "g", "p:two"))   # so both moves are allowed
+    out = {}
+    m.run = R.Run(project="p:test", session="S1", now=113 * R.DAY)
+    seed = m.remember(["rule(trigger=[move tree], steps=\"1) go\")"], [], "p:test")
+    root = int(seed.split()[0].lstrip("#"))
+    out["seed"] = seed
+    out["branch"] = m.remember(["branch(parent=#%d, trigger=[case a], then=\"a\")" % root], [], "p:test")
+    out["result"] = m.remember(["result(action=go, outcome=ok, parent=#%d)" % root], [], "p:test")
+    out["root"] = root
+    out["below"] = list(m.subtree(root))
+    scope = lambda i: m.q1("SELECT scope FROM current WHERE id=?", i)
+    out["before"] = [[i, scope(i), m.current_hash(i)] for i in out["below"]]
+    retired = next(i for i in range(1, 90) if m.c.execute("SELECT 1 FROM log WHERE id=? AND op=1", (i,)).fetchone()
+                   and not m.q1("SELECT 1 FROM current WHERE id=?", i))
+    out["retired"] = retired
+    same = 'note(says="a scene shared with maria")'
+    mine = next(i for i in range(1, 90) if m.q1("SELECT 1 FROM current WHERE id=?", i) and m.text(i) == same and scope(i) == "p:test")
+    theirs = m.remember([same], [], "p:two")
+    out["save_there"] = theirs
+    out["clash"] = m.move(mine, "p:two")
+    out["hash_after_clash"] = [m.current_hash(mine), scope(mine)]
+    m.run = R.Run(project="g", session="S1", now=113 * R.DAY)
+    out["not_active"] = m.move(retired, "g")
+    m.run = R.Run(project="p:test", session="S1", now=113 * R.DAY)
+    out["to_global"] = m.move(root, "g")
+    out["after"] = [[i, scope(i), m.current_hash(i)] for i in out["below"]]
+    out["back"] = m.move(root, "p:test")
+    out["again"] = [[i, scope(i)] for i in out["below"]]
+    out["log"] = [list(r) for r in m.c.execute("SELECT pos, op, id, text, scope, external FROM log ORDER BY pos")]
+    out["current"] = [[i, scope(i), m.since(i), m.current_hash(i), m.text(i)] for i in out["below"]]
+    out["check"] = m.check()
+    out["global_now"] = [r[0] for r in m.c.execute("SELECT id FROM current WHERE scope='g' ORDER BY id")]
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -1053,6 +1094,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "move-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(move_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "trail-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(trail_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "recall-golden.json.gz"), "wb") as fh:

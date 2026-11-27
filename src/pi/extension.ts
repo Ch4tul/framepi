@@ -1,0 +1,392 @@
+// framepi as a Pi extension (§7). The factory only registers; the database opens lazily; every hook
+// fails open: Pi goes on, the tools answer the unavailable text (spec §7.8).
+import { CONFIG_DIR_NAME, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import { C, CPI } from "../core/config.ts";
+import { Ledger } from "../core/ledger.ts";
+import { Gate, isExternal } from "../core/gate.ts";
+import { Index } from "../core/index.ts";
+import { View } from "../core/view.ts";
+import { Memory } from "../core/memory.ts";
+import { Recall } from "../core/recall.ts";
+import { checkText, contextsLine, derive, errorFocus, learningChecks, requestFocus } from "../core/trail.ts";
+import { framepiOf, lastId, textOf, trailOf } from "./entries.ts";
+import { HELD_HEAD, PROTOCOL, RECALL_DESCRIPTION, RECALL_MESSAGE, REMEMBER_DESCRIPTION, UNAVAILABLE } from "./protocol.ts";
+import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode } from "./scope.ts";
+
+type Core = { l: Ledger; gate: Gate; index: Index; view: View; mem: Memory; rec: Recall };
+type Held = [string, string][];
+type RunState = {
+  user: string;
+  origin: string;
+  commands: string[];
+  calledExternal: boolean;
+  rulesInUse: number[];
+  calls: number;
+  savedCount: number;
+  savedNow: boolean;
+  learned: boolean;
+  failedLast: boolean;
+  failedThenOk: boolean;
+  errors: number;
+  asked: Set<string>;
+  healed: Set<number>;
+};
+
+const newRun = (): RunState => ({
+  user: "",
+  origin: "interactive",
+  commands: [],
+  calledExternal: false,
+  rulesInUse: [],
+  calls: 0,
+  savedCount: 0,
+  savedNow: false,
+  learned: false,
+  failedLast: false,
+  failedThenOk: false,
+  errors: 0,
+  asked: new Set(),
+  healed: new Set(),
+});
+
+/** §7.8: configuration, and nothing else. */
+export type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
+const DEFAULTS: Config = { localTools: ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"], checks: true, errorMemory: true };
+
+export function readConfig(json?: unknown): Config {
+  if (typeof json !== "object" || json === null) return { ...DEFAULTS };
+  const o = json as Record<string, unknown>;
+  const list = Array.isArray(o.localTools) && o.localTools.every((x) => typeof x === "string") ? (o.localTools as string[]) : DEFAULTS.localTools;
+  return { localTools: list, checks: typeof o.checks === "boolean" ? o.checks : DEFAULTS.checks, errorMemory: typeof o.errorMemory === "boolean" ? o.errorMemory : DEFAULTS.errorMemory };
+}
+
+const asList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : String(x ?? ""))).filter((x) => x !== "") : typeof v === "string" && v !== "" ? [v] : [];
+
+const wire = (l: Ledger): Core => {
+  const view = new View(l);
+  const index = new Index(l);
+  const gate = new Gate(l);
+  const mem = new Memory(l, gate, index);
+  const rec = new Recall(l, index, gate, view);
+  mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
+  return { l, gate, index, view, mem, rec };
+};
+
+const RetireParam = Type.Array(Type.String(), { description: 'ids to retire, with their branches: "#12", "12" or 12' });
+const InParam = Type.Array(Type.String(), { description: "a context this one writes, or a list of them, by label" });
+
+export default function framepi(pi: ExtensionAPI): void {
+  const cfg = readConfig(undefined);
+  let core: Core | null = null;
+  let file = "";
+  let failure = "";
+  let project = "";
+  let session = "";
+  let contextsLine = "";
+  let cache: { key: string; seen: string[]; inContext: string[]; tainted: boolean } | null = null;
+  let cycle = "";
+  let fullAsked = false;
+  const held = new Map<string, Held>();
+  const sinceSave = new Map<string, number>();
+  let run = newRun();
+
+  const open = (): Core | null => {
+    if (core) return core;
+    try {
+      file = dbPath(agentDir(CONFIG_DIR_NAME));
+      prepareFile(file);
+      const l = new Ledger(file);
+      settleFileMode();
+      l.project = project;
+      core = wire(l);
+      return core;
+    } catch (e) {
+      failure = e instanceof Error ? e.message : String(e);
+      return null;
+    }
+  };
+
+  const derived = (ctx: ExtensionContext) => {
+    const entries = ctx.sessionManager.getBranch();
+    const key = lastId(entries);
+    if (!cache || cache.key !== key) {
+      const [seen, inContext, tainted] = derive(trailOf(entries), null);
+      cache = { key, seen: [...seen], inContext: [...inContext], tainted };
+    }
+    return cache;
+  };
+
+  /** §7.5: every core call gets the run as it is now. */
+  const applyRun = (k: Core, ctx: ExtensionContext): { inContext: string[]; tainted: boolean } => {
+    const d = derived(ctx);
+    const l = k.l;
+    const tainted = run.calledExternal || d.tainted;
+    l.project = project;
+    l.session = session;
+    l.now = Date.now();
+    l.today = new Date().toISOString().slice(0, 10); // the context's calendar, else the real date (§7.5)
+    l.shown = [...d.seen];
+    l.commands = [...run.commands];
+    l.saved = run.savedCount;
+    l.healed = run.healed;
+    l.learned = run.learned;
+    k.gate.user = run.user;
+    k.gate.tainted = tainted;
+    k.gate.direct = !tainted; // a run carrying outside content does not say the model's words are the user's (§4.1)
+    return { inContext: d.inContext, tainted };
+  };
+
+  const byLabel = (k: Core, name: string): string => {
+    const row = k.l.db.prepare("SELECT name FROM contexts WHERE label=? OR name=?").get(name, name) as { name: string } | undefined;
+    return row?.name ?? name;
+  };
+
+  const scopesOf = (k: Core, names: string[]): string[] => names.map((x) => byLabel(k, x));
+
+  /** §7.6 pull: the checks worth asking ride inside the reply of framepi_remember. */
+  const pullChecks = (k: Core, ctx: ExtensionContext): string[] => {
+    if (!cfg.checks) return [];
+    const usage = ctx.getContextUsage();
+    const window = ctx.model?.contextWindow ?? 0;
+    const lines = learningChecks(k.mem, run.rulesInUse, {
+      done: run.commands.join(" "),
+      failedThenOk: run.failedThenOk,
+      learned: run.learned,
+      calls: run.calls,
+      saved: run.savedCount > 0,
+      usagePct: window > 0 && usage?.tokens ? (100 * usage.tokens) / window : 0,
+      requestsSince: sinceSave.get(project) ?? 99,
+      inCycle: fullAsked,
+      asked: [...run.asked],
+      end: false,
+    });
+    for (const [key] of lines) for (const part of key.split(" ")) run.asked.add(part);
+    return lines.map(([, line]) => line);
+  };
+
+  // ---------------------------------------------------------------- registration
+  pi.registerTool({
+    name: "framepi_remember",
+    label: "framepi: save",
+    description: REMEMBER_DESCRIPTION,
+    parameters: Type.Object({
+      frames: Type.Optional(Type.Array(Type.String(), { description: "one frame per item: relation(role=value, ...)" })),
+      retire: Type.Optional(RetireParam),
+      scope: Type.Optional(Type.String({ description: '"project" (default) or "global"' })),
+      in: Type.Optional(InParam),
+    }),
+    async execute(_id, params, _signal, _update, ctx) {
+      const k = open();
+      if (!k) return { content: [{ type: "text", text: UNAVAILABLE }], details: { hashes: [], rules: [] } };
+      run.calls++;
+      applyRun(k, ctx);
+      const wanted = params.scope === "global" ? "g" : project;
+      const named = scopesOf(k, asList(params.in));
+      const scope = named.length > 1 ? named : named.length === 1 ? (named[0] as string) : wanted;
+      const text = k.mem.remember(asList(params.frames), asList(params.retire), scope);
+      run.savedCount = k.l.saved;
+      run.savedNow = k.mem.wrote.length > 0;
+      if (k.mem.wrote.length > 0 && /trigger=|parent=|outcome=/.test(asList(params.frames).join(" "))) run.learned = true;
+      if (run.savedNow) sinceSave.set(project, 0);
+      const checks = pullChecks(k, ctx);
+      const [block, checkHashes] = checkText(k.mem, checks);
+      const out = block === "" ? text : `${text}\n${block}`;
+      const hashes = [...new Set([...k.l.printed.map((x) => k.l.currentHash(x) ?? ""), ...checkHashes])];
+      const rules = [...new Set(run.rulesInUse.concat(k.l.came))];
+      run.rulesInUse = rules;
+      return { content: [{ type: "text", text: out }], details: { hashes, rules, wrote: k.mem.wrote } };
+    },
+  });
+
+  pi.registerTool({
+    name: "framepi_recall",
+    label: "framepi: search",
+    description: RECALL_DESCRIPTION,
+    parameters: Type.Object({
+      q: Type.Optional(Type.String({ description: "words, #12, or a frame with holes: task(owner=Ana, due=..2026-12)" })),
+      when: Type.Optional(Type.String({ description: "YYYY, YYYY-MM, YYYY-MM-DD or A..B" })),
+      as_of: Type.Optional(Type.String({ description: "a date or #N: the memory as it was then" })),
+      as: Type.Optional(Type.String({ description: "a context this one sees, by label" })),
+    }),
+    async execute(_id, params, _signal, _update, ctx) {
+      const k = open();
+      if (!k) return { content: [{ type: "text", text: UNAVAILABLE }], details: { hashes: [], rules: [] } };
+      run.calls++;
+      applyRun(k, ctx);
+      const text = k.rec.recall(params.q ?? "", params.when ?? "", params.as_of ?? "", params.as ? byLabel(k, params.as) : "");
+      const hashes = k.l.printed.map((x) => k.l.currentHash(x) ?? "");
+      const rules = [...new Set(run.rulesInUse.concat(k.l.came))];
+      run.rulesInUse = rules;
+      return { content: [{ type: "text", text }], details: { hashes, rules } };
+    },
+  });
+
+  pi.registerCommand("framepi", {
+    description: "One screen: the memory file, the scope, what this run carries, and what is on",
+    handler: async (args, ctx) => {
+      const say = (text: string, kind: "info" | "error" = "info"): void => {
+        // a headless run has no screen to notify: the report goes to stdout instead (§7.8)
+        if (ctx.hasUI) ctx.ui.notify(text, kind);
+        else process.stdout.write(`${text}\n`);
+      };
+      const k = open();
+      if (!k) {
+        say(`${UNAVAILABLE}\nfile: ${file || dbPath(agentDir(CONFIG_DIR_NAME))}\n${failure}`, "error");
+        return;
+      }
+      if (args.trim() === "rebuild") {
+        const before = k.l.check();
+        if (before.length === 0) {
+          say("framepi rebuild: the derived tables are the log's own, nothing to do");
+          return;
+        }
+        const after = k.l.rebuild();
+        say(`framepi rebuild: ${before.join(", ")} diverged; ${after.length === 0 ? "rebuilt and they match" : `still ${after.join(", ")}`}`, after.length === 0 ? "info" : "error");
+        return;
+      }
+      if (args.trim() !== "") {
+        say("framepi: no arguments, or 'rebuild'");
+        return;
+      }
+      const n = (sql: string): number => Number(k.l.q1(sql) ?? 0);
+      const d = derived(ctx);
+      const kinds = (["fact", "rule", "experience", "result"] as const).map((x) => `${x} ${n(`SELECT count(*) FROM current WHERE kind='${x}'`)}`).join(" · ");
+      const root = gitRoot(ctx.cwd);
+      say(
+        [
+          `framepi 1.04 — ${file}`,
+          `scope: ${project}${root ? ` (git root ${root})` : " (no git above cwd)"}`,
+          `session: ${session}`,
+          `frames now: ${kinds} · contexts ${n("SELECT count(*) FROM contexts")} · log ${n("SELECT count(*) FROM log")} rows`,
+          `this run: user="${run.user.slice(0, 60)}" · calls ${run.calls} · saved ${run.savedCount} · rules in use ${run.rulesInUse.map((x) => `#${x}`).join(", ") || "-"}`,
+          `taint: ${d.tainted ? "outside content in the last 30 messages" : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
+          `on: error memory ${cfg.errorMemory ? "yes" : "no"} · checks ${cfg.checks ? "yes" : "no"} · local tools ${cfg.localTools.length}`,
+          `held for the next request: ${[...held.entries()].filter(([, v]) => v.length > 0).map(([p, v]) => `${p} (${v.length})`).join(", ") || "nothing"}`,
+          ].join("\n"));
+    },
+  });
+
+  // ---------------------------------------------------------------- hooks
+  pi.on("session_start", async (_event, ctx) => {
+    project = projectScope(ctx.cwd);
+    session = ctx.sessionManager.getSessionId();
+    core = null;
+    cache = null;
+    contextsLine = "";
+    held.clear(); // a new session starts with no checks held (§7.6)
+    sinceSave.clear();
+    run = newRun();
+  });
+
+  pi.on("session_shutdown", async () => {
+    try {
+      core?.l.close();
+    } catch {
+      // closing a database that never opened is nothing
+    }
+    core = null;
+  });
+
+  pi.on("input", async (event) => {
+    run.origin = event.source; // where the next request came from; never transforms it (§7.1)
+    return { action: "continue" };
+  });
+
+  pi.on("before_agent_start", async (event, ctx) => {
+    const k = open();
+    if (!k) return; // fail open: nothing to say
+    if (event.messageType !== "user") return;
+    const origin = run.origin;
+    run = newRun();
+    run.origin = origin;
+    run.user = event.prompt ?? "";
+    sinceSave.set(project, (sinceSave.get(project) ?? 0) + 1);
+    const compaction = ctx.sessionManager.getBranch().filter((e) => e.type === "compaction").at(-1)?.id ?? "";
+    if (compaction !== cycle) {
+      cycle = compaction;
+      fullAsked = false; // a full context is judged once per compaction cycle (§7.6)
+    }
+    const apply = applyRun(k, ctx);
+    try {
+      if (contextsLine === "") contextsLine = contextsLineCache(k);
+      event.systemPromptOptions.sections.framepi = contextsLine === "" ? PROTOCOL : `${PROTOCOL}\n${contextsLine}`;
+    } catch {
+      // the protocol is worth having, but never at the price of the run
+    }
+    const trail = trailOf(ctx.sessionManager.getBranch());
+    const focus = requestFocus(run.user, trail, null);
+    const [block, hashes, inUse] = k.rec.evoke(focus, apply.inContext, C.facts, C.rules, run.user, false);
+    run.rulesInUse = inUse;
+    const mine = held.get(project) ?? [];
+    held.delete(project);
+    const head = mine.length > 0 ? `${HELD_HEAD}\n${mine.map(([, line]) => line).join("\n")}` : "";
+    const content = [head, block].filter((x) => x !== "").join("\n");
+    if (content === "") return;
+    return {
+      message: {
+        customType: RECALL_MESSAGE,
+        content,
+        display: false,
+        details: { v: 10, hashes: [...hashes, ...mine.map(([key]) => `held:${key}`)] },
+      },
+    };
+  });
+
+  pi.on("tool_result", async (event, ctx) => {
+    const k = open();
+    if (!k) return;
+    const input = event.input as { command?: unknown } | undefined;
+    const command = input && typeof input.command === "string" ? input.command : "";
+    if (isExternal(event.toolName, command, cfg.localTools)) run.calledExternal = true; // §7.7
+    const exit = (event.details as { exitCode?: number } | undefined)?.exitCode;
+    const failed = event.isError === true || (event.toolName === "bash" && typeof exit === "number" && exit !== 0);
+    if (!failed) {
+      if (run.failedLast) run.failedThenOk = true; // §7.6: a tool failed and a later one worked
+      run.failedLast = false;
+      if (event.toolName === "bash" && command !== "") run.commands.push(command);
+      return;
+    }
+    run.failedLast = true;
+    if (!cfg.errorMemory || run.errors >= CPI.errorsPerRun) return; // §7.3: at most two per run
+    const apply = applyRun(k, ctx);
+    const [block, hashes] = k.rec.evoke(errorFocus([{ text: textOf(event.content), error: true }]), apply.inContext, CPI.factsOnError, CPI.rulesOnError, "", true);
+    if (block === "") return;
+    run.errors++;
+    const prev = framepiOf(event.details);
+    const details = typeof event.details === "object" && event.details !== null ? (event.details as Record<string, unknown>) : {};
+    const rules = [...new Set(run.rulesInUse.concat(k.l.came))];
+    run.rulesInUse = rules;
+    // the block rides inside the failed result: as its own message a model reads it as an order (§7.3)
+    return {
+      content: [...event.content, { type: "text", text: `\n${block}` }],
+      details: { ...details, hashes: [...(prev.hashes ?? []), ...hashes], wrote: prev.wrote, origin: "error", rules },
+    };
+  });
+
+  pi.on("agent_settled", async (_event, ctx) => {
+    const k = open();
+    if (!k || !cfg.checks) return;
+    const usage = ctx.getContextUsage();
+    const window = ctx.model?.contextWindow ?? 0;
+    const lines = learningChecks(k.mem, run.rulesInUse, {
+      done: run.commands.join(" "),
+      failedThenOk: run.failedThenOk,
+      learned: run.learned,
+      calls: run.calls,
+      saved: run.savedCount > 0,
+      usagePct: window > 0 && usage?.tokens ? (100 * usage.tokens) / window : 0,
+      requestsSince: sinceSave.get(project) ?? 99,
+      inCycle: fullAsked,
+      asked: [...run.asked],
+      end: true,
+    });
+    if (lines.length > 0) held.set(project, [...(held.get(project) ?? []), ...lines]);
+    if (lines.some(([key]) => key === "full")) fullAsked = true;
+    run = newRun();
+  });
+}
+
+/** the protocol's last line, asked once per session: it is constant for a context (§6.2, §7.2). */
+const contextsLineCache = (k: Core): string => contextsLine(k.mem);
