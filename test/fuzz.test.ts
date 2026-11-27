@@ -152,7 +152,9 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         const form = pick(r, [`#${target}`, `${target}`, String(target)]);
         reply = w.mem.remember([], [form], "project");
       } else if (kind < 0.74 && ids.length > 1) {
-        reply = l.move(pick(r, ids), pick(r, ["g", WORLD, HIDDEN]));
+        const mv = pick(r, ids);
+        for (const x of l.subtree(mv)) moved.add(x);   // what a move would carry: the ACTIVE branch only
+        reply = l.move(mv, pick(r, ["g", WORLD, HIDDEN]));
         policy = true;
         movedOnce = true;
       } else if (kind < 0.9) {
@@ -275,19 +277,32 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         const path = l.path(id);
         assert.ok(new Set(path).size === path.length, `seed ${seed} step ${step}: a cycle at #${id}`);
         assert.ok(path.length <= 9, `seed ${seed} step ${step}: #${id} is deeper than the tree allows`);
-        // a tree lives in one scope — and the only way the reference breaks that is a move: the move
-        // takes the active branch with it, skips a retired descendant, and a bring-back lands in the
-        // scope of the run, not the parent's. Without a move, the tree never splits.
+        // §3.6 says a tree lives in one scope. The reference does not hold that: a move carries
+        // the ACTIVE branch and skips a retired descendant, and a bring-back returns to the
+        // frame's scope of birth (`scope_of(id)` is the log row that created it) — neither the
+        // parent's new scope nor the run's. So a tree CAN split; what is asserted here is the
+        // rule that does hold, and the split is counted rather than wished away.
+        // docs/FINDINGS.md has the finding and what it costs the learning loop.
         const par = l.parent(id);
         if (par && l.currentScope(id) !== l.currentScope(par)) {
-          assert.ok(movedOnce, `seed ${seed} step ${step}: #${id} hangs in ${l.currentScope(id)} under #${par} in ${l.currentScope(par)} with no move anywhere`);
+          // a split needs a move on this frame or on someone above it: without one, a child is
+          // written beside its parent and the two cannot drift apart
+          const chain = l.path(id);
+          assert.ok(chain.some((x) => moved.has(x)), `seed ${seed} step ${step}: #${id} hangs in ${l.currentScope(id)} under #${par} in ${l.currentScope(par)} and no frame on ${chain.join("<-")} was moved`);
+          // and a frame never wakes up in a scope it never lived in: a move writes a creation row
+          const lived = new Set(l.col(`SELECT scope FROM log WHERE id=${id} AND op=0`));
+          assert.ok(lived.has(l.currentScope(id) ?? ""), `seed ${seed} step ${step}: #${id} is in ${l.currentScope(id)}, a scope no row of its own ever carried (${[...lived].join(",")})`);
           gaps.add(id);
         }
       }
     }
     assert.ok(Number(l.col("SELECT count(*) FROM log")[0] ?? 0) > 20, `seed ${seed}: the fuzz barely wrote anything`);
-    void gaps;
-    void splitSeen; // trees the reference split by moving a parent — recorded in docs/TODO.md as a gap between §3.6 and ref104
+    // A frame shown across a scope boundary and a tree split by a move are the reference's own
+    // doing, so they are named out loud instead of discarded: if the reference ever changes, or
+    // the port drifts, this line is where it is noticed. The cases themselves are pinned with
+    // exact text in test/move.test.ts, fed by split_fixture in tools/oracle.py.
+    if (splitSeen.size || gaps.size)
+      process.stderr.write(`framepi fuzz seed ${seed}: ${splitSeen.size} frame(s) shown across a scope boundary, ${gaps.size} tree(s) split by a move\n`);
   }
 });
 

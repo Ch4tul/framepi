@@ -1017,6 +1017,49 @@ def trail_fixture():
 
 
 # ---------------------------------------------------------------- moving a frame to another context (§3.6)
+def split_fixture():
+    """Where §3.6 and the reference part company, on a memory of its own so the ids and the
+    evidence do not lean on another fixture's history.
+
+    §3.6 says a tree lives in one context. `move` can split one: it carries the ACTIVE branch
+    and leaves a retired descendant behind, and a bring-back returns to the frame's scope of
+    birth (`scope_of(id)` is the log row that created it) — not the parent's new context, and
+    not the run's. The reference does this; the port keeps it, because the rule is that ref104
+    wins. docs/FINDINGS.md carries the argument and what it costs the learning loop."""
+    m = built_memory()
+    scope = lambda i: m.q1("SELECT scope FROM current WHERE id=?", i)
+    m.set_context("p:alice", "alice", sees=("g", "p:alice", "p:bob"), writes=("p:alice",))
+    m.set_context("p:bob", "bob", sees=("g", "p:alice", "p:bob"), writes=("p:bob",))
+    out = {}
+    m.run = R.Run(project="p:alice", session="S1", now=114 * R.DAY)
+    out["seed"] = m.remember(['rule(trigger=[deploy, staging], then="restart the box")'], [], "project")
+    sroot = int(out["seed"].split("\n")[0].split()[0].lstrip("#"))
+    m.run = R.Run(project="p:alice", session="S1", now=115 * R.DAY)
+    out["branch"] = m.remember(['branch(parent=#%d, trigger=[nightly, late], then="a")' % sroot], [], "project")
+    sbranch = int(out["branch"].split("\n")[0].split()[0].lstrip("#"))
+    out["branch_id"] = sbranch
+    out["born_in"] = scope(sbranch)
+    out["retire"] = m.remember([], ["#%d" % sbranch], "project")
+    out["move"] = m.move(sroot, "p:bob")
+    out["scope_after_move"] = [sroot, scope(sroot), sbranch, scope(sbranch)]
+    m.run = R.Run(project="p:alice", session="S1", now=116 * R.DAY)
+    out["bring_back"] = m.remember(['#%d: branch(parent=#%d, trigger=[weekends, late], then="b")' % (sbranch, sroot)], [], "project")
+    out["scopes"] = [sroot, scope(sroot), sbranch, scope(sbranch)]
+    out["path"] = list(m.path(sbranch))
+    out["trusted_path"] = m.trusted_path(sbranch)
+    m.run = R.Run(project="p:bob", session="S1", now=117 * R.DAY)
+    out["owner_scores_branch"] = m.remember(['result(action=go, outcome=ok, parent=#%d)' % sbranch], [], "project")
+    m.run = R.Run(project="p:alice", session="S1", now=117 * R.DAY)
+    out["other_scores_root"] = m.remember(['result(action=go, outcome=ok, parent=#%d)' % sroot], [], "project")
+    m.run = R.Run(project="p:bob", session="S1", now=118 * R.DAY, user="the deploy on staging broke")
+    out["bob_sees"] = m.recall(q="deploy staging")
+    out["bob_tree"] = sorted(m.subtree(sroot))
+    out["score_of_root"] = list(m.score(sroot))
+    out["split_of"] = m.scope_of(sbranch)
+    out["check"] = m.check()
+    return out
+
+
 def move_fixture():
     m = built_memory()
     m.set_context("p:two", "dois", sees=("g",), writes=("p:two",))
@@ -1052,6 +1095,9 @@ def move_fixture():
     out["current"] = [[i, scope(i), m.since(i), m.current_hash(i), m.text(i)] for i in out["below"]]
     out["check"] = m.check()
     out["global_now"] = [r[0] for r in m.c.execute("SELECT id FROM current WHERE scope='g' ORDER BY id")]
+    out["split"] = split_fixture()
+
+
     return out
 
 
