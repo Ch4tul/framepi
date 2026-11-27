@@ -17,7 +17,9 @@ change), **M3** situations (one matcher that brings memory back at the request, 
 error, and at a learning moment).
 
 Two tools for the model — `framepi_remember` and `framepi_recall` — plus a fixed protocol
-of 1,628 characters. No LLM of its own, no network, no extra process.
+of 1,628 characters, memory that comes back with each request and inside a failed tool's
+result, and checks that ride inside the replies. No LLM of its own, no network, no extra
+process.
 
 ## Status
 
@@ -30,11 +32,12 @@ disagree about the core, [`reference/ref104.py`](reference/ref104.py) wins.
 | 0 | scaffold, licence, provenance | done |
 | 1 | `docs/PI-API-CHECK.md` — the P0 the spec demands before any code | done (Q10 measured in this harness; Q10 per-provider is re-checked at install) |
 | 2 | `LANGUAGE` — one tokenizer for every script, fuzz-differential against the reference | done |
-| 3 | grammar parser, canonical form, hash, content | next |
-| 4 | ledger: append-only `log`, derived `current`, `cites`, `fts` | — |
-| 5 | `GATE` — origin, taint, trust, score, refusals | — |
-| 6 | `LEARNING`, `VIEW`, `MEMORY` — matcher, view, recall, patterns | — |
-| 7 | Pi layer — events, tools, trail derivations, checkpoint | — |
+| 3 | grammar parser, canonical form, hash, content | done |
+| 4 | ledger: append-only `log`, derived `current`, `cites`, `fts`, `move` | done |
+| 5 | `GATE` — origin, taint, trust, score, refusals | done |
+| 6 | `LEARNING`, `VIEW`, `MEMORY`, `RECALL`, the trail and the checks | done — 63 tests, every output taken from the reference |
+| 7 | Pi layer — the two tools, the hooks, the trail derivations, the checks, `/framepi` | done, and measured in Pi 1.6.1: request memory, the constant protocol section, error memory inside the failed result, a check inside a `framepi_remember` reply |
+| 8 | the guarantee fuzz (TP29) and TL2 over the port; then the dataset | next |
 
 The research that produced these numbers (LoCoMo, the adversarial suite, latency, TL2)
 lives separately as `framepi-eval`; it is evidence, not something needed to run this.

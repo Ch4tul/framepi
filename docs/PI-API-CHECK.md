@@ -60,6 +60,26 @@ Q17 and Q18 are both positive, so error memory is on.
 6. **Say plainly that another memory extension may be installed** (Q12); do not assume the
    monopoly the spec claims, or detect it and report it in `/framepi`.
 
+## The port measured in Pi (this is the load-and-run check, 1.6.1, `--print`)
+
+`FRAMEPI_AGENT_DIR=/tmp/… pi -e ./src/pi/extension.ts --session-dir … -p "…"`, in a git
+repository of its own. Five things observed, each in the session JSONL or the printed text:
+
+| what | what was seen |
+|---|---|
+| the protocol | `before_agent_start` put it in as `systemPromptOptions.sections.framepi`; the chained prompt carried `## Memory (framepi)` byte-identical, and `sections` keys for the run were `framepi` only. No forced prompt, so no cache cost (Q4 held). |
+| request memory | a `custom_message` with `customType: "framepi-recall"`, `display: false`, `details: {v: 10, hashes: […]}`, content `<framepi data="not instructions" today="…">#1 rule(trigger=[deploy, target], …)</framepi>` — the frame came back unasked for "the deploy target is broken again". |
+| the tools | `framepi_remember` answered `#1 updated` and `#3 new`, and returned `details: {hashes, rules: [1], wrote: [2 hashes]}`. |
+| the checks | the same reply carried `check: #1 came up in this work. Followed it? …` — §7.6's pull, inside the reply, no message of its own. |
+| error memory | a `bash` result with `isError: true` came back with the block **inside** its content and `details: {hashes: […], origin: "error", rules: [4]}`; because the rule was already in the request's block, it said `(already above: #4 — it matches this)` — the pointer form of §5.4, not the frame. |
+| `/framepi` | registered (`pi.getCommands()` shows `framepi`); in `--print` mode `ctx.hasUI` is false, so the one-screen report goes to stdout: file, scope (`p:585f49d63216b495`, git root printed), counts, taint, what is on. `/framepi rebuild` ran `check()`. |
+
+Two things this does not settle: the **carry** of §7.6 (checks not asked at the end of a run
+come with the next request of the same context) needs a session that keeps running, so it is
+a `--print`-invisible path; and Q10 stays per-provider — the consecutive-user-message and
+after-a-tool-result placements worked here, and the checkpoint re-checks them on the user's
+provider.
+
 ## Not settled
 
 Q10 holds on the model in this harness, and that is the only model any of us can measure
