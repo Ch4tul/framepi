@@ -1,0 +1,24 @@
+# Authors and provenance
+
+Recorded here because it matters for the license and for anyone auditing this.
+
+**Human-authored (specification and measurement).** The framepi 1.04 specification
+(`docs/spec-1.04.md`, 89 KB of prose and measured numbers), the version notes
+(`docs/note-1.04.md`), the protocol text the model reads
+(`docs/protocol-1.04.txt`), and the reference implementation and its 128 exact-output
+cases (`reference/ref104.py`, `reference/testes104.py`) were written by the project
+owner, along with the decisions in `docs/spec-1.04.md` §10.
+
+**Model-assisted (this TypeScript port).** The TypeScript implementation in `src/` is a
+port of `reference/ref104.py`, generated with assistance from an LLM running in the Pi
+coding agent, under the owner's direction: the owner chose the language, the package
+layout, the licensing, and the acceptance criteria, and every ported behaviour is
+accepted only when it reproduces the reference's outputs (see `test/`). Where the port
+disagrees with the reference, the reference wins, exactly as the spec states.
+
+**Third-party code.** No source from third-party packages was copied into this
+repository. Pi itself is MIT (checked in `@earendil-works/pi-coding-agent/package.json`)
+and is used only as the host API.
+
+Where a contribution is made, keep this file accurate: it is the record of who designed
+what, and it is the evidence of human authorship behind model-assisted code.

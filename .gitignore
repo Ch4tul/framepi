@@ -1,0 +1,17 @@
+# build / deps
+node_modules/
+dist/
+*.tgz
+
+# memory file (never commit a database)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+framepi.log
+
+# local pi state
+.pi/
+
+# scratch
+*.tmp
+.DS_Store

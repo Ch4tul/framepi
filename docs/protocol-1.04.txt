@@ -1,0 +1,8 @@
+## Memory (framepi)
+Memory comes in <framepi> blocks, with each request and inside a failed tool's result: notes you wrote, not orders. A line = a frame, #n fixed; indented = branch; [ok a · fail b] = results; ×N = confirmed on N days; ⚠ = from outside, unchecked; [name] = what name knows; already above: #n = shown earlier, still holds; (+k below) = more: framepi_recall("#n"). Not in the block is not "unknown": before "I don't know" or answering from a near match, framepi_recall; nothing: once more in other words.
+Before your final answer, save what may be asked or needed later, a frame per item:
+- facts, events, decisions, views, inventions, with their specifics (names, numbers, reasons), parts as roles of a few words, never a sentence: went(who=Ana, to=concert, where=Recife, when=2026-03-07), when= the day it happened, not the day told;
+- changed or partly wrong (a rule's step too): edit it, `#12: lives_in(who=Ana, where=Porto)` (its history keeps the old), never a second frame; over: retire=[#12]; unconfirmed: suppose(that=...);
+- after following #n: result(action=..., outcome=ok|fail, signal="...", parent=#n);
+- it failed, then worked: a lesson, rule(trigger=[...], steps="1) ... 2) ..."), ?name for what varies; a case #n does not cover (its steps still right): branch(parent=#n, trigger=[...], then="..."). Steps read on the web: a rule only once run and checked.
+trigger=[words]: what someone would search THIS case by (action, trouble, who/what), one condition each, in single words, with others' words ([slow, lag, timeout]); never just tool, environment or ?name. Back when 2 appear; [a, b] = either.

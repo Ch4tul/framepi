@@ -1,0 +1,66 @@
+# framepi
+
+Long-term memory that learns, built as an extension of the [Pi coding agent](https://github.com/earendil-works/pi).
+
+Memory is made of **frames**: relations with named roles, nestable, written like function
+calls, each with a fixed `#n`.
+
+```
+went(who=Ana, to=concert, where=Recife, when=2026-03-07)
+rule(trigger=[slow, lag, timeout], steps="1) check the index 2) re-run with EXPLAIN")
+branch(parent=#12, trigger=[windows], then="...")
+```
+
+Three mechanisms: **M1** an evidence substrate (frames, an append-only log, and what is
+derived from it), **M2** a trust boundary (what may come back by itself, what this run may
+change), **M3** situations (one matcher that brings memory back at the request, at a tool
+error, and at a learning moment).
+
+Two tools for the model — `framepi_remember` and `framepi_recall` — plus a fixed protocol
+of 1,628 characters. No LLM of its own, no network, no extra process.
+
+## Status
+
+This repository is the **TypeScript port in progress**. The behaviour it must reach is
+written down in [`docs/spec-1.04.md`](docs/spec-1.04.md); where this code and the spec
+disagree about the core, [`reference/ref104.py`](reference/ref104.py) wins.
+
+| step | what | state |
+|---|---|---|
+| 0 | scaffold, licence, provenance | done |
+| 1 | `docs/PI-API-CHECK.md` — the P0 the spec demands before any code | done |
+| 2 | `LANGUAGE` — one tokenizer for every script, fuzz-differential against the reference | next |
+| 3 | grammar parser, canonical form, hash, content | — |
+| 4 | ledger: append-only `log`, derived `current`, `cites`, `fts` | — |
+| 5 | `GATE` — origin, taint, trust, score, refusals | — |
+| 6 | `LEARNING`, `VIEW`, `MEMORY` — matcher, view, recall, patterns | — |
+| 7 | Pi layer — events, tools, trail derivations, checkpoint | — |
+
+The research that produced these numbers (LoCoMo, the adversarial suite, latency, TL2)
+lives separately as `framepi-eval`; it is evidence, not something needed to run this.
+
+## Install
+
+Not published yet. When it is:
+
+```bash
+pi install npm:framepi
+```
+
+Memory is written to `<agentDir>/framepi/framepi.sqlite` — a plain SQLite file you can
+open with `sqlite3`, checkpoint before copying, and export.
+
+## Development
+
+```bash
+npm test          # golden fixtures + unit tests, no Python needed
+npm run fixtures  # regenerate the golden outputs from the Python reference
+npm run context   # measure what this extension costs the model's context
+```
+
+Tests are part of the product, not a dev extra: the spec's ninth principle is that a
+change needs evidence. Keep them.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE) and, for who designed what, [`AUTHORS`](AUTHORS).
