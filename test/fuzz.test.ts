@@ -100,6 +100,9 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
     const moved = new Set<number>();
     let movedOnce = false;
     const gaps = new Set<number>();
+    // how many frames actually landed under a parent: without this the loop above can pass by
+    // writing nothing, which is what a broken scope choice looks like from the inside
+    let bornUnderAParent = 0;
     const splitSeen = new Set<number>();
     let day = 10;
     for (let step = 0; step < 600; step++) {
@@ -189,7 +192,10 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         const id = Number(l.q1("SELECT id FROM current WHERE hash=?", h) ?? 0);
         if (!id || seen.has(id)) continue;
         const par = l.parent(id);
-        if (par) assert.equal(l.currentScope(id), l.scopeOf(par), `seed ${seed} step ${step}: #${id} was saved beside a parent of another scope`);
+        if (par) {
+          bornUnderAParent++;
+          assert.equal(l.currentScope(id), l.scopeOf(par), `seed ${seed} step ${step}: #${id} was saved beside a parent of another scope`);
+        }
       }
       // No reply names a frame of a context this one does not see — except where the reference says
       // why it names it: a refusal, a frame retired, an earlier version of it, or the frame being
@@ -297,6 +303,7 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
       }
     }
     assert.ok(Number(l.col("SELECT count(*) FROM log")[0] ?? 0) > 20, `seed ${seed}: the fuzz barely wrote anything`);
+    assert.ok(bornUnderAParent > 0, `seed ${seed}: no frame ever landed under a parent, so the tree rules were never exercised`);
     // A frame shown across a scope boundary and a tree split by a move are the reference's own
     // doing, so they are named out loud instead of discarded: if the reference ever changes, or
     // the port drifts, this line is where it is noticed. The cases themselves are pinned with
