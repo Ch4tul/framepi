@@ -68,6 +68,34 @@
 - **`marks` depende de `score`**, então `View` tem um `Index` dentro (import só desce:
   config ← language ← frames ← terms ← ledger ← learn ← index ← view).
 
+## Handoff — o que falta e onde está no ref104 (linha aproximada)
+
+Nada disto precisa de decisão humana; é só trabalho. Para retomar: `cd /root/framepi`,
+`npm test` (47/47), `npx tsc --noEmit`, `python3 tools/oracle.py` (regera os 5 fixtures).
+
+| passo | função no ref104 | linha | o que já existe pra ela |
+|---|---|---|---|
+| 6c | `similar`, `pattern` | 790, 715 | `relatives`, `overlap`, `value_tokens`, `known`, `content_of` |
+| 6c | `same_path` (path de *content*, §4.7) | ~800-830 | `leaves`, `diff`, `value_at` |
+| 5c | `evoke` / `_evoke` (o bloco que vem sem pedido) | ~1010 | `match_triggers`, `near_triggers`, `loose`, `relatives`, `below`, `render`, `marks` |
+| 5c | `recall`, `_by_example`, `_by_period`, `_as_of` | ~950 | `state_at`, `example_roles`, `value_fits`, `by_kind`, `count_set` |
+| 5c | `plan` / `ask` / `program`(template-free) | ~830-880 | `roles`, `literal`, `when_words` |
+| 9 | `remember` inteiro (gate + replies + resolve + forget + cascade) | ~900-950 | quase tudo do gate/ledger/index já está pronto |
+| 10 | `src/pi/` — ferramentas, 5 hooks, checkpoint | §7 do protocolo | P0 medido (`docs/PI-API-CHECK.md`), Q10/Q18 confirmados aqui |
+
+Armadilhas que já conheço (não repetir):
+1. `re.fullmatch` ≠ `.test()` — sempre ancorar (`^...$`). Já mordeu duas vezes.
+2. `str.strip()` do Python come `\x1c-\x1f` e `\x85`; `trim()` do JS não. A classe de whitespace
+   tem de ter ESPAÇO explícito (mordeu em `frames.ts` e de novo em `terms.ts`).
+3. Literal de regex JS não aceita `/` cru em alternativa; `re.sub` global precisa de `g`, e `/g`
+   no `.test()` deixa `lastIndex` — usar duas regexes.
+4. `trigger=[a, b]` não gera alternativa de duas palavras (`near_triggers` fica morto); só
+   `trigger=[["a b"], c]`.
+5. Trigger **plural**: o `current.trigger` guarda N condições; `decode_conditions` é plural.
+6. Fixture de texto leva a entrada junto (o caso `\u2028`).
+7. `str.split(...)` do Python descarta vazios; `split(/\s+/)` do JS não.
+8. O `.jsonl` de sessão do pi é por processo (P0 §5): estado da extensão vive no SQLite nosso.
+
 ## Nota de regex (6a, 6b)
 
 - Python `\w` é Unicode; JS `\w` é ASCII. Nas regexes de rede escrevi `[\p{L}\p{N}_]` explícito.
