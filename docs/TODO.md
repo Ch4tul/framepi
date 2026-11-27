@@ -124,11 +124,14 @@ Armadilhas que já conheço (não repetir):
 ## Decisões que já tomamos
 
 - **Os dados do usuário não vão para o git.** O `.gitignore` cobre `locomo/`, `medicoes/`,
-  `instrucoes/`; o `files` do `package.json` decide o que o npm entrega. O tarball de hoje: 5,3 kB.
+  `instrucoes/`; o `files` do `package.json` decide o que o npm entrega.
 - **`check`/`rebuild` são o produto** (princípio 9): o `check()` roda em SAVEPOINT e compara com a
   dobra do log; `rebuild()` substitui o estado derivado. Um `check()` não-vazio é incidente.
 - **Tamanho do pacote ≠ tamanho do repo.** `test/` e `reference/` ficam no repo (prova), ficam fora
-  do tarball (o que a pessoa baixa). O fixture binário de 201 KB fica fora do tarball também.
+  do tarball (o que a pessoa baixa). Os fixtures binários ficam fora também. Medido com
+  `npm pack`: **56 kB, 20 arquivos** — os 13 `.ts` do port, o `docs/protocol-1.04.txt`, README,
+  LICENSE e package.json. É o tamanho do código que faz o trabalho; a prova (test/ 476 kB,
+  reference/ 416 kB, tools/ o oracle) fica no repo e ninguém precisa baixar para rodar.
 - **Procedência de autoria** (`AUTHORS`): a spec foi redigida por um modelo *fora* do pi, sob
   direção humana; o código do port e a documentação derivada foram escritos pela implementação
   (que roda dentro do harness). As versões das ferramentas ficam no rodapé dos documentos que
