@@ -732,19 +732,26 @@ def similar_fixture():
 
 
 # ---------------------------------------------------------------- the write path (§6)
+REMEMBER_CONTEXTS = [("p:test", "teste", ("g",), ("p:test",)), ("p:other", "outro", ("g",), ("p:other",)),
+                     ("g", "", ("g",), ("g", "p:test")), ("p:viewer", "maria", ("g", "p:test"), ("p:viewer",))]
+
+
+def apply_call(m, kw):
+    m.run = R.Run(project=kw["project"], session=kw["session"], now=kw["day"] * R.DAY, direct=kw["direct"],
+                  tainted=kw["tainted"], user=kw["user"], shown=list(kw["shown"]), commands=list(kw["commands"]))
+    if kw["saved"] is not None:
+        m.run.saved = kw["saved"]
+    return m.remember(kw["frames"], kw["retire"], kw["scope"])
+
+
 def remember_fixture():
     m = R.Memory(":memory:")
     m.set_context("p:test", "teste", sees=("g",), writes=("p:test",))
     m.set_context("p:other", "outro", sees=("g",), writes=("p:other",))
     m.set_context("g", "", sees=("g",), writes=("g", "p:test"))          # this context may write a shared one
-    m.set_context("p:viewer", "maria", sees=("g", "p:test"), writes=("p:viewer",))
+    for name, label, sees, writes in REMEMBER_CONTEXTS:
+        m.set_context(name, label, sees, writes)
     out = {"script": [], "calls": []}
-
-    def run(project="g"):
-        m.run = R.Run(project=project, session="S1", now=100 * R.DAY)
-
-    run()
-    m.moment = lambda *a, **k: ""            # the learning block (§7.3) belongs to the harness, not to the ledger
 
     def call(**kw):
         kw.setdefault("project", "g")
@@ -760,10 +767,7 @@ def remember_fixture():
         kw.setdefault("commands", ())
         kw.setdefault("saved", None)
         out["script"].append({k: (list(v) if isinstance(v, (list, tuple, set)) else v) for k, v in kw.items()})
-        m.run = R.Run(project=kw["project"], session=kw["session"], now=kw["day"] * R.DAY, direct=kw["direct"],
-                      tainted=kw["tainted"], user=kw["user"], shown=list(kw["shown"]), commands=list(kw["commands"]))
-        if kw["saved"] is not None: m.run.saved = kw["saved"]
-        txt = m.remember(kw["frames"], kw["retire"], kw["scope"])
+        txt = apply_call(m, kw)
         out["calls"].append({"text": txt, "printed": list(m.printed), "wrote": list(m.wrote), "saved": m.run.saved})
 
     call(frames=['rule(trigger=[slow, lag], steps="1) check the index")', 'branch(parent=#1, then="2) restart")',
@@ -820,6 +824,13 @@ def remember_fixture():
     call(frames=['task(owner=ana, due=2026-12, note=two, outcome=ok)'], day=107)
     call(frames=['task(owner=ana, due=2026-12, note=three, outcome=ok)'], day=107)
     call(frames=['fact(topic=deploy, says="make deploy then verify")'], day=106)
+    # what the read path needs: a fact the request calls by another name, a list that will be cut short, a rule almost matched
+    call(frames=['fact(topic=deploy, says="widget frobnicates quietly")'], day=108)
+    for k in range(1, 9):
+        call(frames=["task(owner=ana, due=2026-12, item=wibble%d)" % k], day=108 + (k % 3))
+    for k in range(1, 13):
+        call(frames=["task(owner=ana, due=2027-01, item=wobble%d)" % k], day=110 + (k % 2))
+    call(frames=['rule(trigger=[[alpha beta], echo], steps="1) say hi to the cache")'], day=109)
     m.run = R.Run(project="g", session="S1", now=104 * R.DAY)
     out["log"] = [list(r) for r in m.c.execute("SELECT pos, op, id, text, scope, external, session FROM log ORDER BY pos")]
     out["current"] = [list(r) for r in m.c.execute("SELECT * FROM current ORDER BY id")]
@@ -828,6 +839,105 @@ def remember_fixture():
     out["hashes"] = {str(i): m.current_hash(i) for i in range(1, 40) if m.exists(i)}
     out["n"] = {str(i): m.N(i) for i in range(1, 40) if m.exists(i)}
     out["trusted"] = {str(i): m.trusted(i) for i in range(1, 40) if m.exists(i)}
+    return out
+
+
+_SCRIPT = None
+
+
+def remember_script():
+    global _SCRIPT
+    if _SCRIPT is None:
+        _SCRIPT = remember_fixture()["script"]
+    return _SCRIPT
+
+
+def built_memory():
+    """the same memory the write-path fixture builds, so the read path is tested on a real one."""
+    m = R.Memory(":memory:")
+    for name, label, sees, writes in REMEMBER_CONTEXTS:
+        m.set_context(name, label, sees, writes)
+    for kw in remember_script():
+        apply_call(m, kw)
+    m.run = R.Run(project="g", session="S1", now=110 * R.DAY)
+    return m
+
+
+
+
+# ---------------------------------------------------------------- the read path (§5.7, §5.8, §6.5)
+RECALLS = [
+    {"q": ""}, {"q": "#1"}, {"q": "#12"}, {"q": "#999"}, {"q": "#3"}, {"q": "#8"}, {"q": "#1 deploy"},
+    {"q": "deploy"}, {"q": "slow"}, {"q": "index"}, {"q": "ana"}, {"q": "task"}, {"q": "reboot"},
+    {"q": "compose", "user": "bring the services back up"}, {"q": "cache", "user": "the cache is cold"},
+    {"q": "note", "user": "the note about nothing"}, {"q": "deploy", "user": "the deploy went fine"},
+    {"q": "task(owner=ana)"}, {"q": "task(due=2026-12, note=?)"}, {"q": "went(where=..2026-12-31)"},
+    {"q": "_(owner=ana)"}, {"q": "task(owner=..)"}, {"q": "bad("}, {"q": "task(owner=ana)", "when": "2026-03"},
+    {"q": "", "when": "2026-03"}, {"q": "concert", "when": "2026-01..2026-06"}, {"q": "", "when": "banana"},
+    {"q": "", "when": "2026-03", "as_of": "#10"}, {"q": "", "as_of": "#10"}, {"q": "#2", "as_of": "#10"},
+    {"q": "deploy", "as_of": "2026-06-01"}, {"q": "deploy", "as_of": "banana"},
+    {"q": "task(a=b, c)"}, {"q": "task", "when": "banana"}, {"q": "deploy", "as_ctx": "p:test"},
+    {"q": "deploy", "as_ctx": "p:nope"}, {"q": "", "as_ctx": "p:test"},
+    {"q": "widget", "user": "gizmo snapped twice"}, {"q": "widget frobnicates", "user": "the widget frobnicates"},
+    {"q": "wibble1 wibble2 wibble3"}, {"q": "quietly", "user": "nothing of the sort"},
+    {"q": "task", "project": "p:test", "as_ctx": "g"}, {"q": "wibble1", "project": "p:other"},
+]
+
+EVOKES = [
+    {"focus": "the deploy failed on the staging box", "request": "the deploy failed on the staging box"},
+    {"focus": "the query is slow", "request": "the query is slow"},
+    {"focus": "slow lag timeout", "request": ""},
+    {"focus": "bring the services up", "request": "bring the services up"},
+    {"focus": "the disk is full", "request": "the disk is full"},
+    {"focus": "task owner ana due", "request": "what is ana due"},
+    {"focus": "node1 node2 reboot", "request": "reboot node1"},
+    {"focus": "cache cold", "request": "the cache is cold"},
+    {"focus": "compose up services", "request": "compose up services", "facts": 0},
+    {"focus": "cache cold", "request": "the cache is cold", "pointer": True},
+    {"focus": "", "request": "anything"},
+    {"focus": "wibble1 wibble2 wibble3 wibble4 wibble5 wibble6 wibble7 wibble8",
+     "request": "wibble1 wibble2 wibble3 wibble4 wibble5 wibble6 wibble7 wibble8"},
+    {"focus": "outside word", "request": "the outside word"},
+    {"focus": "deploy beta echo", "request": "deploy beta echo"},
+    {"focus": "slow query explain", "request": "the slow query", "ctx_of": [30]},
+    {"focus": "slow query explain", "request": "", "ctx_of": [30]},
+    {"focus": "slow query explain", "request": "the slow query", "ctx_of": [30], "pointer": True},
+    {"focus": "cache deploy disk", "request": "the cache and the disk", "ctx_of": [17], "pointer": True},
+]
+
+MOMENTS = [
+    {"text": "hint: rule #1 is wrong for the deploy: check the cache before the migration", "written": ()},
+    {"text": "pattern: the task frames have the same shape — record rule(trigger=[...])", "written": ()},
+    {"text": "nothing to learn here", "written": ()},
+    {"text": "#12", "written": ()},
+]
+
+
+def recall_fixture():
+    m = built_memory()
+    out = {"recall": [], "evoke": [], "moment": [], "rules": m.rules()}
+    for r in RECALLS:
+        m.printed = []
+        m.came = []
+        m.run = R.Run(project=r.get("project", "g"), session="S1", now=110 * R.DAY, user=r.get("user", ""))
+        txt = m.recall(q=r.get("q", ""), when=r.get("when", ""), as_of=r.get("as_of", ""), as_ctx=r.get("as_ctx", ""))
+        out["recall"].append({"args": r, "text": txt, "printed": list(m.printed)})
+    for e in EVOKES:
+        m.printed = []
+        m.came = []
+        m.run = R.Run(project="g", session="S1", now=110 * R.DAY, user=e["request"], today="2026-08-10")
+        block, hashes, in_use = m.evoke(e["focus"], in_context=[m.current_hash(i) for i in e.get("ctx_of", [])], facts=e.get("facts", R.C["facts"]),
+                                        request=e["request"], pointer=e.get("pointer", False))
+        out["evoke"].append({"args": e, "block": block, "hashes": hashes, "in_use": in_use, "printed": list(m.printed), "came": list(m.came)})
+    for mo in MOMENTS:
+        m.printed = []
+        m.came = []
+        m.run = R.Run(project="g", session="S1", now=110 * R.DAY, user="")
+        block = m.moment(mo["text"], set(mo["written"]))
+        out["moment"].append({"text": mo["text"], "block": block, "printed": list(m.printed), "came": list(m.came)})
+    m.printed = [1, 2, 8]
+    out["rulesOnError"] = m.rules_on_error([3], m.printed)
+    out["dropInUse"] = m.drop_in_use([1, 2, 3, 8], 1)
     return out
 
 
@@ -870,6 +980,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "recall-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(recall_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "remember-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(remember_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "similar-golden.json.gz"), "wb") as fh:

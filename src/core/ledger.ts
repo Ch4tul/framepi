@@ -74,10 +74,15 @@ export class Ledger {
   commands: string[] = [];
   /** hashes this call wrote */
   wrote: string[] = [];
+  /** the ids that came by trigger in the last block (§6.6) */
+  came: number[] = [];
+  /** the day the harness says it is, for the block's head (§5.7) */
+  today = "";
   /** the ids the last render printed — what the block the model saw was made of (§5.7) */
   printed: number[] = [];
   now = 100 * DAY;
-  private auto = false;
+  /** true while the automatic view asks: what comes back unasked comes only from what the context SEES (§3.6) */
+  auto = false;
   private scopeCache: { key: string; scopes: string[] } | null = null;
 
   constructor(path = ":memory:") {

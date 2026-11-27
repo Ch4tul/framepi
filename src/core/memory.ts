@@ -25,12 +25,18 @@ const sentenceTest = (fr: Value): boolean => sentenceLike(fr);
 
 const escapeRx = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** the lines of a reply where framepi asks the AI to learn or decide (§6.5) */
+export const learningLines = (out: string[]): string => out.filter((x) => /^(?:hint|pattern|review|check): /.test(x)).join("\n");
+
 export class Memory {
   readonly ledger: Ledger;
   readonly gate: Gate;
   readonly index: Index;
   /** hashes this call wrote */
   wrote: string[] = [];
+  /** the §6.5 block: a moment where the reply asks the AI to learn or decide is a situation like any
+   * other, so the rules about learning come back with it. Set by the read layer (it needs evoke). */
+  momentText: (lines: string, written: string[]) => string = () => "";
   /** the last error of a call, kept so the checkpoint can talk about it (§7.3) */
   lastError: unknown = null;
 
@@ -99,7 +105,8 @@ export class Memory {
         out.push(`hint: the branch of #${cascade[0]} went with it (+${cascade[1]}). To undo, bring them back one by one with "#ID: frame"; ` +
           `to see what left: framepi_recall("#${cascade[0]}", as_of="#${P0}")`);
       }
-      // the learning block (§7.3) is appended by the harness: it needs the session trail, not the ledger.
+      const block = this.momentText(learningLines(out), l.col("SELECT hash FROM log WHERE pos>?", P0 ?? 0) as string[]);
+      if (block !== "") out.push(block);
       l.db.exec("COMMIT");
     } catch (e) {
       if ((l.db as unknown as { isTransaction?: boolean }).isTransaction === true) l.db.exec("ROLLBACK");

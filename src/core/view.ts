@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 
 export class View {
   readonly ledger: Ledger;
-  private readonly index: Index;
+  readonly index: Index;
 
   constructor(ledger: Ledger) { this.ledger = ledger; this.index = new Index(ledger); }
 
