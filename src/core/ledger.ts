@@ -228,6 +228,11 @@ export class Ledger {
     return (this.q1("SELECT scope FROM log WHERE pos=?", i) as string | null) ?? null;
   }
 
+  /** does the version that holds now come from outside content? (the log row that began this version) */
+  externalNow(i: number): number {
+    return Number(this.q1("SELECT external FROM log WHERE pos=(SELECT since FROM current WHERE id=?)", i) ?? 0);
+  }
+
   /** the scope a frame holds now (not the scope of the log row at position `i`, which is `scopeOf`) */
   currentScope(i: number): string | null {
     return (this.q1("SELECT scope FROM current WHERE id=?", i) as string | null) ?? null;

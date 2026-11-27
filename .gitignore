@@ -15,3 +15,7 @@ framepi.log
 # scratch
 *.tmp
 .DS_Store
+
+# python bytecode (the reference and the oracle are source; the .pyc is not)
+__pycache__/
+*.pyc
