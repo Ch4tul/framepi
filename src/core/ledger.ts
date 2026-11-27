@@ -58,6 +58,10 @@ export class Ledger {
   readonly db: DatabaseSync;
   project = "p:aaaa";
   session = "S1";
+  /** set only while reading as another context (§5.5): the marks of a frame of that context lose their bracket. */
+  viewer: string | null = null;
+  /** the ids the last render printed — what the block the model saw was made of (§5.7) */
+  printed: number[] = [];
   now = 100 * DAY;
   private auto = false;
   private scopeCache: { key: string; scopes: string[] } | null = null;
@@ -243,6 +247,11 @@ export class Ledger {
       `SELECT DISTINCT e.src FROM cites e JOIN current a ON a.id=e.src WHERE e.dst IN (${q}) AND a.scope IN ${this.inList()} ORDER BY e.src`,
       ...ids, ...this.scopes()
     ) as number[]).map(Number).filter((d) => !ids.includes(d));
+  }
+
+  /** 1.01b: a frame shown as a try of a rule, never as a frame of the tree. */
+  isResult(i: number): boolean {
+    return this.db.prepare(`SELECT 1 AS one FROM current WHERE id=? AND parent<>0 AND kind='experience'`).get(i) !== undefined;
   }
 
   rootKind(i: number): string | null {

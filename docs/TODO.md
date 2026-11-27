@@ -12,7 +12,8 @@
 | 3 | `src/core/language.ts` | **feito** — 1403 tokens + 378 casos de norm + 10 frames + 8 casos de hash, todos batidos contra `reference/ref104.py` |
 | 4 | `src/core/frames.ts`, `terms.ts`, `ledger.ts` | **feito** (passo 4a+4b) — gramática/forma canônica/hash (88 casos), termos do frame (20 frames + round-trip das condições), ledger (10 passos, `current`/`cites`/`fts`/`fts_vocab`, `as_of`, imutabilidade, `check`/`rebuild`) |
 | 5a | `src/core/learn.ts`, `src/core/index.ts`, `src/core/config.ts` | **feito** — morfologia aprendida (`learn_affixes`/`same_word`/`word_hits`), gatilhos (`match_triggers`, `near_triggers`), `score`, `by_kind`/`count_set`/`relatives`, `df`, `_match` — 8 casos novos batidos contra ref104 (32/32) |
-| 5b | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5), `expand` (§5.6), `render`/`marks`/`below` (§5.7) |
+| 5b | `src/core/view.ts` | **feito** — `marks`, `sanitize`, `base_line`, `below` (orçamento de caracteres + `auto`), `render` (um renderizador, `printed`), `viewer`; 5 casos novos (37/37). **Não existe `expand` no ref104**: §5.6 é `path`/`children`/`subtree`/`below`/`render` |
+| 5c | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5) |
 | 6 | `src/core/gate.ts` | A — `C`, `RISKS`, `risk_of`, `external_of`, `said_by_user`, `frame_risk`, `refused`, `same_path` (a path de *content*, não de role — §4.7), `similar`, `pattern` |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
@@ -53,6 +54,17 @@
   spec é de **campos** (confiável > aposentado, visto > não visto) e isso é pós-ordenamento nosso.
   `fts5vocab` tem `term`/`doc`/`cnt` e a busca de prefixo é `vocab.term LIKE ?` (o `fts.trigram`
   do §5.8 é um vocabulário separado, não uma tabela de busca).
+
+## Método que a madrugada ensinou
+
+- **Fixture de texto leva a entrada junto.** Um caso de `sanitize` bateu diferente por causa de um
+  `\u2028` que virou byte bruto no arquivo do oracle — parecia divergência do port e era artefato de
+  encoding. Agora o oracle despeja par `[entrada, saída]`; o teste não redigita string, ele recebe.
+- **Id que não existe não é comportamento definido.** `render` com id de linha de reafirmação
+  (op 2) quebra o `sanitize(None)` do ref104. O port lança erro próprio em vez de imprimir `#N
+  undefined`; não se testa contra crash.
+- **`marks` depende de `score`**, então `View` tem um `Index` dentro (import só desce:
+  config ← language ← frames ← terms ← ledger ← learn ← index ← view).
 
 ## Decisões que já tomamos
 

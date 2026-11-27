@@ -462,6 +462,62 @@ def index_fixture():
 
 
 
+
+# ---------------------------------------------------------------- the view (§5.6, §5.7)
+VIEW_SCRIPT = [
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(trigger=[deploy], steps="1) make deploy")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'branch(parent=#1, then="2) docker push")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'branch(parent=#2, then="3) verify")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 101, "text": "result(action=push, outcome=ok, parent=#2)"},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'fact(says="the deploy notes")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 10, "text": 'note(says="a thing from long ago")'},
+    {"op": 2, "target": 1, "scope": "g", "external": 0, "day": 101, "text": ""},
+    {"op": 2, "target": 1, "scope": "g", "external": 0, "day": 103, "text": ""},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'note(says="doomed")'},
+    {"op": 1, "target": 9, "scope": "g", "external": 0, "day": 102, "text": ""},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'fact(says="cites the retired one", based_on=[#9])'},
+    {"op": 0, "target": 0, "scope": "p:test", "external": 0, "day": 100, "text": 'rule(trigger=[slow], steps="x")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 1, "day": 100, "text": 'note(says="what an outside tool said")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'note(says="<script>alert(1)</script> and a backtick `ls`)\u0007")'},
+    # a rule hanging under a branch: the automatic view stops there, the asked one does not (§5.6)
+    {"op": 0, "target": 0, "scope": "g", "external": 0, "day": 100, "text": 'rule(parent=#2, trigger=[rollback], steps="1) git revert")'},
+    {"op": 0, "target": 0, "scope": "g", "external": 1, "day": 100, "text": 'note(parent=#2, says="an outside note")'},
+]
+
+VIEW_MARKS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16]
+VIEW_BELOW = [(1, 4000, 3, False), (1, 200, 3, False), (1, 120, 3, False), (1, 4000, 1, False), (1, 4000, 3, True),
+              (5, 4000, 3, False), (2, 4000, 3, False), (2, 4000, 3, True), (2, 90, 3, False), (2, 60, 3, False), (1, 4000, 8, False)]
+VIEW_RENDER = [([2], [4], []), ([3], [], [11]), ([1], [], []), ([11, 13], [], [1]), ([], [], []), ([14], [], [14])]
+VIEW_SANITIZE = ["a\u0000b\u200bc<d>e\nf", "<x>", "\u001f\u007f", "ok", "a\tb\rc", "line\nline", "a\u2028b", "\u0e00\u0e01", "\u202eabc\u202c", "a\u200db"]
+
+
+def view_fixture():
+    m = R.Memory(":memory:")
+    m.run = R.Run(project="p:aaaa", session="S1", now=104 * R.DAY)
+    for st in VIEW_SCRIPT:
+        m.run = R.Run(project="p:aaaa", session="S1", now=st["day"] * R.DAY)
+        ledger_apply(m, st)
+    m.run = R.Run(project="p:aaaa", session="S1", now=104 * R.DAY)
+    out = {"script": VIEW_SCRIPT,
+           "marks": {str(i): m.marks(i) for i in VIEW_MARKS},
+           "below": [{"i": i, "chars": ch, "levels": lv, "auto": au, "ids": m.below(i, ch, lv, au)} for i, ch, lv, au in VIEW_BELOW],
+           "render": [], "sanitize": [[t, m.sanitize(t)] for t in VIEW_SANITIZE],
+           "stale": {"n6": m.N(6), "seen6": m.last_seen(6), "days": (104 * R.DAY - (m.last_seen(6) or 0)) // R.DAY},
+           "printed": [], "tree": {"path3": m.path(3), "children1": m.children(1), "subtree1": m.subtree(1),
+                                   "isResult4": m.is_result(4), "isResult2": m.is_result(2), "height1": m.height(1)}}
+    for sel, res, order in VIEW_RENDER:
+        lines = m.render(sel, res, order)
+        out["render"].append({"sel": sel, "res": res, "order": order, "lines": lines, "printed": list(m.printed)})
+    m.viewer = "p:test"
+    out["marksAsTest"] = {str(i): m.marks(i) for i in VIEW_MARKS}
+    m.viewer = None
+    m.set_context("p:test", "teste", sees=("g",), writes=("p:test",))
+    out["marksAfterContext"] = {str(i): m.marks(i) for i in (12,)}
+    out["labelTest"] = m.label("p:test")
+    return out
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -500,6 +556,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "view-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(view_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "index-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(index_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "ledger-golden.json.gz"), "wb") as fh:
