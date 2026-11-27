@@ -15,7 +15,8 @@
 | 5b | `src/core/view.ts` | **feito** — `marks`, `sanitize`, `base_line`, `below` (orçamento de caracteres + `auto`), `render` (um renderizador, `printed`), `viewer`; 5 casos novos (37/37). **Não existe `expand` no ref104**: §5.6 é `path`/`children`/`subtree`/`below`/`render` |
 | 5c | `src/core/index.ts` (resto) | **próximo** — `evoke`/`_evoke` (ref104 ~1010), `recall`/`_by_example`/`_by_period`/`_as_of` (~950), `plan`/`task`/`ask` (§5.5) |
 | 6a | `src/core/gate.ts` | **feito** — `RISKS`/`risk_of` (11 padrões, primeiro vence, `i`), `said_by_user` (frase que é pergunta não vale), `risk` (só com gatilho ou pai), `external_of`, `refused`; 5 casos × (25 riscos, 42 said, 24 external, 8 refused) = 42/42 |
-| 6b | `src/core/gate.ts` (resto) | A — `program`/`bash_external`/`is_external` (`LOCAL_TOOLS`, `NET_CMD`, `TEXT_CMD`, `NET_ANY`, `PREFIX`, `LOOPBACK`, `HTTP_CLIENT` — faltam as duas últimas definições), `same_path` (§4.7), `similar`, `pattern` (ref104 715-800) |
+| 6b | `src/core/gate.ts` (`program`/`bash_external`/`is_external`) | **feito** — 18 `program`, 33 `bash_external`, 11 `is_external` batidos; loopback local, `localhost.evil.com` **externo**, `systemctl restart ssh`/`/srv/ftp`/`ssh-keygen` locais, `--service HTTPS` externo (o programa é `https`) — 47/47 |
+| 6c | `src/core/gate.ts` (resto) | A — `same_path` (§4.7), `similar`, `pattern` (ref104 715-800) |
 | 7 | `src/core/learn.ts` | A — `known`/`learn_affixes`, `affix`, `is_doubling`, `words_of` com aprendizado incremental (10% do log) |
 | 8 | `src/core/view.ts` | A — `format_lines`/`format_result`/`sanitize`/`cite_lines`/`seen_lines` (§5.7) |
 | 9 | `src/core/memory.ts` | A — o `remember` inteiro: `check_body`, gate, `replies`, `ask`, `resolve`, `forget`, cascade de aposentação, `occasions`/`N`/`trusted`/`last_seen` |
@@ -66,6 +67,14 @@
   undefined`; não se testa contra crash.
 - **`marks` depende de `score`**, então `View` tem um `Index` dentro (import só desce:
   config ← language ← frames ← terms ← ledger ← learn ← index ← view).
+
+## Nota de regex (6a, 6b)
+
+- Python `\w` é Unicode; JS `\w` é ASCII. Nas regexes de rede escrevi `[\p{L}\p{N}_]` explícito.
+- `re.sub` global ≠ `String.replace(String)`: precisei de duas regexes do `LOOPBACK` (uma sem `g`
+  pra `test`, outra com `g` pra `sub`) — com `/g` o `.test()` fica com `lastIndex` e mente.
+- `part.split()` do Python descarta vazios nas pontas; `split(/\s+/)` do JS não. O fixture tem
+  `'  '` e um `  curl x` de teste por causa disso.
 
 ## Nota de regex (6a)
 

@@ -582,6 +582,34 @@ def gate_fixture():
 
 
 
+
+# ------------------------------------------- what of a command is outside (ref104 §is_external)
+PROGRAM_CASES = ["curl -s https://x", "sudo curl http://x", "A=1 B=2 wget y", "timeout 5s curl x", "env -i curl x",
+                 "/usr/bin/git push", "bash -c 'echo oi'", "echo https://x", "printf %s http://y", "--service HTTPS",
+                 "/srv/ftp", "systemctl restart ssh", "0.5s x", "-x y", "", "  ", "SSH host", "NOHUP nice -n 5 nc host 1"]
+
+EXTERNAL_CASES = ["curl https://example.com/x", "curl http://localhost:8080/api", "curl http://127.0.0.1/x",
+                  "curl -s http://localhost/x && cat f", "wget -O- http://localhost:3000", "ssh host true",
+                  "scp a host:/tmp", "nc host 1234", "git push origin main", "git clone git@github.com:a/b.git",
+                  "gh api /repos", "npm view framepi", "python -c \"import requests; requests.get('https://x')\"",
+                  "node -e \"fetch('https://x')\"", "echo https://example.com", "printf %s http://x",
+                  "systemctl restart ssh", "--service HTTPS", "/srv/ftp/data", "cat /etc/passwd", "ls -la",
+                  "sh -c 'curl http://localhost/x'", "bash -c \"wget http://example.com\"", "curl http://localhost/x http://real.host/y",
+                  "curl http://[::1]:3000/x", "curl http://localhost.evil.com/x", "telnet 0.0.0.0 80",
+                  "tar xzf f", "aria2c http://x", "kill -9 1", "ssh-keygen", "curl localhost && curl https://sub.example.com/p"]
+
+EXTERNAL_TOOLS = [("bash", "curl https://x"), ("bash", "ls"), ("read", ""), ("write", ""), ("edit", ""), ("grep", ""),
+                  ("framepi_recall", ""), ("browser", ""), ("websearch", ""), ("read", "curl http://x"), ("node", "fetch('https://x')")]
+
+
+def external_fixture():
+    return {"program": [[c, R.program(c)] for c in PROGRAM_CASES],
+            "bash": [[c, R.bash_external(c)] for c in EXTERNAL_CASES],
+            "isExternal": [[t, cmd, R.is_external(t, cmd)] for t, cmd in EXTERNAL_TOOLS],
+            "localTools": list(R.LOCAL_TOOLS)}
+
+
+
 def build():
     rng = random.Random(7)
     cases = fuzz_corpus(rng)
@@ -620,6 +648,8 @@ if __name__ == "__main__":
     frames = g.pop("frames_gz")
     g["frames_sha256"] = frames["sha256"]
     g["frames_tokens"] = frames["tokens"]
+    with gzip.open(os.path.join(ROOT, "test", "fixtures", "external-golden.json.gz"), "wb") as fh:
+        fh.write(json.dumps(external_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "gate-golden.json.gz"), "wb") as fh:
         fh.write(json.dumps(gate_fixture(), ensure_ascii=False).encode())
     with gzip.open(os.path.join(ROOT, "test", "fixtures", "view-golden.json.gz"), "wb") as fh:
