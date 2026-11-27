@@ -1153,7 +1153,34 @@ def difffuzz_fixture(seed, steps=26):
             saved=rng.choice([None, None, None, None, None, None, None, None, 22, 24]),
         )
         script.append(dict(kw, reply=apply_call(m, kw)))
-    out = {"seed": seed, "script": script, "recall": [], "evoke": [], "byctx": [], "bywhen": [], "moment": [], "pointer": []}
+    out = {"seed": seed, "script": script, "recall": [], "evoke": [], "byctx": [], "bywhen": [], "moment": [], "pointer": [], "move": []}
+    # move (§3.6) is the harness's operation, not one of the AI's tools, and it is the
+    # trickiest thing here: a frame and its branch change context together, a clash cancels
+    # the whole move, a retired frame is refused, and the log has to keep where they were.
+    for _ in range(8):
+        live = [i for i in range(1, 400) if m.active(i)]
+        gone = [i for i in range(1, 400) if m.exists(i) and not m.active(i)]
+        if not live:
+            break
+        # a quarter of the moves aim at a frame that is not here to move, and a quarter at
+        # the context it already lives in: those are the two answers that are not "moved".
+        i = rng.choice(gone) if gone and rng.random() < 0.25 else rng.choice(live)
+        sc = (m.scope_of(i) or "g") if rng.random() < 0.25 else rng.choice(["g", "p:test", "p:other", "p:viewer", "p:sealed"])
+        copy, t = None, None
+        if rng.random() < 0.3:
+            t = None
+            # put the same content in the target first: the move then has to cancel itself
+            # whole, which is the case that would quietly duplicate a frame if it were wrong.
+            t = m.text(i)
+            copy = m.remember([t], [], sc) if t else ""
+        before = sorted(m.subtree(i))
+        out["move"].append({"id": i, "scope": sc, "copy": copy, "copy_of": t if copy is not None else None,
+                            "text": m.move(i, sc),
+                            "before": before, "after": sorted(m.subtree(i)),
+                            # the scope that HOLDS each one now: read from `current`, because
+                            # scope_of() is the log row that created it and does not follow a move.
+                            "scopes": {str(x): ((m.c.execute("SELECT scope FROM current WHERE id=?", (x,)).fetchone() or [None])[0]) for x in before}})
+
     P0 = m.q1("SELECT coalesce(max(pos),0) FROM log")
     for q in ["wibble", "deploy", "#1", "ana", "", "東京", "slow timeout", "restart"]:
         for proj in ["g", "p:test", "p:viewer"]:

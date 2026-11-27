@@ -29,6 +29,8 @@ type Fixture = {
   seed: number; script: Call[];
   recall: { q: string; project: string; as_of: string; text: string; printed: number[] }[];
   evoke: { request: string; block: string; hashes: string[]; in_use: number[]; came: number[] }[];
+  move: { id: number; scope: string; copy: string | null; copy_of: string | null; text: string;
+          before: number[]; after: number[]; scopes: Record<string, string | null> }[];
   byctx: { q: string; as_ctx: string; text: string; printed: number[] }[];
   bywhen: { when: string; text: string }[];
   moment: { text: string; written: string[]; block: string; came: number[] }[];
@@ -73,6 +75,38 @@ for (const seed of SEEDS) {
       const where = `seed ${seed} call ${i} (${c.project} in ${JSON.stringify(c.scope)}): ${JSON.stringify(c.frames)}`;
       assert.equal(mem.remember(c.frames, c.retire, c.scope), c.reply, `reply differs — ${where}`);
     });
+
+    // Move is the harness's operation, not one of the AI's tools: a frame and its branch
+    // change context together, a clash cancels the whole move, a retired frame is refused.
+    // It runs HERE, right after the writes and before any search, because the reference does
+    // it with the run the last write left behind: the move appends a log row at that run's
+    // date, and an occasion is (session, day) — move a day later and the frame's ×N, and so
+    // its trust, comes out different. `saved` is deliberately NOT reset to the call's input:
+    // the reference's run carries the saves that call did, and the limit per run (24) is
+    // read from that count — resetting it would answer "not saved: … is a context this one
+    // does not write" where the reference answers "limit per run (24)".
+    const last = f.script[f.script.length - 1];
+    if (last) {
+      l.project = last.project; l.session = last.session; l.now = last.day * DAY;
+      l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.learned = false;
+      l.today = ""; gate.direct = last.direct; gate.tainted = last.tainted; gate.user = last.user;
+    }
+    // move is the harness's operation, not one of the AI's tools: a frame and its branch
+    // change context together, a clash cancels the whole move, a retired frame is refused.
+    for (const mo of f.move) {
+      if (mo.copy !== null && mo.copy_of !== null) {
+        l.shown = [];
+        assert.equal(mem.remember([mo.copy_of], [], mo.scope), mo.copy, `seed ${seed}: the copy that sets the clash (#${mo.id} -> ${mo.scope})`);
+      }
+      assert.equal(l.move(mo.id, mo.scope), mo.text, `seed ${seed}: move #${mo.id} -> ${mo.scope}`);
+      // the branch travels with it: the same ids, in the same order, on the other side
+      assert.deepEqual(l.subtree(mo.id), mo.after, `seed ${seed}: the branch after moving #${mo.id}`);
+      if (mo.text.startsWith("#")) assert.ok(mo.after.length >= 1, `seed ${seed}: a moved frame has at least itself`);
+      for (const k of Object.keys(mo.scopes)) {
+        const id = Number(k);
+        assert.equal(l.currentScope(id), mo.scopes[k], `seed ${seed}: where #${id} lives after move -> ${mo.scope}`);
+      }
+    }
 
     // A search starts a run of its own: the reference builds a fresh Run for each query,
     // which resets taint, direct, shown and saved. Leaving the last write's run in place

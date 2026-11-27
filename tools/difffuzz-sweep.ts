@@ -37,6 +37,24 @@ function replay(f: any): string[] {
     const got = mem.remember(c.frames, c.retire, c.scope);
     if (got !== c.reply) { bad.push(`call ${i} project=${c.project} scope=${JSON.stringify(c.scope)} frames=${JSON.stringify(c.frames)}\n    ref ${JSON.stringify(c.reply)}\n    got ${JSON.stringify(got)}`); return; }
   });
+  const last = f.script[f.script.length - 1];
+  if (last) { l.project = last.project; l.session = last.session; l.now = last.day * DAY;
+    l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.learned = false; l.today = "";
+    gate.direct = last.direct; gate.tainted = last.tainted; gate.user = last.user; }
+  for (const mo of f.move) {
+    if (mo.copy !== null && mo.copy_of !== null) {
+      const c = mem.remember([mo.copy_of], [], mo.scope);
+      if (c !== mo.copy) bad.push(`copy before move #${mo.id} -> ${mo.scope}\n    ref ${JSON.stringify(mo.copy)}\n    got ${JSON.stringify(c)}`);
+    }
+    const got = l.move(mo.id, mo.scope);
+    if (got !== mo.text) bad.push(`move #${mo.id} -> ${mo.scope}\n    ref ${JSON.stringify(mo.text)}\n    got ${JSON.stringify(got)}`);
+    if (JSON.stringify(l.subtree(mo.id)) !== JSON.stringify(mo.after)) bad.push(`branch after move #${mo.id}: ${JSON.stringify(l.subtree(mo.id))} vs ${JSON.stringify(mo.after)}`);
+    for (const k of Object.keys(mo.scopes)) {
+      const id = Number(k);
+      const mine = l.currentScope(id);
+      if (mine !== mo.scopes[k]) bad.push(`#${id} scope after move: ${mine} vs ${mo.scopes[k]}`);
+    }
+  }
   for (const r of f.recall) {
     l.project = r.project; fresh(r.q, "");
     const got = rec.recall(r.q, "", r.as_of, "");
