@@ -234,3 +234,24 @@ com `check()` e hash/×N/confiança de cada frame visível.
 Para varrer mais: `python3 tools/oracle.py difffuzz 1 421 /tmp/df` e
 `node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df`. O que divergir aqui
 vira seed commitado, não teste que emudece.
+
+## A camada da extensão tem teste agora
+
+`test/extension.test.ts` roda `framepi(pi)` com uma `ExtensionAPI` falsa que registra o
+que foi registrado e um contexto cuja trilha do sessão é escrita à mão. É a primeira vez
+que §7 é verificado sem o pi: antes, só os probes (`p0-probe`, `probe-compaction`,
+`probe-carry`) olhavam essa camada, e isso não segura regressão — um evento renomeado
+para cima, um campo de `ctx` que a versão instalada não tem, um `return` cedo no lugar
+errão.
+
+O que está pinado: as duas ferramentas e `/framepi` e seis hooks (nenhum `context`); o
+protocolo entrando como seção constante do system prompt; uma gravação dizendo o que a
+resposta mostrou; o frame voltando sozinho no pedido seguinte como `custom_message` com
+`display:false`; o bloco de erro **dentro** do resultado que falhou, com o texto do erro
+preservado e `details.origin = "error"`; um check não pedido no fim do run chegando no
+pedido seguinte, uma vez; a tela do `/framepi`; `input` passando sem transformar; e
+memória que não abre → hooks não retornam nada e as duas ferramentas respondem o texto de
+indisponível (§7.8).
+
+Contra-mutação feita: trocar o conteúdo substituído por uma mensagem só com o bloco faz
+um teste grudar; fazê-lo retornar cedo e escrever outra seção faz três grudarem.

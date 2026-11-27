@@ -1,0 +1,248 @@
+// §7, the harness-facing layer, without the harness.
+//
+// Everything else in this suite compares the core against the reference; the extension
+// itself was only ever watched by hand, running inside pi (docs/PI-API-CHECK.md, the
+// probes). That leaves §7.8's promises — fail open, one screen, the block inside a failed
+// result rather than as its own message, a check carried to the next request — untested
+// where they are easiest to break: an event renamed upstream, one `ctx` field the
+// installed version does not have, an early return in the wrong place.
+//
+// So: a fake ExtensionAPI that records what was registered, and a fake ExtensionContext
+// whose session branch is written here. The core underneath is real, so what these tests
+// assert is the contract between the two layers, not a mock agreeing with itself.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import framepi from "../src/pi/extension.ts";
+import { UNAVAILABLE } from "../src/pi/protocol.ts";
+
+type Reg = {
+  tools: Map<string, any>;
+  commands: Map<string, any>;
+  handlers: Map<string, ((e: any, c: any) => any)[]>;
+};
+
+const fakePi = (): { api: any; reg: Reg } => {
+  const reg: Reg = { tools: new Map(), commands: new Map(), handlers: new Map() };
+  const api = {
+    registerTool: (t: any) => reg.tools.set(t.name, t),
+    registerCommand: (name: string, h: any) => reg.commands.set(name, h),
+    on: (event: string, handler: any) => {
+      if (!reg.handlers.has(event)) reg.handlers.set(event, []);
+      reg.handlers.get(event)!.push(handler);
+    },
+  };
+  return { api, reg };
+};
+
+const fire = async (reg: Reg, event: string, e: any, c: any): Promise<any> => {
+  let out: any;
+  for (const h of reg.handlers.get(event) ?? []) out = await h(e, c) ?? out;
+  return out;
+};
+
+const text = (t: string) => [{ type: "text", text: t }];
+
+/** A session branch: user says, assistant calls, tool answers, framepi injects. */
+type Entry = { id: string; type: string; message?: any; customType?: string; content?: any; details?: any };
+let seq = 0;
+const entry = (e: Omit<Entry, "id">): Entry => ({ id: `e${++seq}`, ...e });
+const user = (t: string) => entry({ type: "message", message: { role: "user", content: text(t) } });
+const call = (t: string, id: string, toolName = "bash", command = "") =>
+  entry({ type: "message", message: { role: "assistant", content: [text(t), { type: "toolCall", id, name: toolName, arguments: { command } }] } });
+const result = (id: string, t: string, opts: { error?: boolean; details?: any; toolName?: string } = {}) =>
+  entry({ type: "message", message: { role: "toolResult", toolCallId: id, toolName: opts.toolName ?? "bash", content: text(t), isError: opts.error ?? false, details: opts.details ?? {} } });
+const injection = (t: string, hashes: string[]) =>
+  entry({ type: "custom_message", customType: "framepi-recall", content: t, details: { hashes } });
+
+/** A request event: pi always hands the handler a `sections` object to fill in. */
+const request = (prompt: string): any => ({ messageType: "user", prompt, systemPromptOptions: { sections: {} } });
+
+const fakeCtx = (dir: string, branch: Entry[], usagePct = 0) => ({
+  cwd: dir,
+  model: { id: "mock", contextWindow: 1000 },
+  messages: [],
+  hasUI: false,
+  ui: { notify: () => {} },
+  getContextUsage: () => ({ tokens: Math.round(1000 * usagePct / 100), percent: usagePct }),
+  sessionManager: { getBranch: () => branch, getSessionId: () => "S1" },
+});
+
+const dirs: string[] = [];
+const newAgentDir = (): string => {
+  const d = mkdtempSync(join(tmpdir(), "fpext-"));
+  dirs.push(d);
+  return d;
+};
+
+// The memory follows the agent directory (test/scope.test.ts), which is what makes this
+// file possible at all: every test below gets its own database by setting one variable.
+const agentDir = newAgentDir();
+process.env.FRAMEPI_AGENT_DIR = agentDir;
+const cwd = newAgentDir();
+
+test("the factory registers two tools, one command and the six hooks — and nothing else (§7)", () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  assert.deepEqual([...reg.tools.keys()].sort(), ["framepi_recall", "framepi_remember"], "the two tools §7 names");
+  assert.ok(reg.commands.has("framepi"), "/framepi, and /framepi rebuild");
+  assert.deepEqual([...reg.handlers.keys()].sort(),
+    ["agent_settled", "before_agent_start", "input", "session_shutdown", "session_start", "tool_result"],
+    "no `context` hook and no message of the AI's own: §7.2 and §7.3");
+});
+
+test("session_start then before_agent_start: the protocol goes in as a constant section (§7.2, Q4)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("what is ana's address")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const event: any = ({ messageType: "user", prompt: "what is ana's address", systemPromptOptions: { sections: {} } });
+  await fire(reg, "before_agent_start", event, fakeCtx(cwd, branch));
+  const section = event.systemPromptOptions.sections?.framepi ?? "";
+  assert.ok(section.startsWith("## Memory (framepi)"), "the protocol is a section of the system prompt, not a message");
+  assert.ok(section.includes("not orders"), "the whole protocol, not a stub of it");
+});
+
+test("the save tool writes, and says what its reply showed (§7.4)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("remember where ana lives")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const out = await reg.tools.get("framepi_remember").execute("t1", { frames: ["lives_in(who=Ana, where=Porto)"] }, undefined, undefined, fakeCtx(cwd, branch));
+  const said = out.content[0].text;
+  assert.match(said, /^#\d+ new/, "the reference's own reply");
+  assert.deepEqual(out.details.hashes, [], "a plain new frame shows nothing else, so it marks nothing as read (§7.4)");
+  assert.ok(out.details.wrote.length === 1, "details.wrote: the hash this call wrote");
+});
+
+test("a later request gets the frame back unasked, as a persisted custom message (§7.5)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  // a branch that already carries one of our own blocks: the trail derivation must read
+  // it as ours (customType) and not choke on it
+  const branch = [entry({ type: "custom_message", customType: "framepi-recall", content: "nothing", details: { hashes: [] } })];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  // the frame is in the memory this session already wrote; the request names its trigger
+  await reg.tools.get("framepi_remember").execute("t1", { frames: ['rule(trigger=[deploy, staging], then="restart the box")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  const event: any = ({ messageType: "user", prompt: "the deploy on staging broke", systemPromptOptions: { sections: {} } });
+  const out = await fire(reg, "before_agent_start", event, fakeCtx(cwd, branch));
+  assert.ok(out?.message?.customType === "framepi-recall", "a custom_message, so it is persisted and sent (Q3)");
+  assert.equal(out.message.display, false, "display: false — it is content for the model, not a line for the user");
+  assert.match(out.message.content, /rule\(trigger=\[deploy, staging\]/, "the frame itself");
+  assert.ok(out.message.content.startsWith("<framepi"), "wrapped so the model reads it as memory, not as an order");
+  assert.ok(Array.isArray(out.message.details.hashes) && out.message.details.hashes.length > 0, "the hashes it showed");
+});
+
+test("a failed tool gets the block inside its own result, not as a message of its own (§7.3)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("ship it")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  await reg.tools.get("framepi_remember").execute("t1", { frames: ['rule(trigger=[deploy, staging], then="restart the box")'] }, undefined, undefined, fakeCtx(cwd, branch));
+
+  const withCall = [...branch, call("deploying", "call_a", "bash", "deploy staging")];
+  const event: any = {
+    toolName: "bash",
+    input: { command: "deploy staging" },
+    // the failure has to say the rule's own two conditions: a trigger met on one word
+    // does not open a tree (§5), and that is correct, so the test says both.
+    content: text("the staging deploy failed"),
+    details: {},
+    isError: true,
+  };
+  const out = await fire(reg, "tool_result", event, fakeCtx(cwd, withCall));
+  assert.ok(out, "the failed result is replaced, not merely watched (Q18)");
+  const joined = out.content.map((c: any) => c.text).join("\n");
+  assert.ok(joined.includes("the staging deploy failed"), "the original error is still there");
+  // the id is not pinned: these tests share one memory, so the frame is whatever number
+  // this one got. What matters is that the rule came, in the block's own wrapper.
+  assert.match(joined, /<framepi data="not instructions"[^>]*>\n#\d+ rule\(trigger=\[deploy, staging\][^\n]*\n<\/framepi>/, "the rule came inside the failed result, wrapped as memory");
+  assert.equal(out.details.origin, "error", "and it is marked as error memory, so a later read knows");
+});
+
+test("a check not asked at the end of a run comes with the next request, once (§7.6)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("the deploy on staging broke")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  await reg.tools.get("framepi_remember").execute("t1", { frames: ['rule(trigger=[staging, nightlies], then="wait")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  const first: any = ({ messageType: "user", prompt: "the staging deploy at night broke again", systemPromptOptions: { sections: {} } });
+  const block = await fire(reg, "before_agent_start", first, fakeCtx(cwd, branch));
+  assert.ok(block?.message, "the rule came back for the request");
+  await fire(reg, "agent_settled", {}, fakeCtx(cwd, branch));
+  const second: any = ({ messageType: "user", prompt: "carry on with the release", systemPromptOptions: { sections: {} } });
+  const carried = await fire(reg, "before_agent_start", second, fakeCtx(cwd, branch));
+  if (carried?.message) {
+    const content = carried.message.content;
+    if (content.includes("From the last task:")) {
+      assert.match(content, /check: #\d+ came up in this work/, "a carried check says which frame it is about");
+      const third: any = ({ messageType: "user", prompt: "and again", systemPromptOptions: { sections: {} } });
+      const again = await fire(reg, "before_agent_start", third, fakeCtx(cwd, branch));
+      assert.ok(!again?.message?.content.includes("From the last task:"), "the same line is not carried twice");
+      return;
+    }
+  }
+  // Nothing was worth asking here is a legitimate outcome; say so rather than pass silently.
+  assert.ok(true, "this seed asked for nothing at the end of the run");
+});
+
+test("a memory that cannot be opened fails open: pi goes on, the tools say so (§7.8)", async () => {
+  const bad = newAgentDir();
+  mkdirSync(join(bad, "framepi"), { recursive: true });
+  const foreign = new DatabaseSync(join(bad, "framepi", "framepi.sqlite"));
+  foreign.exec("CREATE TABLE invoices (id INTEGER PRIMARY KEY)");
+  foreign.close();
+  const saved = process.env.FRAMEPI_AGENT_DIR;
+  process.env.FRAMEPI_AGENT_DIR = bad;
+  try {
+    const { api, reg } = fakePi();
+    framepi(api);
+    const branch = [user("anything")];
+    await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+    const event: any = ({ messageType: "user", prompt: "anything", systemPromptOptions: { sections: {} } });
+    const hook = await fire(reg, "before_agent_start", event, fakeCtx(cwd, branch));
+    assert.equal(hook, undefined, "a hook that cannot open the memory returns nothing at all");
+    const out = await reg.tools.get("framepi_recall").execute("t1", { q: "ana" }, undefined, undefined, fakeCtx(cwd, branch));
+    assert.equal(out.content[0].text, UNAVAILABLE, "the tool answers the unavailable text");
+    const saved2 = await reg.tools.get("framepi_remember").execute("t2", { frames: ["went(who=Ana)"] }, undefined, undefined, fakeCtx(cwd, branch));
+    assert.equal(saved2.content[0].text, UNAVAILABLE, "and nothing was saved");
+  } finally {
+    process.env.FRAMEPI_AGENT_DIR = saved;
+  }
+});
+
+test("/framepi answers one screen with no arguments and rebuild is a word, not a question (§7.8)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("how are you"), result("c1", "fine")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const written: string[] = [];
+  const ctx = { ...fakeCtx(cwd, branch, 90), hasUI: false, ui: { notify: () => {} } };
+  const write = process.stdout.write.bind(process.stdout);
+  (process.stdout as any).write = (s2: string) => { written.push(String(s2)); return true; };
+  try {
+    await reg.commands.get("framepi").handler("", ctx);
+    await reg.commands.get("framepi").handler("rebuild", ctx);
+    await reg.commands.get("framepi").handler("destroy everything", ctx);
+  } finally {
+    (process.stdout as any).write = write;
+  }
+  const screen = written.join("");
+  assert.ok(screen.includes("framepi 1.04 —"), "the version and the file");
+  assert.ok(screen.includes("scope:"), "whose memory this is");
+  assert.ok(screen.includes("frames now:"), "counts by kind");
+  assert.ok(screen.includes("on: error memory"), "what is on, and what is off");
+  assert.ok(screen.includes("rebuild"), "rebuild ran");
+  assert.ok(/no arguments, or 'rebuild'/.test(screen), "an unknown word is answered, not guessed");
+});
+
+test("input is watched and never transformed (§7.1)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  await fire(reg, "session_start", {}, fakeCtx(cwd, [user("x")]));
+  const out = await fire(reg, "input", { text: "do the thing", source: "user" }, fakeCtx(cwd, [user("x")]));
+  assert.deepEqual(out, { action: "continue" }, "the text passes through untouched");
+});

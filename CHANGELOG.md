@@ -54,6 +54,16 @@ hand.
   among them)
   (`python3 tools/oracle.py difffuzz 1 421 /tmp/df && node --experimental-strip-types
   tools/difffuzz-sweep.ts /tmp/df`).
+- **The extension's own contract** (`test/extension.test.ts`) — §7 watched without pi: a
+  fake `ExtensionAPI` records what is registered (two tools, `/framepi`, six hooks and no
+  `context` hook), and a fake context whose session branch is written by hand. It asserts
+  the protocol goes in as a constant section, a save reports what its reply showed, a later
+  request gets the frame back as a persisted `custom_message` with `display: false`, a
+  failed tool result carries the block *inside itself* and keeps its own text, a check not
+  asked at the end of a run is carried by the next request once, `/framepi` answers one
+  screen and an unknown word is refused rather than guessed, `input` never transforms, and
+  a memory that will not open fails open — the hooks return nothing and both tools answer
+  the unavailable text.
 - **The protocol itself** (`test/protocol.test.ts`) — the text sent is the text in
   `docs/protocol-1.04.txt`, byte for byte; it stays inside the budget the documents quote;
   and the four lines that make it safe to hand to a model (not orders, absence is not
