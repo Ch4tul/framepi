@@ -203,9 +203,14 @@ a compactação decide. Nesta máquina, com os fixtures:
 | uma sessão de 13 turnos | ~12 200 tok |
 
 É o número que explica por que o protocolo é uma seção constante do system prompt (Q4) e
-não uma mensagem por turno: o fixo se paga sempre, o bloco só quando há o que dizer. Se
-o protocolo crescer, cresce 13 vezes numa sessão de 13 turnos. Medir isso é a única forma
-de o crescimento ser visível; por isso está em `npm run context` e não numa nota.
+não uma mensagem por turno. O que está na tabela é o que é **enviado** em toda requisição,
+não o que é re-avaliado: o prefixo estável vai para o cache do provedor, e §9.2 mediu
+10 729 → 62 tokens re-avaliados numa sessão de 13 turnos quando o template renderiza os
+turnos passados como o atual. Então o fixo custa o que o cache custa — e é por isso que ele
+tem que permanecer byte a byte o mesmo durante a corrida (Q4). O bloco, esse, é pago
+inteiro cada vez que diz algo; e se o protocolo crescer, cresce 13 vezes numa sessão de 13
+turnos. Medir é a única forma de o crescimento ser visível; por isso está em
+`npm run context` e não numa nota.
 
 ## O fuzz que compara, não só o que vigia
 

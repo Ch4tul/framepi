@@ -94,7 +94,10 @@ const everyRequest = tokens(PROTOCOL, "system") + toolTokens;
 push(row("fixed cost per request", PROTOCOL.length + declared.reduce((a, t) => a + JSON.stringify(t).length, 0), everyRequest, "protocol + both tools, before any memory"));
 push(row("plus a block that says something", maxChars, max, "at its worst"));
 push(row("a 13-turn session", 0, 13 * everyRequest + 6 * max, "13 requests, 6 of them with a block — the shape §9.2 measures"));
-push(`\nthe model's own window is what decides this; the compaction reserve is what makes`);
-push(`it matter. A fixed cost is paid on every request, so it is the one worth keeping small.`);
+push(`\nThis is what is SENT every request, not what is re-evaluated every request: a stable`);
+push(`prefix is cached by the provider, and §9.2 measured 10,729 → 62 re-evaluated tokens in a`);
+push(`13-turn session when the chat template renders past turns as the current one. The fixed`);
+push(`cost therefore costs what the model's cache costs — which is why the protocol is one`);
+push(`constant section (Q4) rather than a message per turn, and why it must not change mid-run.`);
 
 console.log(out.join("\n"));
