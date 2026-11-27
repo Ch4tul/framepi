@@ -227,8 +227,9 @@ Cada seed passa por `remember`/`retire` com `in=` de vários contextos (inclusiv
 selado), edição `#n:`, run contaminado, `shown` tirados dos hashes atuais (o caminho de
 eco), `saved` pré-carregado (o limite por run) e comandos externos; no fim, `recall` com
 `as_of`, `as=` de outro contexto, filtro `when`, frame com buracos, `moment` (§6.5),
-`evoke` em forma de ponteiro (o que o handler de erro usa), e as tabelas
-`log`/`current`/`cites` com `check()` e hash/×N/confiança de cada frame visível.
+`evoke` em forma de ponteiro (o que o handler de erro usa), **`move` com ramo, clash
+cancelando o movimento inteiro e aposentado recusado**, e as tabelas `log`/`current`/`cites`
+com `check()` e hash/×N/confiança de cada frame visível.
 
 Para varrer mais: `python3 tools/oracle.py difffuzz 1 421 /tmp/df` e
 `node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df`. O que divergir aqui

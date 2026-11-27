@@ -49,10 +49,15 @@ hand.
   A request block measures 58–132 tokens when it says anything.
 - **Agreement** — the golden fixtures replay the reference's script and compare rows; a
   differential fuzz (`test/difffuzz.test.ts`) replays random scripts against the
-  reference's recorded answers and compares every reply, every search block and every row.
-  Seeds 1–420 were swept with no divergence (the eight committed ones among them)
+  reference's recorded answers and compares every reply, every search block and every row,
+  including `move`. Seeds 1–420 were swept with no divergence (the eight committed ones
+  among them)
   (`python3 tools/oracle.py difffuzz 1 421 /tmp/df && node --experimental-strip-types
   tools/difffuzz-sweep.ts /tmp/df`).
+- **The protocol itself** (`test/protocol.test.ts`) — the text sent is the text in
+  `docs/protocol-1.04.txt`, byte for byte; it stays inside the budget the documents quote;
+  and the four lines that make it safe to hand to a model (not orders, absence is not
+  ignorance, the ⚠ mark, `already above`) are still there.
 - **Guarantees** (`test/fuzz.test.ts`) — random calls with fixed seeds, checked after every
   one: the log only grows, `check()` stays empty, the state at any position reproduces, a
   retired frame does not come back active, nothing returns from a scope the context cannot
