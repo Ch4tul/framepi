@@ -286,6 +286,15 @@ makes one test stick; making it return early and write another section makes thr
   tarball URL keeps a CDN 404 longer than the packument does: query it with a cache-buster.
   `npm stage publish` / `npm stage approve <uuid>` are the flow that defers the 2FA to later;
   `npm publish --dry-run` never touches it.
+- **The release path is `.github/workflows/publish.yml`** — trusted publishing (OIDC), so no npm
+  token exists anywhere. A tag `v*.*.*` runs `npm ci --ignore-scripts`, `npx tsc --noEmit`,
+  `npm test`, refuses a tag that does not match `package.json`'s `version`, shows the dry-run and
+  publishes; provenance is written automatically from GitHub Actions, so `npm publish` needs no
+  `--provenance`. Trusted publishing wants npm CLI ≥ 11.5.1 and node ≥ 22.14. The publisher on
+  npmjs.com is keyed by the workflow **filename** (not the path), a publisher made recently may
+  only run `npm stage publish` until `npm publish` is ticked among its allowed actions, and it
+  expires unless its first publish succeeds within 2 days. The job was rehearsed on this machine
+  (95/95, `tsc` clean, dry-run green); what only Actions can prove is the OIDC exchange itself.
 - **It already works by directory**: `pi install ./framepi` in a separate
   `PI_CODING_AGENT_DIR` loads the extension, and one simple request wrote a frame into
   `<agentDir>/framepi/framepi.sqlite`. The same was tested with the **unpacked tarball**

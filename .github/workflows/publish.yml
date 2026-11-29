@@ -1,0 +1,83 @@
+name: publish
+
+# One release, one tag. The tag and package.json have to say the same version, or the
+# job fails before it touches the registry.
+#
+# Publishing is trusted publishing (OIDC): no npm token in this repository, in Actions
+# secrets, or anywhere else. npm requires the CLI >= 11.5.1 and Node >= 22.14; provenance
+# is generated automatically from GitHub Actions, so `npm publish` needs no --provenance.
+#
+# Before the first run: npmjs.com -> framepi -> Settings -> Trusted publishing ->
+# GitHub Actions, with owner Ch4tul, repository framepi and workflow filename
+# publish.yml (the filename only), and "npm publish" ticked under allowed actions —
+# a publisher created recently is allowed to run `npm stage publish` only until that
+# box is ticked. A new publisher expires if its first successful publish does not
+# happen within 2 days, so create it and tag the release in the same sitting.
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  # A manual run checks everything and stops at the dry-run: nothing is published.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          # The suite is measured on node 24; package.json asks for >= 22.19.0 because
+          # node:sqlite exists without a flag only from 22.13.
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      # This package has no dependencies of its own — only peerDependencies, which the
+      # agent supplies at run time and npm installs here for the tests and the types.
+      # No install scripts: nothing in the suite needs one, and it keeps the build honest.
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Types
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      - name: The tag says the version package.json says
+        if: github.event_name == 'push'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match package.json (v${version})" >&2
+            exit 1
+          fi
+          echo "releasing framepi@${version}"
+
+      # What a person will download, and the registry's own answer about the version.
+      - name: The tarball
+        run: npm publish --dry-run
+
+      - name: Publish
+        if: github.event_name == 'push'
+        run: npm publish
+
+      - name: What the registry holds now
+        if: github.event_name == 'push'
+        run: |
+          sleep 20
+          npm view "framepi@$(node -p "require('./package.json').version")" \
+            version dist.tarball dist.integrity gitHead
