@@ -12,12 +12,14 @@
 // assert is the contract between the two layers, not a mock agreeing with itself.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import framepi from "../src/pi/extension.ts";
 import { UNAVAILABLE } from "../src/pi/protocol.ts";
+
+const here = join(import.meta.dirname, "..");
 
 type Reg = {
   tools: Map<string, any>;
@@ -231,7 +233,8 @@ test("/framepi answers one screen with no arguments and rebuild is a word, not a
     (process.stdout as any).write = write;
   }
   const screen = written.join("");
-  assert.ok(screen.includes("framepi 1.04 —"), "the version and the file");
+  const version = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).version;
+  assert.ok(screen.includes(`framepi ${version} —`), "the version and the file");
   assert.ok(screen.includes("scope:"), "whose memory this is");
   assert.ok(screen.includes("frames now:"), "counts by kind");
   assert.ok(screen.includes("on: error memory"), "what is on, and what is off");

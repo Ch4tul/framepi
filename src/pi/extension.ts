@@ -257,7 +257,7 @@ export default function framepi(pi: ExtensionAPI): void {
       const root = gitRoot(ctx.cwd);
       say(
         [
-          `framepi 1.04 — ${file}`,
+          `framepi 1.0.4 — ${file}`,
           `scope: ${project}${root ? ` (git root ${root})` : " (no git above cwd)"}`,
           `session: ${session}`,
           `frames now: ${kinds} · contexts ${n("SELECT count(*) FROM contexts")} · log ${n("SELECT count(*) FROM log")} rows`,

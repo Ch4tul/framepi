@@ -1,9 +1,8 @@
 {
   "name": "framepi",
-  "version": "1.4.0",
+  "version": "1.0.4",
   "description": "Long-term memory that learns, as a Pi coding agent extension: frames with named roles, a trust boundary, and situations that bring memory back.",
   "type": "module",
-  "x-spec-version": "1.04",
   "license": "MIT",
   "repository": {
     "type": "git",

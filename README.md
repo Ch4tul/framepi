@@ -47,10 +47,7 @@ lives separately as `framepi-eval`; it is evidence, not something needed to run 
 Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
 from 22.13 (before that it hides behind a flag), while the agent itself asks for 22.19.
 
-The released package is version 1.4.0 and it implements framepi 1.04. The two numbers
-differ because a registry version cannot hold a leading zero and npm rewrites `1.04.x` to
-`1.4.0` on its own; `x-spec-version` in `package.json` keeps 1.04 where nothing can touch
-it.
+The package is `framepi@1.0.4`.
 
 From the repository — all three tested, none of them needs a registry:
 
