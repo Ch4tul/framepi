@@ -114,4 +114,4 @@ for (const fn of files) {
   const out = replay(f);
   if (out.length) { bad++; console.log(`\n=== seed ${fn.split(".")[0]} (${out.length}) ===`); console.log(out.slice(0, 3).join("\n")); }
 }
-console.log(`\n${files.length} seeds varridos, ${bad} com divergência`);
+console.log(`\n${files.length} seeds swept, ${bad} with divergence`);

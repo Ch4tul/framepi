@@ -118,17 +118,17 @@ for (let i = 0; i < REQUESTS.length; i++) {
 const all = framepiBlocks().map((b) => b.text);
 const heldSeen = all.filter((t) => t.includes(HELD_HEAD));
 const checkSeen = all.filter((t) => /check: #\d+ came up in this work/.test(t));
-console.log(`\n=== o carry de §7.6 ===`);
-console.log(`blocos framepi na trilha: ${all.length}`);
-console.log(`trazendo "${HELD_HEAD}": ${heldSeen.length}`);
-console.log(`com uma linha check: de uso: ${checkSeen.length}`);
-if (heldSeen.length > 0) console.log(`\no que foi carregado:\n${heldSeen.join("\n---\n")}`);
+console.log(`\n=== the §7.6 carry ===`);
+console.log(`framepi blocks in the trail: ${all.length}`);
+console.log(`carrying "${HELD_HEAD}": ${heldSeen.length}`);
+console.log(`with a check: line: ${checkSeen.length}`);
+if (heldSeen.length > 0) console.log(`\nwhat was carried:\n${heldSeen.join("\n---\n")}`);
 
 const file = readdirSync(join(dir, "sessions")).map((x) => join(dir, "sessions", x)).find((f) => f.endsWith(".jsonl"));
 if (file) {
   const lines = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const customs = lines.filter((l) => l.type === "custom_message");
-  console.log(`\n### ${customs.length} custom_message persistidas; ${customs.filter((c) => String(c.content).includes(HELD_HEAD)).length} com o carry`);
+  console.log(`\n### ${customs.length} custom_message persisted; ${customs.filter((c) => String(c.content).includes(HELD_HEAD)).length} with the carry`);
 }
 session.dispose();
 process.exit(0);
