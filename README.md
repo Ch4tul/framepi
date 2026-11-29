@@ -47,15 +47,16 @@ lives separately as `framepi-eval`; it is evidence, not something needed to run 
 Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
 from 22.13 (before that it hides behind a flag), while the agent itself asks for 22.19.
 
-The package is `framepi@1.0.4`.
-
-From the repository — all three tested, none of them needs a registry:
-
 ```bash
-pi install git:github.com/Ch4tul/framepi   # cloned and loaded, stays in settings
-pi install ./framepi                       # from a checkout you already have
-pi -e ./framepi                            # or try it for one run, without touching settings
+pi install npm:framepi                      # from the registry
+pi install git:github.com/Ch4tul/framepi    # cloned and loaded, stays in settings
+pi install ./framepi                        # from a checkout you already have
+pi -e ./framepi                             # or try it for one run, without touching settings
 ```
+
+All four paths are measured, not assumed: the registry one on 2026-11-29 (the package lands
+in `<agentDir>/npm/node_modules/framepi` and `packages: ["npm:framepi"]` goes into
+`settings.json`), the other three on 2026-11-27.
 
 Installing from git carries the whole repository, which includes the Python reference this
 port is checked against (`reference/`). The npm tarball ships only what runs.
@@ -65,12 +66,6 @@ conventional `extensions/` directory is needed. What ships is 21 files (the sour
 protocol text, README, LICENSE, CHANGELOG): no runtime dependencies of its own, since the
 agent supplies the ones it imports. Unpacking the published tarball and installing that
 directory is the same path, which is how the two are checked to agree.
-
-Not on the registry yet. When it is:
-
-```bash
-pi install npm:framepi
-```
 
 Memory is written to `<agentDir>/framepi/framepi.sqlite` — a plain SQLite file you can
 open with `sqlite3`, checkpoint before copying, and export. `<agentDir>` is pi's own

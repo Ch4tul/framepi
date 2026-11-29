@@ -269,8 +269,23 @@ that will not open → the hooks return nothing and both tools answer the unavai
 Counter-mutation done: replacing the replaced content with a message holding only the block
 makes one test stick; making it return early and write another section makes three stick.
 
-## Installing with `pi install` (state measured 2026-11-27)
+## Installing with `pi install` (directory/git/tarball measured 2026-11-27, the registry on 2026-11-29)
 
+- **It works from the registry**: `pi install npm:framepi` runs `npm install` under
+  `<agentDir>/npm`, the package lands in `<agentDir>/npm/node_modules/framepi` (21 files) and
+  `packages: ["npm:framepi"]` is written to `settings.json`. The tarball the registry serves
+  has the sha1 the publish printed (`d7c4fe56b65547a8982b23647c0b9c674f1f4f35`), and its `src/`,
+  `README.md` and `CHANGELOG.md` are byte for byte the repository's — checked with `diff -r`
+  against the checkout, not by trusting the publish.
+- **Publishing**: the account has 2FA in strict mode, so a direct `npm publish` answers `EOTP`.
+  npm retries that through a browser (`lib/utils/auth.js`, `otplease`), but only when stdin and
+  stdout are a TTY; from a non-interactive shell it has to be run inside a pty —
+  `script -qfc "npm publish --access public"` — which prints `https://www.npmjs.com/auth/cli/<id>`,
+  waits for the approval and publishes on its own, with no long-lived token anywhere. For a new
+  name the registry serves `0.0.0-stage` for about a minute before the version appears, and the
+  tarball URL keeps a CDN 404 longer than the packument does: query it with a cache-buster.
+  `npm stage publish` / `npm stage approve <uuid>` are the flow that defers the 2FA to later;
+  `npm publish --dry-run` never touches it.
 - **It already works by directory**: `pi install ./framepi` in a separate
   `PI_CODING_AGENT_DIR` loads the extension, and one simple request wrote a frame into
   `<agentDir>/framepi/framepi.sqlite`. The same was tested with the **unpacked tarball**
@@ -279,10 +294,10 @@ makes one test stick; making it return early and write another section makes thr
 - `engines.node` was `>=22.5`, which was **a lie**: `node:sqlite` only exists without a flag
   from 22.13 (node's own changelog), and the agent itself asks for `>=22.19.0`. Fixed to
   `>=22.19.0`.
-- The repository exists and is public: `github.com/Ch4tul/framepi`. `repository`, `homepage`
-  and `bugs` are in `package.json`. The name `framepi` is still **free** in the registry
-  (queried again today: `registry.npmjs.org/framepi` answers 404), so `npm publish` is the step
-  missing for `pi install npm:framepi` to work.
+- The repository is public: `github.com/Ch4tul/framepi`, and `framepi@1.0.4` is on the
+  registry with `repository`, `homepage` and `bugs` pointing back at it. A direct publish cannot carry
+  provenance; the next release goes through GitHub Actions with trusted publishing (OIDC), which
+  is also what npm recommends once 2FA-bypass tokens lose direct publishing (January 2027).
 - `pi install git:github.com/Ch4tul/framepi` **tested**: it clones, it loads, and the model
   wrote a frame and remembered it in a later session. Git delivers the whole repository,
   including `reference/ref104.py`; `AUTHORS` declares that nothing of a third party was copied
