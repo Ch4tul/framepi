@@ -65,8 +65,8 @@ const asList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : String(x ?? ""))).filter((x) => x !== "") : typeof v === "string" && v !== "" ? [v] : [];
 
 const wire = (l: Ledger): Core => {
-  const view = new View(l);
   const index = new Index(l);
+  const view = new View(l, index);
   const gate = new Gate(l);
   const mem = new Memory(l, gate, index);
   const rec = new Recall(l, index, gate, view);

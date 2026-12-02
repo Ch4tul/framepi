@@ -56,7 +56,7 @@ for (const seed of SEEDS) {
   test(`seed ${seed}: the port answers the random script exactly as the reference did`, () => {
     const f = golden(`difffuzz-${seed}.json.gz`) as Fixture;
     const l = world(f);
-    const view = new View(l), index = new Index(l), gate = new Gate(l);
+    const index = new Index(l), view = new View(l, index), gate = new Gate(l);
     const mem = new Memory(l, gate, index);
     const rec = new Recall(l, index, gate, view);
     mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);

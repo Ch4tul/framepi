@@ -39,10 +39,11 @@ function fresh(): World {
   const l = new Ledger(":memory:");
   l.setContext(WORLD, "fuzz", ["g"], [WORLD, "g"]);
   l.setContext(HIDDEN, "escondido", ["g"], [HIDDEN]);
-  const view = new View(l);
+  const index = new Index(l);          // one Index for the whole world: the morphology is learned once (§3.4)
+  const view = new View(l, index);
   const gate = new Gate(l);
-  const mem = new Memory(l, gate, new Index(l));
-  const rec = new Recall(l, new Index(l), gate, view);
+  const mem = new Memory(l, gate, index);
+  const rec = new Recall(l, index, gate, view);
   mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
   return { l, gate, mem, rec };
 }

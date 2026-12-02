@@ -46,8 +46,8 @@ export function runCall(w: World, c: Call): string {
 export function bareMemory(): World {
   const l = new Ledger(":memory:");
   for (const [name, label, sees, writes] of CONTEXTS) l.setContext(name, label, sees, writes);
-  const view = new View(l);
   const index = new Index(l);
+  const view = new View(l, index);
   const gate = new Gate(l);
   const mem = new Memory(l, gate, index);
   const rec = new Recall(l, index, gate, view);

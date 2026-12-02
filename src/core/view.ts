@@ -13,7 +13,9 @@ export class View {
   readonly ledger: Ledger;
   readonly index: Index;
 
-  constructor(ledger: Ledger) { this.ledger = ledger; this.index = new Index(ledger); }
+  /** One Index per memory (§3.4): the affixes are learned once, so the view and the write agree on
+   * which words are the same word. A second Index learns the same log again and may disagree. */
+  constructor(ledger: Ledger, index: Index) { this.ledger = ledger; this.index = index; }
 
   /** control and format characters go (a newline stays one space); `<` `>` become single brackets: nothing in a frame starts a tag. */
   static sanitize(t: string): string {

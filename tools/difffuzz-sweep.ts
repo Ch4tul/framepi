@@ -21,7 +21,7 @@ function replay(f: any): string[] {
   const bad: string[] = [];
   const l = new Ledger(":memory:");
   for (const [n, lab, sees, w] of [["p:test","teste",["g"],["p:test"]],["p:other","outro",["g"],["p:other"]],["g","",["g"],["g","p:test"]],["p:viewer","maria",["g","p:test"],["p:viewer"]],["p:sealed","selado",[],["p:sealed"]]] as [string,string,string[],string[]][]) l.setContext(n, lab, sees, w);
-  const view = new View(l), index = new Index(l), gate = new Gate(l);
+  const index = new Index(l), view = new View(l, index), gate = new Gate(l);
   const mem = new Memory(l, gate, index);
   const rec = new Recall(l, index, gate, view);
   mem.momentText = (a: string, b: string[]) => rec.moment(a, b);

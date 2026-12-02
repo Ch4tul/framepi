@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
+import { Index } from "../src/core/index.ts";
 import { View } from "../src/core/view.ts";
 
 const here = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -20,7 +21,7 @@ function memory(): View {
     l.applyOp(st);
   }
   l.now = 104 * DAY;
-  return new View(l);
+  return new View(l, new Index(l));
 }
 
 test("the marks say what can be trusted, what is stale, what is gone and what it scored", () => {
