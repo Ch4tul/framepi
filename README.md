@@ -84,6 +84,9 @@ Everything is in `<agentDir>/framepi/framepi.sqlite`, a plain SQLite file you ca
 The log is append-only: an edit adds a version and the old text stays in its history, a
 retired frame can come back, and nothing is ever overwritten.
 
+framepi itself makes no network calls. What it brings back goes into the prompt, so it reaches
+whatever model provider you use, like the rest of the conversation.
+
 - **Back up:** close Pi, then copy `framepi.sqlite` (and `-wal`/`-shm` if they are there).
 - **Start over:** close Pi and delete those files.
 - **Remove:** `pi remove npm:framepi`. The database stays where it is.
