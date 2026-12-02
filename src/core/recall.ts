@@ -8,14 +8,11 @@ import { exampleRoles, frameTokens, parseWhen, parentId, roles, valueFits, value
 import { Gate } from "./gate.ts";
 import { Index } from "./index.ts";
 import { View } from "./view.ts";
-import { learningLines } from "./memory.ts";
+import { HEAL, learningLines } from "./memory.ts";
 import type { Ledger } from "./ledger.ts";
 
 /** a frame with holes: `relation(role=value, role=A..B, role=?)` — at least one role= (§5.8) */
 const EXAMPLE = /^\s*([\p{L}_][\p{L}\p{N}_]*|_)\s*\(([^()]*=[^()]*)\)\s*$/us;
-const HEAL = (n: number): string =>
-  `hint: #${n} has a trigger and did not come back on its own here. If the current situation is its case, edit it, putting into the trigger the words ` +
-  `the situation used for the action or the case (not the object or the environment); changing only the trigger keeps ×N and the score.`;
 
 /** Python's `fromisoformat` for the shapes a date takes here; naive means UTC, as in the reference. */
 export function parseIso(sIn: string): number | null {

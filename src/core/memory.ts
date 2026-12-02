@@ -15,7 +15,9 @@ import { DAY, type Ledger } from "./ledger.ts";
 type Hint = [newId: number, existing: number, dups: number[]] | null;
 type Cascade = [root: number, others: number] | null;
 
-const HEAL = (n: number): string =>
+/** §6.5, one text for both ends (ref104.py:443): the reply that wrote the frame and every search
+ * that finds it without the request's help say the same words. The search repeats it on purpose. */
+export const HEAL = (n: number): string =>
   `hint: #${n} has a trigger and did not come back on its own here. If the current situation is its case, edit it, putting into the trigger the words ` +
   `the situation used for the action or the case (not the object or the environment); changing only the trigger keeps ×N and the score.`;
 
