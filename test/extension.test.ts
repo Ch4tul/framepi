@@ -228,6 +228,27 @@ test("a check not asked at the end of a run comes with the next request, once (�
   assert.ok(true, "this seed asked for nothing at the end of the run");
 });
 
+// §6.6: a result saved with parent=#x takes that tree out of rules in use. The core has dropInUse;
+// the harness never called it, so the reply that carried the result also asked for it — the model is
+// told to save what it just saved.
+test("recording a result takes its rule out of the checks of the same reply (§6.6, TP25)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("the staging deploy broke")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const saved = await reg.tools.get("framepi_remember")
+    .execute("t_res_1", { frames: ['rule(trigger=[deploy, staging], then="restart the box")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  const id = Number(/^#(\d+)/.exec(saved.content[0].text)?.[1] ?? 0);
+  assert.ok(id > 0, `the rule got an id (${saved.content[0].text})`);
+  // a request whose words meet both halves of the trigger: the rule is in use from here on
+  await fire(reg, "before_agent_start", request("the deploy on staging broke again"), fakeCtx(cwd, branch));
+  const done = await reg.tools.get("framepi_remember")
+    .execute("t_res_2", { frames: [`experience(parent=#${id}, outcome=ok, signal="restarting the box cleared it")`] }, undefined, undefined, fakeCtx(cwd, branch));
+  const said = done.content.map((c: any) => c.text).join("\n");
+  assert.ok(!said.includes(`check: #${id}`), `the reply with the result of #${id} does not ask for it again:\n${said}`);
+  assert.ok(!done.details.rules.includes(id), `#${id} left rules in use when its result was saved`);
+});
+
 test("a memory that cannot be opened fails open: pi goes on, the tools say so (§7.8)", async () => {
   const bad = newAgentDir();
   mkdirSync(join(bad, "framepi"), { recursive: true });

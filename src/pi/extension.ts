@@ -132,6 +132,7 @@ export default function framepi(pi: ExtensionAPI): void {
     l.saved = run.savedCount;
     l.healed = run.healed;
     l.learned = run.learned;
+    l.came = [];   // "came" speaks about this call: a value left by an earlier one would put back a rule that just left (§6.6)
     k.gate.user = run.user;
     k.gate.tainted = tainted;
     // §4.1: two separate things. Where the request came from decides whether the words are the
@@ -194,6 +195,12 @@ export default function framepi(pi: ExtensionAPI): void {
       run.savedNow = k.mem.wrote.length > 0;
       if (k.mem.wrote.length > 0 && /trigger=|parent=|outcome=/.test(asList(params.frames).join(" "))) run.learned = true;
       if (run.savedNow) sinceSave.set(project, 0);
+      // §6.6: a result saved with parent=#x takes the ids of that tree out of rules in use, so the
+      // reply that carries the result does not also ask for it.
+      for (const h of k.mem.wrote) {
+        const r = k.l.db.prepare("SELECT parent FROM current WHERE hash=? AND kind='experience' AND parent>0").get(h) as { parent: number } | undefined;
+        if (r) run.rulesInUse = k.rec.dropInUse(run.rulesInUse, r.parent);
+      }
       const checks = pullChecks(k, ctx);
       const [block, checkHashes] = checkText(k.mem, checks);
       const out = block === "" ? text : `${text}\n${block}`;
