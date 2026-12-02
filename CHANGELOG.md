@@ -3,6 +3,87 @@
 Numbers that appear here were measured on the machine they were written on; the command
 that measures them is named, so they can be checked rather than believed.
 
+## Unreleased — fifteen items from the audit, against the reference
+
+Fifteen items, one commit each. What changed was measured the same way every time: `npm test`,
+`npx tsc --noEmit`, and `tools/difffuzz-sweep.ts` — the port against `reference/ref104.py` on
+random scripts. Parts 1 and 2 left the reference alone: the port was the one that was wrong, and
+ref104 still wins. Part 3 changed behaviour, so it changed the reference too, regenerated every
+fixture from it, and wrote the change into `docs/FINDINGS.md`; the spec was amended where it
+described the harness. None of this is called 1.05 — that name belongs to the next reference,
+which changes the protocol.
+
+### 1 — the port's own bugs
+
+- **A search's own words come first among the terms.** `recall.ts` sorted the focus terms the
+  other way round from `ref104.py:1140` (`t not in P`), so in a long session the rarer words of
+  the history filled the 30 slots and the question's words were dropped. Y9 is ported from
+  `testes104.py`; the difffuzz probes called `request_focus(q, [])`, with no trail, so the slots
+  never filled and the fuzz could not see the bug — the fixture now carries a `history` built from
+  the index's own terms, both sides read it, and the eight committed seeds were regenerated.
+  120 seeds: no divergence; inverting the comparator diverges on 2 of the 8.
+- **The origin decides `direct`; taint is a separate question.** `applyRun` set
+  `gate.direct = !tainted`, so `run.origin` decided nothing: another extension's request saved
+  memory as trusted, and in a tainted run what the user themselves said came back ⚠. §4.1 keeps
+  them apart; the log is immutable, so only writes made from here on carry the right stamp.
+- **Saving a result takes its rule out of rules in use.** `Recall.dropInUse` (§6.6) had no caller,
+  so the reply that carried `result(parent=#1, …)` also read "check: #1 came up in this work …
+  record result" — an order to save what was just saved. `applyRun` zeroes `l.came`, which only
+  `recall()` cleared.
+- **A rule shown with a mistake counts as in use.** `evoke`'s third return was dropped and
+  `Recall.rulesOnError` had no caller, so the run ended without asking what fixed the thing the
+  memory had just pointed at.
+- **"now known to: no other context" announced nothing.** First fixed in the port by excluding
+  `g`, which silenced the informative line as well — `difffuzz 1 301` seed 38 caught it. Fixed
+  properly with the reference (F4): the line is said when there is something to say.
+- **The stray-database warning survived nothing.** `/framepi` opens the memory, and opening
+  creates it, so the `!exists` test was never true; it asks whether the log is empty now, and
+  prints the `mv -f` lines for the files that exist, under "close pi first". No
+  `/framepi adopt`: moving stays a thing a person does.
+
+### 2 — the same behaviour, less of it
+
+- `run.learned` comes from the ledger, which sets it when it writes a lesson, a result or a rule,
+  instead of from a regex over the arguments: a note that merely says the word `trigger=` no
+  longer closes the lesson check.
+- One `HEAL` (exported from `memory.ts`), as the reference has one (ref104.py:443); the search
+  still repeats the hint.
+- `NESTING`, `FRAME_CHARS`, `SENTENCE_WORDS` and `editedPaths`' limit read the §8 table
+  (`config.ts`) instead of repeating its numbers, and the two grammar errors say the number they
+  mean.
+- One `Index` per memory: `View` takes it instead of building one. The wired memory had two and
+  the fuzz world had three, each relearning the same vocabulary on its own schedule.
+- Dead code out: `Index.contentOverlap`, `Index.sameContent`, `Ledger.wrote`, `Memory.lastError`,
+  two orphan docstrings above `move`. What stayed has a reason: `Ledger.externalNow` (the fuzz
+  invariant), `Index.triggerOf` (tests), `CHECKPOINT_MESSAGE` (reads sessions written before this
+  port), `Ledger.learned` (the one source above).
+
+### 3 — new surface, so the reference and the spec changed with it
+
+- **`<agentDir>/framepi/config.json`.** §7.8 named three switches and the port answered
+  `readConfig(undefined)`: the screen listed options nobody could set. Read once when the
+  extension opens; a file that is not JSON is the defaults plus a line naming the file and the
+  reason. §7.8 and §8 amended.
+- **`/framepi context` and `/framepi contexts`.** §3.6 gives contexts to the harness and the user
+  and to nobody else; `set_context` had no door, so `in=` had nowhere second to write, `as=` had
+  no other eyes, "known to" never fired and the protocol's `Contexts here:` line never printed. A
+  label becomes `p:` + 16 hex of its sha256, the name shape §3.6 uses. F3.
+- **A tree lives in one context (F1, closed).** Only the root moves — a branch answers
+  `#76 hangs under #75: move #75, the tree goes whole`; `scope_of` reads the last version instead
+  of the row that created the frame, so a frame that moved is in the new context to write, read
+  and score; a branch is written where its parent lives now, and a branch coming home is not
+  "parent in another scope". The same five functions in `ref104.py` (`exists`, `scope_of`, `move`,
+  `_validate`, `_remember_one`), every fixture regenerated, `move.test.ts` rewritten to assert the
+  opposite of what it pinned, and `fuzz.test.ts` changed from counting split trees per seed to
+  asserting none: deleting the root rule alone brings the split back and the fuzz says so (seed
+  99 step 36).
+- **`/framepi move #n <context>`.** The other half of §3.6's door, which had to wait for the tree
+  to be indivisible. The reply counts what came along: `#75 moved to cellar (+1 in the branch)`.
+
+Measured at the end of all fifteen: 105/105 tests, `tsc --noEmit` clean, `reference/testes104.py`
+128/128, 300 difffuzz seeds with no divergence against the amended reference, and the fuzz with no
+split tree in any seed.
+
 ## 1.0.4 — the port, in TypeScript, as a Pi extension
 
 The port of the framepi spec to TypeScript, as a Pi extension. The reference is a

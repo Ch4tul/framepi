@@ -42,6 +42,24 @@ disagree about the core, [`reference/ref104.py`](reference/ref104.py) wins.
 The research that produced these numbers (LoCoMo, the adversarial suite, latency, TL2)
 lives separately as `framepi-eval`; it is evidence, not something needed to run this.
 
+## Configuration and the user's words
+
+Three switches, one file — `<agentDir>/framepi/config.json`, read once when the
+extension opens: `checks` (the learning checks), `errorMemory` (the block inside a
+failed tool result), `localTools` (which tools count as staying local). No file is the
+defaults; a file that is not JSON is the defaults plus a line on `/framepi` naming the
+file and the reason. The §8 constants are not settable from it.
+
+`/framepi` answers one screen, and knows four words. `/framepi rebuild` checks the
+derived tables against the log. `/framepi contexts` lists the contexts this memory has
+written down; `/framepi context <label> sees=a,b writes=a reads=c` names one; `/framepi
+move #n <context>` moves a whole tree, from its root, and says how many frames came
+along. Those last two are the user's side of §3.6: contexts and moves are policy, and a
+tool the model could call is not how policy is meant to arrive.
+
+Nothing here is a new protocol. The installed package is 1.0.4 and the work above sits
+on top of it; the next reference, which changes the protocol, is what 1.05 will name.
+
 ## Install
 
 Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
