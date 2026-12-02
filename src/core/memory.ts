@@ -86,7 +86,9 @@ export class Memory {
           const n0 = this.wrote.length;
           const [r, d] = this.rememberOne(k + 1, String(frames[k] as string), sc);
           out.push(...r);
-          if (this.wrote.length > n0 && sc !== "project" && sc !== "global") into.add(sc);
+          // the two words a caller may send are "project" and "global"; the harness sends the
+          // context it resolved them to, so a global save arrives as "g" and names no one new.
+          if (this.wrote.length > n0 && sc !== "project" && sc !== "global" && sc !== "g") into.add(sc);
           if (d && hint === null) hint = d;
         }
       }

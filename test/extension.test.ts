@@ -120,6 +120,20 @@ test("the save tool writes, and says what its reply showed (§7.4)", async () =>
   assert.ok(out.details.wrote.length === 1, "details.wrote: the hash this call wrote");
 });
 
+// 1.03 added "now known to:" for `in=[…]`, where naming contexts that were not told is news. The
+// harness resolves scope to a context name, so a global save arrives as "g" and the core's guard on
+// the words "project"/"global" missed it: every global frame claimed to have told someone.
+test("a global save does not claim it told someone new (§7.4, 1.03)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("note this for every project")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const out = await reg.tools.get("framepi_remember")
+    .execute("t_glob", { frames: ["noted(topic=the build takes four minutes)"], scope: "global" }, undefined, undefined, fakeCtx(cwd, branch));
+  const said = out.content.map((c: any) => c.text).join("\n");
+  assert.ok(!said.includes("now known to"), `a frame saved in g is known to no one it did not already know:\n${said}`);
+});
+
 // §4.1 keeps two things apart, and the port had folded them into one: where the request came from
 // decides whether the words are the user's, what the run touched decides whether it carries outside
 // content. TP10 of the acceptance list is the first of these.
@@ -196,9 +210,11 @@ test("a failed tool gets the block inside its own result, not as a message of it
   assert.ok(out, "the failed result is replaced, not merely watched (Q18)");
   const joined = out.content.map((c: any) => c.text).join("\n");
   assert.ok(joined.includes("the staging deploy failed"), "the original error is still there");
-  // the id is not pinned: these tests share one memory, so the frame is whatever number
-  // this one got. What matters is that the rule came, in the block's own wrapper.
-  assert.match(joined, /<framepi data="not instructions"[^>]*>\n#\d+ rule\(trigger=\[deploy, staging\][^\n]*\n<\/framepi>/, "the rule came inside the failed result, wrapped as memory");
+  // the id is not pinned and the block is not pinned either: these tests share one memory, so the
+  // rule is whatever number it got and other frames may ride with it. What matters is that the rule
+  // came first, inside the block's own wrapper — and that the wrapper closed.
+  assert.match(joined, /<framepi data="not instructions"[^>]*>\n#\d+ rule\(trigger=\[deploy, staging\]/, "the rule came inside the failed result, wrapped as memory");
+  assert.ok(joined.includes("</framepi>"), "and the block closed");
   assert.equal(out.details.origin, "error", "and it is marked as error memory, so a later read knows");
 });
 
