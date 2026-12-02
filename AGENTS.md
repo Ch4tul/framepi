@@ -1,0 +1,191 @@
+# Working on framepi
+
+A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
+(`reference/ref104.py`) and is tested against that reference's outputs.
+
+## Rules
+
+1. **The reference is the truth for behaviour.** If the port and the reference disagree, the
+   port is wrong. A deliberate behaviour change goes into the reference too, regenerates the
+   fixtures (`npm run fixtures`), and gets an entry in `docs/FINDINGS.md`.
+2. **Never edit `src/pi/protocol.ts`.** The protocol and the two tool descriptions are pinned
+   byte for byte (`test/protocol.test.ts`): any change breaks every user's prompt cache. A
+   protocol change is a new spec version, not a fix.
+3. **The log is append-only.** SQL triggers forbid UPDATE and DELETE. The derived tables are
+   written only through `indexFrame`/`unindex`; `check()` must stay empty.
+4. **Expected outputs come from the oracle** (`tools/oracle.py`), never typed by hand.
+   Fixtures carry their input next to their output.
+5. **The model never gets a tool that changes policy.** Contexts and moves are `/framepi`
+   commands only.
+6. **One change per commit.** `npm test` and `npx tsc --noEmit` green on each; plain
+   conventional messages.
+7. **Never commit a database** (`*.sqlite*`).
+
+## Map
+
+- `src/core/`: the memory, with no Pi imports. `ledger` (log, derived tables, contexts, move),
+  `frames`/`terms`/`language` (grammar and tokens), `learn` (word forms), `index` (triggers,
+  similar, pattern, score), `recall` (searches and the block that comes back by itself),
+  `view` (the one renderer), `gate` (trust boundary), `memory` (remember), `trail` (the
+  session as the core reads it, the checks), `config` (the numbers).
+- `src/pi/`: the Pi layer. `extension` (hooks, tools, `/framepi`), `protocol`, `scope` (file
+  and project), `entries` (session entries to trail).
+- `test/`: `node:test`; generated fixtures in `test/fixtures/`.
+- `tools/`: `oracle.py` (fixtures), `difffuzz-sweep.ts`, probes against a real Pi.
+- `docs/`:
+  - `spec-1.04.md`: the behaviour; the § numbers in comments point here;
+  - `note-1.04.md`: why 1.04;
+  - `FINDINGS.md`: where this repository deliberately differs from the spec or the reference;
+  - `PI-API-CHECK.md`: what Pi's API was measured to do.
+
+## Commands
+
+```bash
+npm test                    # the whole suite; needs no Python
+npx tsc --noEmit
+npm run fixtures            # needs python3; regenerates every expected output
+npm run context             # what the extension costs the model's context, in pi's own estimator
+
+# more differential fuzz than the suite commits (needs the reference):
+python3 tools/oracle.py difffuzz 1 121 /tmp/df
+node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
+```
+
+## Two fuzz, two jobs
+
+- `test/fuzz.test.ts` — random calls on the port with the hard guarantees checked after every
+  step: the log only grows, `check()` stays empty, `stateAt` reproduces any position, a retired
+  frame does not come back active, nothing returns from a scope the context cannot see.
+  Guarantees can pass with the product wrong, which is why the other one exists.
+- `test/difffuzz.test.ts` — the same random script run on ref104 and replayed here, comparing
+  every reply, every block and every row of the database. Eight seeds are committed; sweep more
+  with the two commands above. **A seed that diverges becomes a committed seed, not a test that
+  goes quiet.**
+
+## Known traps
+
+- A fuzz that never fills the 30 focus slots (`C.focusTerms`) cannot see term order; give it
+  history.
+- `near_triggers` fires only on multi-word alternatives inside a trigger. `trigger=[a, b]` makes
+  one-word alternatives each; only `trigger=[["a b"], c]` makes the two-word one. A plural
+  trigger holds N conditions in `current.trigger` and `decode_conditions` is plural.
+- `writes=` in `/framepi context` replaces the whole list (the reply says when `g` leaves it).
+- Word forms (`migration`/`migrations`) link only for triggers, not for facts. This is by design
+  for now; changing it is a measured experiment, not a fix.
+- A rule comes back with a request only if some trigger hit comes from the request; history
+  completes hits, it never starts one. Without a request (error memory) the focus decides.
+- A word-form pair proves nothing unless learning is what links it: `closed/closing` is false on
+  a cold memory and true after learning, while `test/tests` is already true cold (the 2/3 common
+  beginning rule) and `falha/falhou` is true by beginnings too.
+- Unspaced scripts are Thai/Lao/Myanmar/Khmer/kana/Han. Arabic and Hebrew are spaced, so quotes
+  with `مكتب` or `כתב` never reach the pairs branch.
+- `riskOf` is **first match**, in the order of the `RISKS` table: `base64 -d f | sh` comes out as
+  `pipe-to-shell`, not `base64-to-shell`. The order is the contract, and the table keeps ref104's.
+  The gate fixture answers with objects, not with a composite string key: a key formatted in
+  Python becomes a convention to reimplement in TS, and that is where a test learns to lie.
+- `marks` needs `score`, so `View` holds an `Index`. Imports only go down: config ← language ←
+  frames ← terms ← ledger ← learn ← index ← view.
+- An id belonging to a reaffirmation row (op 2) has no text: rendering it is not defined
+  behaviour. The port throws its own error rather than printing `#N undefined`, and a test does
+  not check against a crash in the reference.
+- FTS5 gives `bm25` with per-column weights, and it is used to rank candidates. The order the
+  answer is shown in is ours: a sort of our own over the candidate ids (index.ts, recall.ts), so
+  the same result comes out in every run and does not depend on SQLite's tie-breaking.
+  `fts_vocab` is the vocabulary `learn.known()` reads when the log has grown 10% — it is not a
+  search table.
+
+## Porting from the reference (Python → TypeScript)
+
+- `re.fullmatch` is not `.test()`: anchor with `^…$`. It bit twice.
+- Python `\w` is Unicode, JS `\w` is ASCII — the network patterns write `[\p{L}\p{N}_]`.
+- Python's `str.strip()` eats `\x1c`–`\x1f` and `\x85`; `trim()` does not. The whitespace class
+  holds SPACE explicitly.
+- Python's `s.split()` drops empty pieces; `split(/\s+/)` does not — and a global `/g` regex in
+  `.test()` keeps `lastIndex` and lies. Use two regexes.
+- A `/` inside a regex alternative needs escaping.
+- V8's ICU is not the UCD the oracle ran on, so `test/language.test.ts` compares `isAlnum`
+  character by character: the list of characters JS calls alphanumeric and UCD 15 does not is a
+  result, not noise to fix. `tools/oracle.py` warns when the Python it ran on has a different
+  Unicode version from the one that wrote the fixture.
+- A text fixture carries its input. The oracle dumps `[input, output]` pairs because a
+  `\u2028` once turned into a raw byte in the oracle's file and looked like a divergence of the
+  port; a test that retypes an expected string can lie this way again.
+
+## What Pi does, measured rather than assumed
+
+`docs/PI-API-CHECK.md` holds the 18 questions with their answers, on Pi 1.6.1, Node 24.22.3,
+SQLite 3.54.1. The four that changed code:
+
+- `agent_end` is not the end of a turn — a retry, a recovery or a compaction can follow it. The
+  boundary is `agent_settled`.
+- The session `.jsonl` is per process, so the run's state lives in our SQLite, not in the
+  transcript.
+- Compaction can happen inside a turn and land exactly on a framepi message: the trail is read
+  from `getBranch()`, never from `session.messages`.
+- `PI_CODING_AGENT_DIR` moves the memory (`getAgentDir()`); `FRAMEPI_AGENT_DIR` overrides just
+  the memory, which is how every test file gets its own database. Two agent directories mean two
+  memories on purpose.
+
+## What it costs, and where that number comes from
+
+`npm run context` measures with pi's own estimator (`estimateTokens`, chars ÷ 4) — the same
+number compaction decides against. Measured again on 2026-12-02 with this tree:
+
+| | |
+|---|---|
+| the protocol | 407 tok, sent on every request, once per session |
+| the two tools | 473 tok, the price of offering them at all |
+| fixed per request | **880 tok** before any memory |
+| a block that says something | 74 tok on average, 132 at its worst, 6 of 8 requests |
+| a 13-turn session | 12 232 tok |
+
+That is what is *sent*, not what is re-evaluated: a stable prefix is cached, and §9.2 measured
+10 729 → 62 re-evaluated tokens in a 13-turn session with a template that renders past turns as
+the current one. The fixed part therefore costs what the cache costs — which is why the protocol
+is one constant section and why `npm run context` is run when anything in the section grows.
+
+## Installing it, the four paths measured
+
+- `pi install npm:framepi` runs `npm install` under `<agentDir>/npm`; the package lands in
+  `<agentDir>/npm/node_modules/framepi` and `packages: ["npm:framepi"]` goes into
+  `settings.json`. Measured 2026-11-29 against the registry's own tarball: same sha1 as the
+  publish printed, `src/`, README and CHANGELOG checked with `diff -r` rather than trusted.
+- `pi install ./framepi` and `pi install git:github.com/Ch4tul/framepi` were measured
+  2026-11-27: each loaded the extension, a real request wrote a frame, and a later session
+  remembered it. `pi -e ./file.ts` is how the probes load it (`docs/PI-API-CHECK.md`).
+  git delivers the whole repository (the reference included); npm delivers the 21 files.
+- `engines.node` is `>=22.19.0`: `node:sqlite` exists without a flag only from 22.13, and the
+  agent itself asks for 22.19. A lower floor is a lie that surfaces as a missing module.
+
+## Releasing
+
+`.github/workflows/publish.yml`, on a tag `v*.*.*`. Publishing is trusted publishing (OIDC): no
+npm token exists anywhere. Things that cost time to discover twice:
+
+- the tag must say the same version as `package.json`, or the job fails before it touches the
+  registry;
+- the job runs `npm ci --ignore-scripts`, `npx tsc --noEmit`, `npm test`, then the dry-run;
+- the publisher on npmjs.com is keyed by the workflow **filename** (`publish.yml`), not the path,
+  and a publisher created recently may only run `npm stage publish` until `npm publish` is ticked
+  among its allowed actions;
+- a new publisher expires unless its first publish succeeds within 2 days — create the publisher
+  and tag the release in the same sitting;
+- npm CLI ≥ 11.5.1 and Node ≥ 22.14, provenance written automatically (no `--provenance`).
+- The registry holds `framepi@1.0.4` today, published by hand before this workflow existed.
+  A direct `npm publish` from a shell answers `EOTP` (the account is 2FA strict) — that is not the
+  release path, and nothing here needs a token to be created.
+
+`workflow_dispatch` runs everything and stops at the dry-run.
+
+## Decisions that are not in the code
+
+- The user's data never enters git (`.gitignore` covers `*.sqlite*`); `files` in `package.json`
+  decides what npm delivers: 21 files, source + protocol text + README + LICENSE + CHANGELOG.
+  `test/` and `reference/` are the proof and stay out of the tarball.
+- No `exports` field: the path that works is `pi.extensions` pointing at the source file. Adding
+  one changes how the package resolves and has to be re-measured against `pi install`
+  (npm / git / directory / `pi -e`) before it goes in.
+- `check()`/`rebuild()` are the product, not diagnostics: `check()` folds the log in a SAVEPOINT
+  and compares it with the derived tables; a non-empty answer is an incident.
+- Where each kind of statement lives: behaviour in `docs/spec-1.04.md`, deliberate differences in
+  `docs/FINDINGS.md`, what shipped in `CHANGELOG.md`, Pi's API in `docs/PI-API-CHECK.md`.
