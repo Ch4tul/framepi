@@ -352,6 +352,9 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   const name = /framepi context (p:[0-9a-f]{16}) \(maria\)/.exec(made)?.[1] ?? "";
   assert.ok(name !== "", `a label gets the name shape §3.6 uses:\n${made}`);
   assert.ok((await said(reg, "contexts", cx)).includes(`(${"maria"})`), "contexts lists it");
+  assert.match(await said(reg, "context shed sees=g,naada writes=shed", cx), /no context named naada — create it first: \/framepi context naada/,
+    "a word in sees= that names no context is a typo, not a mind to invent");
+  assert.ok(!(await said(reg, "contexts", cx)).includes("shed"), "and the refused call wrote no row");
   assert.match(await said(reg, `context ${here} sees=g,maria writes=g,maria`, cx), /sees=g p:/, "and this context can be told to see it");
 
   const saved = await reg.tools.get("framepi_remember")
@@ -386,6 +389,9 @@ test("/framepi move takes the whole tree, and refuses half of it (§7.8, §3.6)"
   const low = Number(/^#(\d+)/.exec(branch.content[0].text)?.[1] ?? 0);
   assert.ok(root > 0 && low > 0, `${rule.content[0].text} / ${branch.content[0].text}`);
 
+  assert.match(await said(reg, `move #${root} mria`, cx), /no context named mria: \/framepi contexts/,
+    "a typo in the destination is refused, not taken for a context nobody can see into");
+  assert.deepEqual([scopeOfId(root), scopeOfId(low)], [here, here], "and the tree is still where it was: active, and read from here");
   assert.match(await said(reg, `move #${low} cellar`, cx),
     new RegExp(`#${low} hangs under #${root}: move #${root}, the tree goes whole`),
     "half a tree is refused, in words the model can act on");

@@ -288,6 +288,13 @@ export default function framepi(pi: ExtensionAPI): void {
       // §3.6: a context is named by the harness or by the user, never by a tool of the model. The
       // core had the door (setContext) and nothing opened it, so on a memory with no rows there is
       // no `in=`, no `as=`, no "known to", and the protocol's line about the minds here never prints.
+      // A context this memory knows: `g`, this session's own scope, or a row in `contexts`.
+      // Anything else is a typo — and a typo taken for a context is a scope nobody sees, where the
+      // frame goes on living and cannot be read back (§3.6).
+      const contextName = (word: string): string | null =>
+        word === "g" || word === project
+          ? word
+          : (k.l.db.prepare("SELECT name FROM contexts WHERE label=? OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
       const words = args.trim().split(/\s+/u).filter(Boolean);
       if (words[0] === "contexts") {
         const rows = k.l.db.prepare("SELECT name, label, sees, writes, reads FROM contexts ORDER BY name")
@@ -310,7 +317,11 @@ export default function framepi(pi: ExtensionAPI): void {
         // the other half of §3.6's door: the reference's `move` is a policy act of the harness or
         // the user, which is why it is a command and never a tool the model can call. The reply
         // says how many frames came along, because "the tree went whole" is a number.
-        const scope = byLabel(k, where);
+        const scope = contextName(where);
+        if (scope === null) {
+          say(`framepi move: no context named ${where}: /framepi contexts`, "error");
+          return;
+        }
         cache = null;
         say(`framepi move: ${k.l.move(Number(which[1]), scope)}`);
         return;
@@ -325,12 +336,28 @@ export default function framepi(pi: ExtensionAPI): void {
         // the same name shape the harness uses (§3.6): p: + 16 hex. The label is what the model reads.
         const name = named === "g" || named.startsWith("p:") ? named : `p:${createHash("sha256").update(named).digest("hex").slice(0, 16)}`;
         const label = name === named ? "" : named;
+        // the same rule for the words in sees=/writes=/reads=: a name that matches no context is a
+        // typo, and writing it down as a scope would invent a mind nobody sees or reads.
+        const miss: string[] = [];
         const list = (key: string): string[] => {
           const m = pairs.find((x) => x[1] === key);
           if (!m) return key === "reads" ? [] : ["g"];
-          return [...new Set(m[2].split(",").filter(Boolean).map((x) => (x === named || x === name ? name : byLabel(k, x))))];
+          const out: string[] = [];
+          for (const x of m[2].split(",").filter(Boolean)) {
+            if (x === named || x === name) out.push(name);
+            else {
+              const hit = contextName(x);
+              if (hit === null) miss.push(x);
+              else out.push(hit);
+            }
+          }
+          return [...new Set(out)];
         };
         const [sees, writes, reads] = [list("sees"), list("writes"), list("reads")];
+        if (miss.length > 0) {
+          say(`framepi context: no context named ${miss[0]} — create it first: /framepi context ${miss[0]}`, "error");
+          return;
+        }
         k.l.setContext(name, label, sees, writes, reads);
         contextsLine = ""; // the line naming the minds here is derived from this table
         cache = null;
