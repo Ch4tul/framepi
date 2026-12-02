@@ -52,9 +52,12 @@ file and the reason. The §8 constants are not settable from it.
 
 `/framepi` answers one screen, and knows four words. `/framepi rebuild` checks the
 derived tables against the log. `/framepi contexts` lists the contexts this memory has
-written down; `/framepi context <label|this> [label=…] [sees=a,b] [writes=a,b] [reads=a,b]` names one — `this` is the session's own context; a word that matches no context is refused, because a typo is not a mind; `/framepi
-move #n <context>` moves a whole tree, from its root, and says how many frames came
-along. Those last two are the user's side of §3.6: contexts and moves are policy, and a
+written down; `/framepi context <label|this> [label=…] [sees=a,b] [writes=a,b] [reads=a,b]` names one — `this` is the session's own context, in any position including a move's destination, and it is never itself a
+label; a key the call leaves out keeps the value the row had, so renaming does not narrow a door; a word
+that matches no context is refused, because a typo is not a mind, and a label two contexts hold is refused
+too; when `writes=` takes `g` out of the list the reply says so, because that is when global saves start
+being refused; `/framepi move #n <context|this>` moves a whole tree, from its root, and says how many
+frames came along. Those last two are the user's side of §3.6: contexts and moves are policy, and a
 tool the model could call is not how policy is meant to arrive.
 
 Nothing here is a new protocol. The installed package is 1.0.4 and the work above sits

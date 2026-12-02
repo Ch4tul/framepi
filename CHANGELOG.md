@@ -84,6 +84,33 @@ Measured at the end of all fifteen: 105/105 tests, `tsc --noEmit` clean, `refere
 128/128, 300 difffuzz seeds with no divergence against the amended reference, and the fuzz with no
 split tree in any seed.
 
+### 4 — four adjustments to the command surface, from one RP run
+
+An RP end to end through the extension — two characters, a narrator, `in=`, `as=`, `move` — found
+four rough edges in the two new commands. The rule in §3.6 did not change; what it says is now what
+the commands do.
+
+- `e0499bd` **a key the call does not write keeps the row's value.** `context this label=mestre` after
+  `sees=g,maria writes=maria` left `sees=g writes=g`, and the `in=maria` typed next was refused: a
+  rename had shut the door, silently. The default is the shape of a new row; `sees=` with nothing
+  after it still seals.
+- `70bf89c` **a label two contexts hold is refused** — `label maria is p:94ae…'s already`, and nothing
+  written. `in=`/`as=` pick a context by label; with a duplicate the answer is whichever row SQLite
+  meets first, so saves land in a context nobody named. A label that shadows a name (`g`) is the same
+  trap.
+- `5a0523f` **`move` takes `this`**, like `context` did — the one destination the user always knows was
+  the one refused. One resolver now serves subject, destination and the three lists. It exposed a bug
+  of the previous commit: a row created by `context this …` took `this` as its label, so the reply
+  read `moved to this`.
+- `d7d0871` **a reply that takes `g` out of `writes=` says so** —
+  `note: g is not in writes — global saves from here are refused`. `writes=` replaces the whole list,
+  which is §3.6 as written and stays; what was missing is that the save failing two seconds later
+  reads as a bug to whoever typed the line.
+
+Tests: 105 in the suite (105 before these four; every one of them is an assertion added with its
+commit, and each was checked against the code of the commit before). `tsc` clean. The protocol and
+the two tool descriptions are untouched — `git diff` on `src/pi/protocol.ts` over all of it is empty.
+
 ## 1.0.4 — the port, in TypeScript, as a Pi extension
 
 The port of the framepi spec to TypeScript, as a Pi extension. The reference is a
