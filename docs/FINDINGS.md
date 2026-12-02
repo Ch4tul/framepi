@@ -156,8 +156,12 @@ add this to. No fixture changes — the fixtures build their worlds by calling `
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's
 context at it, writes with `in=`, reads with `as=`, and checks the frame landed in the name given.
 
-**Open with this:** `/framepi move #n <context>` (F1) is the other half of the same door, and it is
-only safe once a tree cannot be split — see F1.
+**The other half, built:** `/framepi move #n <context>` — a command, not a tool, for the same
+reason. It is only safe now that a tree cannot be split (F1): the root moves and the branch comes
+with it, the reply counts what came (`#75 moved to cellar (+1 in the branch)`), and naming a branch
+answers `#76 hangs under #75: move #75, the tree goes whole`. `test/extension.test.ts` moves a tree
+into a context made by `/framepi context`, and reads the ids back from `current` — a move changes a
+frame's hash with its scope (§3.2) and its id stays the frame.
 
 ---
 

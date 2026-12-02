@@ -300,6 +300,21 @@ export default function framepi(pi: ExtensionAPI): void {
         ].join("\n"));
         return;
       }
+      if (words[0] === "move") {
+        const which = /^#?([1-9][0-9]*)$/u.exec(words[1] ?? "");
+        const where = words[2] ?? "";
+        if (which === null || where === "" || words.length > 3) {
+          say("framepi move #n <context> — a whole tree, from its root, to a context you name", "error");
+          return;
+        }
+        // the other half of §3.6's door: the reference's `move` is a policy act of the harness or
+        // the user, which is why it is a command and never a tool the model can call. The reply
+        // says how many frames came along, because "the tree went whole" is a number.
+        const scope = byLabel(k, where);
+        cache = null;
+        say(`framepi move: ${k.l.move(Number(which[1]), scope)}`);
+        return;
+      }
       if (words[0] === "context") {
         const named = words[1] ?? "";
         const pairs = words.slice(2).map((w) => /^([a-z]+)=(.*)$/u.exec(w)).filter((m): m is RegExpExecArray => m !== null);
@@ -323,7 +338,7 @@ export default function framepi(pi: ExtensionAPI): void {
         return;
       }
       if (args.trim() !== "") {
-        say("framepi: no arguments, or 'rebuild', 'contexts', 'context <label> …'");
+        say("framepi: no arguments, or 'rebuild', 'contexts', 'context <label> …', 'move #n <context>'");
         return;
       }
       const n = (sql: string): number => Number(k.l.q1(sql) ?? 0);

@@ -316,6 +316,16 @@ const said = async (reg: Reg, args: string, ctx: any): Promise<string> => {
   return written.join("");
 };
 
+/** which context holds a frame now, by id — a move changes the hash with the scope (§3.2) */
+const scopeOfId = (id: number): string | null => {
+  const db = new DatabaseSync(join(agentDir, "framepi", "framepi.sqlite"));
+  try {
+    return (db.prepare("SELECT scope FROM current WHERE id=?").get(id) as { scope?: string } | undefined)?.scope ?? null;
+  } finally {
+    db.close();
+  }
+};
+
 /** which context a saved frame went to */
 const scopeOfHash = (hash: string): string => {
   const db = new DatabaseSync(join(agentDir, "framepi", "framepi.sqlite"));
@@ -352,6 +362,37 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.match(read.content[0].text, /rehearsal/, "as=maria reads it back");
 
   assert.match(await said(reg, "destroy everything", cx), /no arguments, or 'rebuild'/, "an unknown word is still answered, not guessed");
+});
+
+// The other half of §3.6's door. `move` is a policy act of the harness or the user — the reference
+// says so in its docstring — which is why it is a command the model cannot call, and why the answer
+// counts the frames that came along: "the tree went whole" is a number.
+test("/framepi move takes the whole tree, and refuses half of it (§7.8, §3.6)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const cx = fakeCtx(cwd, [user("moving house")]);
+  await fire(reg, "session_start", {}, cx);
+  const here = /scope: (p:[0-9a-f]{16})/.exec(await said(reg, "", cx))?.[1] ?? "";
+  const made = await said(reg, "context cellar sees=g writes=cellar", cx);
+  const name = /framepi context (p:[0-9a-f]{16}) \(cellar\)/.exec(made)?.[1] ?? "";
+  assert.ok(name !== "" && here !== "", made);
+  await said(reg, `context ${here} sees=g,cellar writes=g,cellar`, cx);
+
+  const rule = await reg.tools.get("framepi_remember")
+    .execute("t_mv1", { frames: ['rule(trigger=[water, fern], then="soak it")'] }, undefined, undefined, cx);
+  const root = Number(/^#(\d+)/.exec(rule.content[0].text)?.[1] ?? 0);
+  const branch = await reg.tools.get("framepi_remember")
+    .execute("t_mv2", { frames: [`branch(parent=#${root}, trigger=[water, saturday], then="twice")`] }, undefined, undefined, cx);
+  const low = Number(/^#(\d+)/.exec(branch.content[0].text)?.[1] ?? 0);
+  assert.ok(root > 0 && low > 0, `${rule.content[0].text} / ${branch.content[0].text}`);
+
+  assert.match(await said(reg, `move #${low} cellar`, cx),
+    new RegExp(`#${low} hangs under #${root}: move #${root}, the tree goes whole`),
+    "half a tree is refused, in words the model can act on");
+  assert.match(await said(reg, `move #${root} cellar`, cx), /#\d+ moved to cellar \(\+1 in the branch\)/, "the whole tree goes, and the reply counts it");
+  assert.equal(scopeOfId(root), name, "the root lives in cellar now — its hash changed with the scope, its id did not");
+  assert.equal(scopeOfId(low), name, "and the branch went with it, not behind it");
+  assert.match(await said(reg, `move #${root} ${name}`, cx), /moved to /, "a context can be named by its name as well as its label");
 });
 
 /** does the reply ask about this frame? the check line names up to three ids on one line. */
