@@ -420,6 +420,13 @@ test("/framepi move takes the whole tree, and refuses half of it (§7.8, §3.6)"
   assert.equal(scopeOfId(root), name, "the root lives in cellar now — its hash changed with the scope, its id did not");
   assert.equal(scopeOfId(low), name, "and the branch went with it, not behind it");
   assert.match(await said(reg, `move #${root} ${name}`, cx), /moved to /, "a context can be named by its name as well as its label");
+  // 1.05: `this` names the running context in a destination too — bringing a tree back should not
+  // need its p:… string copied out of `contexts`.
+  const back = await said(reg, `move #${root} this`, cx);
+  assert.ok(back.includes(`#${root} moved to `) && back.includes("(+1 in the branch)"),
+    "`this` is a destination as well as a subject: the tree comes back to this session's context:\n" + back);
+  assert.ok(!back.includes("moved to this"), "and the reply names the context, not the word the user typed:\n" + back);
+  assert.deepEqual([scopeOfId(root), scopeOfId(low)], [here, here], "root and branch are both back where this session writes");
 });
 
 /** does the reply ask about this frame? the check line names up to three ids on one line. */

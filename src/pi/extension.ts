@@ -291,9 +291,11 @@ export default function framepi(pi: ExtensionAPI): void {
       // A context this memory knows: `g`, this session's own scope, or a row in `contexts`.
       // Anything else is a typo — and a typo taken for a context is a scope nobody sees, where the
       // frame goes on living and cannot be read back (§3.6).
+      // `this` is the running context in every position of every command and every list: naming the
+      // scope of this session should not require knowing its p:… string.
       const contextName = (word: string): string | null =>
-        word === "g" || word === project
-          ? word
+        word === "this" || word === "g" || word === project
+          ? (word === "this" ? project : word)
           : (k.l.db.prepare("SELECT name FROM contexts WHERE label=? OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
       const words = args.trim().split(/\s+/u).filter(Boolean);
       if (words[0] === "contexts") {
@@ -311,7 +313,7 @@ export default function framepi(pi: ExtensionAPI): void {
         const which = /^#?([1-9][0-9]*)$/u.exec(words[1] ?? "");
         const where = words[2] ?? "";
         if (which === null || where === "" || words.length > 3) {
-          say("framepi move #n <context> — a whole tree, from its root, to a context you name", "error");
+          say("framepi move #n <context|this> — a whole tree, from its root, to a context you name", "error");
           return;
         }
         // the other half of §3.6's door: the reference's `move` is a policy act of the harness or
@@ -346,7 +348,9 @@ export default function framepi(pi: ExtensionAPI): void {
         const row = k.l.db.prepare("SELECT label, sees, writes, reads FROM contexts WHERE name=?").get(name) as
           { label: string; sees: string; writes: string; reads: string } | undefined;
         const given = pairs.find((x) => x[1] === "label")?.[2] ?? "";
-        const label = given !== "" ? given : row !== undefined ? row.label : name === named ? "" : named;
+        // A brand-new row takes the word typed as its label — except when the word is a way of
+        // pointing (`this`, `g`, a p:… name): those name the row, they are not a label for it.
+        const label = given !== "" ? given : row !== undefined ? row.label : named === "this" || name === named ? "" : named;
         // Two rows cannot carry the same label. `in=` and `as=` pick a context by label, and with a
         // duplicate SQLite answers with whichever row it meets first — so half the saves land in a
         // context nobody named (§3.6). A label that shadows a name (`g`) is the same trap.
@@ -366,7 +370,6 @@ export default function framepi(pi: ExtensionAPI): void {
           const out: string[] = [];
           for (const x of m[2].split(",").filter(Boolean)) {
             if (x === named || x === name) out.push(name);
-            else if (x === "this") out.push(project);
             else {
               const hit = contextName(x);
               if (hit === null) miss.push(x);

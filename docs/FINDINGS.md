@@ -162,6 +162,20 @@ has an empty label, so `/framepi contexts` and the protocol's `Contexts here:` l
 the model should read a name. `this` names the running context and `label=` gives it one; without
 `label=`, what the row had is kept.
 
+Three more, from running an RP end to end (maria, joao, the narrator, `in=`, `as=`, `move`). **A key the
+call did not write cleared the row**: `/framepi context this label=mestre` after
+`sees=g,maria writes=maria` left `sees=g writes=g`, and the `in=maria` typed next came back refused — a
+rename had shut a door, with no word about it. A key not written keeps the row's value; the §3.6 default
+is the shape of a row that does not exist yet; `sees=` with nothing after it is still a call to seal.
+**Two contexts could hold one label**: `context this label=maria` with maria on the books left two rows
+labelled maria, and `in=`/`as=` answered with whichever row SQLite met first — saves landing in a context
+nobody named. A label must now be free of every other row's label and name, and the call that repeats one
+writes nothing: `label maria is p:94ae…'s already`. **`move` took `cellar` but not `this`** — the one
+destination the user always knows was the one it refused; one resolver now serves the subject, the
+destination and the three lists. It came with a bug of its own: on a row that did not exist yet,
+`context this …` wrote the word `this` into its label, so `move` answered `moved to this` and a pronoun
+became a mind. A word that points at a context is not a label for it.
+
 `reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
 add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's
