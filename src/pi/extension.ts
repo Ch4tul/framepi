@@ -329,13 +329,18 @@ export default function framepi(pi: ExtensionAPI): void {
       if (words[0] === "context") {
         const named = words[1] ?? "";
         const pairs = words.slice(2).map((w) => /^([a-z]+)=(.*)$/u.exec(w)).filter((m): m is RegExpExecArray => m !== null);
-        if (named === "" || pairs.length !== words.length - 2 || pairs.some((m) => ![("sees"), "writes", "reads"].includes(m[1]))) {
-          say("framepi context <label> [sees=a,b] [writes=a,b] [reads=a,b] — other contexts by label; sees= with nothing after seals it", "error");
+        if (named === "" || pairs.length !== words.length - 2 || pairs.some((m) => ![("sees"), "writes", "reads", "label"].includes(m[1]))) {
+          say("framepi context <label|this> [label=…] [sees=a,b] [writes=a,b] [reads=a,b] — other contexts by label; sees= with nothing after seals it", "error");
           return;
         }
-        // the same name shape the harness uses (§3.6): p: + 16 hex. The label is what the model reads.
-        const name = named === "g" || named.startsWith("p:") ? named : `p:${createHash("sha256").update(named).digest("hex").slice(0, 16)}`;
-        const label = name === named ? "" : named;
+        // the same name shape the harness uses (§3.6): p: + 16 hex. The label is what the model
+        // reads. `this` is the running context: without it, setting this one up means typing its
+        // p:… string, and a row written that way carries no label, so the model is given a hash
+        // where it should read a name. `label=` sets it; without one, what it had is kept.
+        const name = named === "this" ? project : named === "g" || named.startsWith("p:") ? named : `p:${createHash("sha256").update(named).digest("hex").slice(0, 16)}`;
+        const given = pairs.find((x) => x[1] === "label")?.[2] ?? "";
+        const held = (k.l.db.prepare("SELECT label FROM contexts WHERE name=?").get(name) as { label: string } | undefined)?.label ?? "";
+        const label = given !== "" ? given : named === "this" ? held : name === named ? "" : named;
         // the same rule for the words in sees=/writes=/reads=: a name that matches no context is a
         // typo, and writing it down as a scope would invent a mind nobody sees or reads.
         const miss: string[] = [];
@@ -345,6 +350,7 @@ export default function framepi(pi: ExtensionAPI): void {
           const out: string[] = [];
           for (const x of m[2].split(",").filter(Boolean)) {
             if (x === named || x === name) out.push(name);
+            else if (x === "this") out.push(project);
             else {
               const hit = contextName(x);
               if (hit === null) miss.push(x);

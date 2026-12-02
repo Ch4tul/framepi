@@ -52,7 +52,7 @@ file and the reason. The §8 constants are not settable from it.
 
 `/framepi` answers one screen, and knows four words. `/framepi rebuild` checks the
 derived tables against the log. `/framepi contexts` lists the contexts this memory has
-written down; `/framepi context <label> sees=a,b writes=a reads=c` names one; `/framepi
+written down; `/framepi context <label|this> [label=…] [sees=a,b] [writes=a,b] [reads=a,b]` names one — `this` is the session's own context; a word that matches no context is refused, because a typo is not a mind; `/framepi
 move #n <context>` moves a whole tree, from its root, and says how many frames came
 along. Those last two are the user's side of §3.6: contexts and moves are policy, and a
 tool the model could call is not how policy is meant to arrive.

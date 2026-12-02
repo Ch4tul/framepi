@@ -355,7 +355,14 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.match(await said(reg, "context shed sees=g,naada writes=shed", cx), /no context named naada — create it first: \/framepi context naada/,
     "a word in sees= that names no context is a typo, not a mind to invent");
   assert.ok(!(await said(reg, "contexts", cx)).includes("shed"), "and the refused call wrote no row");
-  assert.match(await said(reg, `context ${here} sees=g,maria writes=g,maria`, cx), /sees=g p:/, "and this context can be told to see it");
+  const thisOne = await said(reg, "context this label=narrador sees=g,maria writes=maria", cx);
+  assert.match(thisOne, new RegExp(`framepi context ${here} \\(narrador\\): sees=g p:`),
+    "`this` is the running context, and it can be given a label without typing its p:… string:\n" + thisOne);
+  assert.match(await said(reg, "contexts", cx), new RegExp(`${here} \\(narrador\\)`), "contexts lists it by label, not only by hash");
+  assert.match(await said(reg, "context this sees=g,maria writes=maria", cx), /\(narrador\)/, "and a later call without label= keeps the label it had");
+  const ev: any = request("what do you know about the rehearsal");
+  await fire(reg, "before_agent_start", ev, cx);
+  assert.match(ev.systemPromptOptions.sections.framepi ?? "", /Contexts here: \[maria\]/, "the protocol names the minds by label, so the model reads a name");
 
   const saved = await reg.tools.get("framepi_remember")
     .execute("t_ctx", { frames: ["noted(topic=the rehearsal is at nine)"], in: ["maria"] }, undefined, undefined, cx);
@@ -379,7 +386,7 @@ test("/framepi move takes the whole tree, and refuses half of it (§7.8, §3.6)"
   const made = await said(reg, "context cellar sees=g writes=cellar", cx);
   const name = /framepi context (p:[0-9a-f]{16}) \(cellar\)/.exec(made)?.[1] ?? "";
   assert.ok(name !== "" && here !== "", made);
-  await said(reg, `context ${here} sees=g,cellar writes=g,cellar`, cx);
+  await said(reg, "context this sees=g,cellar writes=g,cellar", cx);
 
   const rule = await reg.tools.get("framepi_remember")
     .execute("t_mv1", { frames: ['rule(trigger=[water, fern], then="soak it")'] }, undefined, undefined, cx);

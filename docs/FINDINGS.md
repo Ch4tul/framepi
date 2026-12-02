@@ -151,6 +151,17 @@ cannot call it. A label becomes `p:` + 16 hex of its sha256 (the name shape §3.
 `sees=`/`writes=`/`reads=` are read as labels or names of contexts that already exist, and `sees=`
 with nothing after it seals the context, as the reference's docstring says.
 
+Two things the first cut got wrong, both closed. **A word that matched nothing was accepted as a
+context**, because `byLabel` answers with the text it was given: `/framepi move #75 mria` moved the tree
+to a scope called `mria`, where nobody sees it and the same command cannot bring it back
+(`#75 is not active here`). A name that is not `g`, not this session's scope and not a row in `contexts`
+is refused before the call — `no context named mria: /framepi contexts`, and for the three lists
+`no context named naada — create it first: /framepi context naada`, writing nothing. **This session's own
+context had no name to type**: setting it up meant pasting its `p:…` string, and a row written that way
+has an empty label, so `/framepi contexts` and the protocol's `Contexts here:` line showed a hash where
+the model should read a name. `this` names the running context and `label=` gives it one; without
+`label=`, what the row had is kept.
+
 `reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
 add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's
