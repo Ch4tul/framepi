@@ -338,15 +338,21 @@ export default function framepi(pi: ExtensionAPI): void {
         // p:… string, and a row written that way carries no label, so the model is given a hash
         // where it should read a name. `label=` sets it; without one, what it had is kept.
         const name = named === "this" ? project : named === "g" || named.startsWith("p:") ? named : `p:${createHash("sha256").update(named).digest("hex").slice(0, 16)}`;
+        // What the row already holds. A key this call does not write keeps that value:
+        // `/framepi context this label=mestre` is a rename, not a reset of the door — and a door
+        // that quietly narrows to sees=g writes=g makes the `in=` the user typed next a refusal.
+        // The §3.6 default is for a row that does not exist yet. `sees=` with nothing after it
+        // stays a call to seal: the empty list is what was asked for.
+        const row = k.l.db.prepare("SELECT label, sees, writes, reads FROM contexts WHERE name=?").get(name) as
+          { label: string; sees: string; writes: string; reads: string } | undefined;
         const given = pairs.find((x) => x[1] === "label")?.[2] ?? "";
-        const held = (k.l.db.prepare("SELECT label FROM contexts WHERE name=?").get(name) as { label: string } | undefined)?.label ?? "";
-        const label = given !== "" ? given : named === "this" ? held : name === named ? "" : named;
+        const label = given !== "" ? given : row !== undefined ? row.label : name === named ? "" : named;
         // the same rule for the words in sees=/writes=/reads=: a name that matches no context is a
         // typo, and writing it down as a scope would invent a mind nobody sees or reads.
         const miss: string[] = [];
-        const list = (key: string): string[] => {
+        const list = (key: "sees" | "writes" | "reads"): string[] => {
           const m = pairs.find((x) => x[1] === key);
-          if (!m) return key === "reads" ? [] : ["g"];
+          if (!m) return row !== undefined ? [...new Set((row[key] ?? "").split(" ").filter(Boolean))] : key === "reads" ? [] : ["g"];
           const out: string[] = [];
           for (const x of m[2].split(",").filter(Boolean)) {
             if (x === named || x === name) out.push(name);

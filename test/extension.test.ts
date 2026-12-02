@@ -360,6 +360,12 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
     "`this` is the running context, and it can be given a label without typing its p:… string:\n" + thisOne);
   assert.match(await said(reg, "contexts", cx), new RegExp(`${here} \\(narrador\\)`), "contexts lists it by label, not only by hash");
   assert.match(await said(reg, "context this sees=g,maria writes=maria", cx), /\(narrador\)/, "and a later call without label= keeps the label it had");
+  // 1.05: a key the call does not write keeps the row's value. Renaming must not narrow the door
+  // back to sees=g writes=g — that made the `in=` typed next a refusal.
+  const rename = await said(reg, "context this label=mestre", cx);
+  assert.match(rename, new RegExp(`framepi context ${here} \\(mestre\\): sees=g ${name} writes=${name} reads=nothing`), "changing only the label leaves the door as it was:\n" + rename);
+  const keep = await reg.tools.get("framepi_remember").execute("t_ctx_keep", { frames: ["noted(topic=the sound check is at eight)"], in: ["maria"] }, undefined, undefined, cx);
+  assert.match(keep.content[0].text, /^#\d+ new/, "and in=maria is still allowed after a rename:\n" + keep.content[0].text);
   const ev: any = request("what do you know about the rehearsal");
   await fire(reg, "before_agent_start", ev, cx);
   assert.match(ev.systemPromptOptions.sections.framepi ?? "", /Contexts here: \[maria\]/, "the protocol names the minds by label, so the model reads a name");
