@@ -78,3 +78,22 @@ random traffic once a move is involved.
 
 If upstream ever closes the gap, `split_fixture` changes, this test goes red, and this entry gets
 updated. Until then the port is faithful and the gap is named.
+
+---
+
+## F2 — §7.8 said "no other configuration"; the port has a file for three switches
+
+**§7.8** names `localTools`, `checks`, `errorMemory` and ends "no arguments, no confirmations";
+**§8** ends "There is no other configuration." In the port the three were fixed at their defaults —
+`readConfig(undefined)` — so the screen printed options nobody could set, and the sentence in §8
+described the code rather than the rule.
+
+Amended here, in the spec first (§7.8, §8): the settings live in `<agentDir>/framepi/config.json`,
+read once when the extension opens, through the same `readConfig` that checks each key. No file is
+the defaults and nothing is said; a file that cannot be read or parsed is the defaults and one line
+on `/framepi` naming the file and the reason. The constants of §8 stay out of it: three switches,
+no numbers.
+
+`reference/ref104.py` is untouched and no fixture changes: the reference has no harness layer, and
+its table is `C`/`CPI`. `test/extension.test.ts` writes the file, reads the screen, then breaks the
+JSON on purpose and reads the line.

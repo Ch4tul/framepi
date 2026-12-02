@@ -538,7 +538,7 @@ A call is **external** when the tool is neither in `localTools` nor bash, or it 
 
 ### 7.8 Configuration, commands, fail-open, installation
 
-Configuration, and nothing else: `localTools` (read, write, edit, grep, find, ls, framepi_remember, framepi_recall), `netPrograms: NET_CMD`, `netPatterns: NET_ANY`, `checks: true`, `errorMemory: true`. `/framepi` shows on one screen the database, scope, counts, taint, which features are on and why, and the metrics derived from the log; `/framepi rebuild` runs `check()` and, if it diverges, `rebuild()`; no arguments, no confirmations. Database missing or locked, or a hook that throws: Pi goes on, hooks return only the systemPrompt, tools answer the unavailable text. **Templates (1.02).** A chat template that renders a past assistant turn differently from the current one (Qwen3.x drops its thinking block) re-renders the previous run at every new request, for every tool, framepi's calls included; a template that renders every past assistant turn as the current one keeps the cache (`--chat-template-file` in llama.cpp; §9.2: 10,729 → 62 re-evaluated tokens in a 13-turn session). Install in `<agentDir>/extensions/framepi/` (dry-run first); list other memory extensions and recommend, never disable; roll back by removing the folder (the database stays).
+Configuration, and nothing else: `localTools` (read, write, edit, grep, find, ls, framepi_remember, framepi_recall), `netPrograms: NET_CMD`, `netPatterns: NET_ANY`, `checks: true`, `errorMemory: true`. **Amended in this port:** the three the harness reads (`localTools`, `checks`, `errorMemory`) come from `<agentDir>/framepi/config.json`, read once when the extension opens; no file is the defaults and nothing is said, a file that cannot be read or parsed is the defaults and one line on the screen naming the file and the reason, because silence reads as a setting ignored. `netPrograms` and `netPatterns` stay in the reference, where the classification lives. `/framepi` shows on one screen the database, scope, counts, taint, which features are on and why, and the metrics derived from the log; `/framepi rebuild` runs `check()` and, if it diverges, `rebuild()`; no arguments, no confirmations. Database missing or locked, or a hook that throws: Pi goes on, hooks return only the systemPrompt, tools answer the unavailable text. **Templates (1.02).** A chat template that renders a past assistant turn differently from the current one (Qwen3.x drops its thinking block) re-renders the previous run at every new request, for every tool, framepi's calls included; a template that renders every past assistant turn as the current one keeps the cache (`--chat-template-file` in llama.cpp; §9.2: 10,729 → 62 re-evaluated tokens in a 13-turn session). Install in `<agentDir>/extensions/framepi/` (dry-run first); list other memory extensions and recommend, never disable; roll back by removing the folder (the database stays).
 
 ### 7.9 P0 — before any code, on the user's real Pi
 
@@ -548,7 +548,7 @@ Write `docs/PI-API-CHECK.md` (confirmed / different / not found, citing the type
 
 ## 8. Constants
 
-The constants are in the reference: `C` for the core and `CPI` for Pi. There is no other configuration.
+The constants are in the reference: `C` for the core and `CPI` for Pi, and the port reads that table rather than copying it (`src/core/config.ts`). There is no other configuration: the harness's three switches come from the file above, and no constant is settable from it.
 
 **Slots.** facts 5, rules 2, factsOnError 3, rulesOnError 1, errorsPerRun 2.
 

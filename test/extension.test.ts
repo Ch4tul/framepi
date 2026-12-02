@@ -381,6 +381,46 @@ test("/framepi answers one screen with no arguments and rebuild is a word, not a
   assert.ok(/no arguments, or 'rebuild'/.test(screen), "an unknown word is answered, not guessed");
 });
 
+// §7.8 lists three options. Until now the only way to set them was to edit the source:
+// readConfig(undefined) answered with defaults whatever the machine wanted. The file is read once,
+// when the extension opens, and a broken one says so instead of looking ignored.
+test("config.json sets the options, and a broken one says why (§7.8)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fpcfg-"));
+  const saved = { ...process.env };
+  const screenOf = async (): Promise<string> => {
+    const { api, reg } = fakePi();
+    framepi(api);
+    const branch = [user("how are you")];
+    await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+    const written: string[] = [];
+    const write = process.stdout.write.bind(process.stdout);
+    (process.stdout as any).write = (s2: string) => { written.push(String(s2)); return true; };
+    try {
+      await reg.commands.get("framepi").handler("", fakeCtx(cwd, branch));
+    } finally {
+      (process.stdout as any).write = write;
+    }
+    return written.join("");
+  };
+  try {
+    mkdirSync(join(dir, "framepi"), { recursive: true });
+    process.env.FRAMEPI_AGENT_DIR = dir;
+    assert.ok((await screenOf()).includes("checks yes"), "with no file, the defaults");
+    writeFileSync(join(dir, "framepi", "config.json"), JSON.stringify({ checks: false, localTools: ["read"] }));
+    const off = await screenOf();
+    assert.ok(off.includes("checks no"), `checks: false out of the file:\n${off}`);
+    assert.ok(off.includes("local tools 1"), "and the list the file gave");
+    writeFileSync(join(dir, "framepi", "config.json"), "{ checks: false,");
+    const broken = await screenOf();
+    assert.ok(broken.includes("checks yes"), "a file that is not JSON leaves the defaults on");
+    assert.match(broken, /note: [^\n]*config\.json[^\n]*defaults are in use/, "and the screen names the file and the reason");
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // §7.8: a memory left at the default path while the agent directory moved elsewhere is named, never
 // moved. Answering /framepi opens the database, and opening creates it — so the warning has to ask
 // whether this one is empty rather than whether the file exists, or it never appears.

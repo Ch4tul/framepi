@@ -1,6 +1,8 @@
 // framepi as a Pi extension (§7). The factory only registers; the database opens lazily; every hook
 // fails open: Pi goes on, the tools answer the unavailable text (spec §7.8).
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Type } from "typebox";
 import { C, CPI } from "../core/config.ts";
 import { Ledger } from "../core/ledger.ts";
@@ -54,6 +56,28 @@ const newRun = (): RunState => ({
 export type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
 const DEFAULTS: Config = { localTools: ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"], checks: true, errorMemory: true };
 
+/**
+ * §7.8: the settings live in `<agentDir>/framepi/config.json`, read once when the extension opens.
+ * The screen lists them, so a machine with no way to change one shows options that are not
+ * options. No file is the normal case and is not complained about; a file that cannot be read or
+ * parsed falls back to the defaults and says why, because silence reads as a config that was
+ * ignored rather than a config that was broken.
+ */
+export function readConfigFile(dir = agentDir()): [Config, string] {
+  const path = join(dir, "framepi", "config.json");
+  let raw: string;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    return [{ ...DEFAULTS }, (e as { code?: string }).code === "ENOENT" ? "" : `${path}: ${(e as Error).message}`];
+  }
+  try {
+    return [readConfig(JSON.parse(raw)), ""];
+  } catch (e) {
+    return [{ ...DEFAULTS }, `${path} is not JSON: ${(e as Error).message}`];
+  }
+}
+
 export function readConfig(json?: unknown): Config {
   if (typeof json !== "object" || json === null) return { ...DEFAULTS };
   const o = json as Record<string, unknown>;
@@ -78,7 +102,7 @@ const RetireParam = Type.Array(Type.String(), { description: 'ids to retire, wit
 const InParam = Type.Array(Type.String(), { description: "a context this one writes, or a list of them, by label" });
 
 export default function framepi(pi: ExtensionAPI): void {
-  const cfg = readConfig(undefined);
+  const [cfg, configWhy] = readConfigFile();
   let core: Core | null = null;
   let file = "";
   let failure = "";
@@ -282,6 +306,7 @@ export default function framepi(pi: ExtensionAPI): void {
           `taint: ${d.tainted ? "outside content in the last 30 messages" : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
           `on: error memory ${cfg.errorMemory ? "yes" : "no"} · checks ${cfg.checks ? "yes" : "no"} · local tools ${cfg.localTools.length}`,
           `held for the next request: ${[...held.entries()].filter(([, v]) => v.length > 0).map(([p, v]) => `${p} (${v.length})`).join(", ") || "nothing"}`,
+          configWhy === "" ? "" : `note: ${configWhy}; the defaults are in use`,
           stray === "" ? "" : `note: a memory at ${stray} is not this agent directory's and this one is empty; nothing was moved.\n  close pi first, then:\n  ${move.join("\n  ")}`,
           ].join("\n"));
     },
