@@ -134,7 +134,22 @@ releases — a protocol change is a new spec version, not a fix.
 framepi is a port of a measured design: each mechanism stayed because a test showed it
 helped, and the ones that did not are written down as discarded rather than quietly dropped.
 The design, the numbers and the reasons are in [`docs/spec-1.04.md`](docs/spec-1.04.md) and
-[`docs/note-1.04.md`](docs/note-1.04.md).
+[`docs/note-1.04.md`](docs/note-1.04.md). Three of those numbers, with the size of the test next
+to each one:
+
+- On a small LoCoMo set — five conversations, 200 questions, one model ingesting the
+  conversations and a second one judging blind — framepi answered **64–66%** of the questions.
+  The same agent with no memory and only an 8k window of the conversation answered 37–38.5%.
+- The misses are mostly not a search problem. Of 84 real misses: 35 had never been saved, 26
+  were saved and never shown, 23 were shown and answered wrong. Asked on purpose, one
+  `framepi_recall` of the question finds the right frame in 152 of 200 — as well as an ideal
+  BM25 top-5, and short of an ideal top-12, which is 163.
+- The instructions the model reads are scored against 22 adversarial situations: 21.62 of 22
+  with Sonnet, 20.75 of 22 with Haiku.
+
+Small tests, said as small. Five conversations and 200 questions, and almost all of the
+measuring done with Claude Haiku and Sonnet: a small local model is less measured ground, so
+these percentages will not transfer exactly to one.
 
 Limits worth knowing:
 
