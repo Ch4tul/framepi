@@ -100,11 +100,9 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
     let logRows: Row[] = [];
     const moved = new Set<number>();
     let movedOnce = false;
-    const gaps = new Set<number>();
     // how many frames actually landed under a parent: without this the loop above can pass by
     // writing nothing, which is what a broken scope choice looks like from the inside
     let bornUnderAParent = 0;
-    const splitSeen = new Set<number>();
     let day = 10;
     for (let step = 0; step < 600; step++) {
       day += r() < 0.3 ? 1 : 0;
@@ -167,7 +165,6 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
           `task(${pick(r, ROLES)}=${pick(r, VALUES).split(" ")[0]})`, `${pick(r, TRIGGERS)}`,
         ]);
         reply = w.rec.recall(q, r() < 0.15 ? "2026" : "", r() < 0.1 ? "#3" : "", "");
-        for (const x of l.printed) if (!visible.has(l.currentScope(x) ?? "")) splitSeen.add(x);
         assert.ok(l.printed.every((x) => l.currentScope(x) !== null), `seed ${seed} step ${step}: recall printed an id that does not hold now`);
       } else {
         const focus = `${pick(r, TRIGGERS)} ${pick(r, TRIGGERS)} ${pick(r, VALUES)}`;
@@ -187,8 +184,8 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         for (const id of l.printed) assert.ok(l.currentScope(id) !== null, `seed ${seed} step ${step}: evoke printed #${id}, which does not hold now`);
       }
       assert.equal(typeof reply, "string", `seed ${seed} step ${step}: a reply that is not text`);
-      // a frame written now takes the scope its parent was born in — the row the reference reads for
-      // a parent (`scope_of(id)` is by position). An edit or a bring-back keeps its own scope (§2.2).
+      // a frame written now takes the scope its parent lives in — `scopeOf` is the latest version of
+      // it, so a branch follows its parent across a move (§3.6). An edit keeps its own (§2.2).
       for (const h of w.mem.wrote) {
         const id = Number(l.q1("SELECT id FROM current WHERE hash=?", h) ?? 0);
         if (!id || seen.has(id)) continue;
@@ -204,8 +201,8 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
       // one case where the reference does show a frame of another context: `recall("#n")` of a frame
       // that was born here and moved away, which it marks "(retired)".
       // `render` shows each frame inside its tree, so an ancestor comes along with a visible frame.
-      // A tree splits its scopes only through `move` and the scope-of-birth rule — docs/FINDINGS.md,
-      // where the reference is shown doing the same. Without a move, no reply can reach another context.
+      // A tree cannot split its scopes at all (§3.6, closed: docs/FINDINGS.md F1), so no reply can
+      // reach another context by walking one. What is still allowed is naming: see the reasons below.
       const shownInReply = rendered(reply).filter((x) => visible.has(l.currentScope(x) ?? ""));
       const sameTree = (id: number): boolean =>
         movedOnce && shownInReply.some((v) => {
@@ -220,12 +217,11 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
           const saysWhy = history || /retired|was:|does not exist|not active|refused|not saved|already exists there/.test(line);
           for (const id of mentioned(line)) {
             const sc = l.currentScope(id);
-            if (sc === null || visible.has(sc) || sameTree(id)) { if (sc !== null && !visible.has(sc)) splitSeen.add(id); continue; }
+            if (sc === null || visible.has(sc) || sameTree(id)) continue;
             assert.ok(saysWhy, `seed ${seed} step ${step}: a reply named #${id} of ${sc} while running ${l.project} [${kind.toFixed(2)}] active=${l.active(id)} rows=${l.col("SELECT pos || ':' || op || ':' || scope FROM log WHERE id=" + id).join(",")} scopes=${[...visible].join(",")}: ${reply.slice(0, 220)}`);
           }
           for (const id of rendered(line)) {
             const sc = l.currentScope(id);
-            if (sc !== null && !visible.has(sc) && sameTree(id)) splitSeen.add(id);
             assert.ok((sc !== null && (visible.has(sc) || sameTree(id))) || saysWhy,
               `seed ${seed} step ${step}: a reply rendered #${id} of ${sc} in ${l.project} [${kind.toFixed(2)}]: ${reply.slice(0, 240)}`);
           }
@@ -284,33 +280,21 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         const path = l.path(id);
         assert.ok(new Set(path).size === path.length, `seed ${seed} step ${step}: a cycle at #${id}`);
         assert.ok(path.length <= 9, `seed ${seed} step ${step}: #${id} is deeper than the tree allows`);
-        // §3.6 says a tree lives in one scope. The reference does not hold that: a move carries
-        // the ACTIVE branch and skips a retired descendant, and a bring-back returns to the
-        // frame's scope of birth (`scope_of(id)` is the log row that created it) — neither the
-        // parent's new scope nor the run's. So a tree CAN split; what is asserted here is the
-        // rule that does hold, and the split is counted rather than wished away.
-        // docs/FINDINGS.md has the finding and what it costs the learning loop.
+        // §3.6: a tree lives in one context. A frame is written where its parent lives, and only
+        // a root moves, so nothing ever hangs under a parent that lives elsewhere — with a move or
+        // without one. F1 of docs/FINDINGS.md is this line counted instead of asserted; the count
+        // is gone and the assert is hard.
         const par = l.parent(id);
-        if (par && l.currentScope(id) !== l.currentScope(par)) {
-          // a split needs a move on this frame or on someone above it: without one, a child is
-          // written beside its parent and the two cannot drift apart
-          const chain = l.path(id);
-          assert.ok(chain.some((x) => moved.has(x)), `seed ${seed} step ${step}: #${id} hangs in ${l.currentScope(id)} under #${par} in ${l.currentScope(par)} and no frame on ${chain.join("<-")} was moved`);
-          // and a frame never wakes up in a scope it never lived in: a move writes a creation row
-          const lived = new Set(l.col(`SELECT scope FROM log WHERE id=${id} AND op=0`));
-          assert.ok(lived.has(l.currentScope(id) ?? ""), `seed ${seed} step ${step}: #${id} is in ${l.currentScope(id)}, a scope no row of its own ever carried (${[...lived].join(",")})`);
-          gaps.add(id);
-        }
+        if (par !== 0)
+          assert.equal(l.currentScope(id), l.currentScope(par),
+            `seed ${seed} step ${step}: #${id} lives in ${l.currentScope(id)} under #${par} in ${l.currentScope(par)} — one tree answering to two contexts`);
       }
     }
     assert.ok(Number(l.col("SELECT count(*) FROM log")[0] ?? 0) > 20, `seed ${seed}: the fuzz barely wrote anything`);
     assert.ok(bornUnderAParent > 0, `seed ${seed}: no frame ever landed under a parent, so the tree rules were never exercised`);
-    // A frame shown across a scope boundary and a tree split by a move are the reference's own
-    // doing, so they are named out loud instead of discarded: if the reference ever changes, or
-    // the port drifts, this line is where it is noticed. The cases themselves are pinned with
-    // exact text in test/move.test.ts, fed by split_fixture in tools/oracle.py.
-    if (splitSeen.size || gaps.size)
-      process.stderr.write(`framepi fuzz seed ${seed}: ${splitSeen.size} frame(s) shown across a scope boundary, ${gaps.size} tree(s) split by a move\n`);
+    // Nothing to report at the end: a split tree used to be written out here as a number. The
+    // asserts above now refuse it instead. The exact replies are pinned in test/move.test.ts,
+    // fed by split_fixture in tools/oracle.py.
   }
 });
 

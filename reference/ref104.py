@@ -562,11 +562,11 @@ class Memory:
         r = s.c.execute("SELECT label FROM contexts WHERE name=?", (sc,)).fetchone()
         return 'global' if sc == 'g' else ((r[0] if r and r[0] else sc))
     # ---------------- fixed id and current version
-    def exists(s, i): return s.q1("SELECT scope FROM log WHERE pos=? AND id=?", i, i) in s.scopes()
+    def exists(s, i): return s.scope_of(i) in s.scopes()          # where a frame lives is the latest version's scope, not its birth (§3.6)
     def active(s, i): return s.q1(f"SELECT 1 FROM current WHERE id=? AND scope IN {s.IN}", i, *s.scopes()) is not None
     def text(s, i): return s.q1("SELECT text FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i)   # current (or last) version
     def current_hash(s, i): return s.q1("SELECT hash FROM current WHERE id=?", i)
-    def scope_of(s, i): return s.q1("SELECT scope FROM log WHERE pos=?", i)
+    def scope_of(s, i): return s.q1("SELECT scope FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i)   # the last version, not the row that created it
     def _append(s, op, i, h, text, scope, external):
         pos = (s.q1("SELECT coalesce(max(pos),0) FROM log") or 0) + 1
         s.c.execute("INSERT INTO log(pos,ms,op,id,hash,text,scope,external,session) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -855,8 +855,8 @@ class Memory:
                     if d and hint is None: hint = d
             into.discard(s.run.project)
             k = s.known_to(into) if into else []
-            if into and sorted(k) != sorted(s.label(x) for x in into):     # 1.03: said when it is news — a shared context reaches more minds than named
-                out.append('now known to: ' + (', '.join(k) or 'no other context'))
+            if into and k and sorted(k) != sorted(s.label(x) for x in into):   # 1.03: said when it is news — a shared context reaches more minds than named; nobody else knowing is not news
+                out.append('now known to: ' + ', '.join(k))
             if hint:
                 new, m, dup = hint
                 out.append(f'hint: similar — are #{m} and #{new} both true? If so, leave them. If not, in one call: retire=[' + ', '.join(f'#{x}' for x in [new] + dup) +
@@ -901,7 +901,7 @@ class Memory:
         par = parent_of(fr)
         if par and not s.active(par): return f'parent #{par} is retired'
         if target and not s.exists(target): return f'#{target} does not exist'
-        if target and par and s.scope_of(target) != s.scope_of(par): return 'parent in another scope'
+        if target and par and s.scope_of(target) != s.scope_of(par) and parent_of(frame_of(s.text(target) or 'x()')) != par: return 'parent in another scope'   # a branch comes home to where its parent lives now
         if par:
             pth = s.path(par)
             if target and target in pth: return 'cycle: the new parent is inside this branch'
@@ -916,7 +916,7 @@ class Memory:
         err = s._validate(fr, target)
         if err: return [f'frame {i} not saved: {err}'], None
         par = parent_of(fr)
-        sc = s.scope_of(target) if target else (s.scope_of(par) if par else ('g' if scope == 'global' else s.run.project if scope == 'project' else scope))   # 1.02: in=
+        sc = (s.scope_of(par) if par else (s.scope_of(target) if target else ('g' if scope == 'global' else s.run.project if scope == 'project' else scope)))   # 1.02: in=; a branch lives where its parent lives
         if sc not in s.writable(): return [f'frame {i} not saved: {s.label(sc)} is a context this one does not write'], None     # 1.01b
         h = hash_of(sc, fr); owner = s.q1("SELECT id FROM current WHERE hash=?", h)
         if target and owner and owner != target: return [f'frame {i} not saved: already exists as #{owner}'], None
@@ -1229,6 +1229,8 @@ class Memory:
     def move(s, i, scope):
         """1.01b, harness/user only: a frame and its branch go to another context (same ids, same text; the log keeps where they were)."""
         if not s.active(i): return f'#{i} is not active here'
+        root = s.path(i)[-1]   # a tree lives in one context (§3.6): the root moves and the branch goes with it
+        if root != i: return f'#{i} hangs under #{root}: move #{root}, the tree goes whole'
         s.c.execute("BEGIN IMMEDIATE")
         try:
             for x in s.subtree(i):

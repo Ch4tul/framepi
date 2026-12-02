@@ -86,17 +86,18 @@ export class Memory {
           const n0 = this.wrote.length;
           const [r, d] = this.rememberOne(k + 1, String(frames[k] as string), sc);
           out.push(...r);
-          // the two words a caller may send are "project" and "global"; the harness sends the
-          // context it resolved them to, so a global save arrives as "g" and names no one new.
-          if (this.wrote.length > n0 && sc !== "project" && sc !== "global" && sc !== "g") into.add(sc);
+          if (this.wrote.length > n0 && sc !== "project" && sc !== "global") into.add(sc);
           if (d && hint === null) hint = d;
         }
       }
       into.delete(l.project);
       const known = into.size > 0 ? this.knownTo([...into]) : [];
       const named = [...into].map((x) => l.label(x)).sort();
-      if (into.size > 0 && [...known].sort().join("|") !== named.join("|")) {
-        out.push(`now known to: ${known.length > 0 ? known.join(", ") : "no other context"}`); // 1.03: in= said when it is news
+      // 1.03: said when it is news — a shared context reaches more minds than those named. A global
+      // save in a memory that holds one context has nothing to say, and "no other context" was read
+      // as news: the line is about who else knows, and nobody else knowing is not an announcement.
+      if (into.size > 0 && known.length > 0 && [...known].sort().join("|") !== named.join("|")) {
+        out.push(`now known to: ${known.join(", ")}`);
       }
       if (hint) {
         const [nw, m, dup] = hint;
@@ -160,7 +161,9 @@ export class Memory {
     const parent = parentId(fr);
     if (parent !== 0 && !l.active(parent)) return `parent #${parent} is retired`;
     if (target && !l.exists(target)) return `#${target} does not exist`;
-    if (target && parent && l.scopeOf(target) !== l.scopeOf(parent)) return "parent in another scope";
+    // a frame lives where its parent lives now, so a branch coming back lands with the tree it
+    // hangs under; only a frame re-hung under another parent somewhere else is the error.
+    if (target && parent && l.scopeOf(target) !== l.scopeOf(parent) && parentId(frameOf(l.textOf(target) ?? "x()")) !== parent) return "parent in another scope";
     if (parent) {
       const pth = l.path(parent);
       if (target && pth.includes(target)) return "cycle: the new parent is inside this branch";
@@ -193,7 +196,7 @@ export class Memory {
     const err = this.validate(fr, target);
     if (err !== "") return [[`frame ${n} not saved: ${err}`], null];
     const par = parentId(fr);
-    const sc = target ? l.scopeOf(target) : par ? l.scopeOf(par) : scope === "global" ? "g" : scope === "project" ? l.project : scope;
+    const sc = par ? l.scopeOf(par) : target ? l.scopeOf(target) : scope === "global" ? "g" : scope === "project" ? l.project : scope;
     if (sc === null || !l.writable().has(sc)) return [[`frame ${n} not saved: ${l.label(sc ?? "")} is a context this one does not write`], null];
     const h = hashOf(sc, fr);
     const owner = Number(l.q1("SELECT id FROM current WHERE hash=?", h) ?? 0);

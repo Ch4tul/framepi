@@ -55,16 +55,15 @@ test("a frame and its branch move to another context; a clash stops the whole mo
   assert.deepEqual(globalNow, g.global_now, "what is global now");
 });
 
-// §3.6 says a tree lives in one context. The reference does not enforce it: a move takes
-// the active branch with it and leaves a retired descendant behind, and a bring-back
-// returns to the frame's scope of birth. The port keeps the reference's behaviour (the
-// rule is that ref104 wins) and this test pins what that costs, so the gap is a recorded
-// fact with a number attached rather than a rumour. docs/FINDINGS.md has the argument.
-test("a moved rule can keep a branch in the context it left — and that misplaces the score", () => {
+// §3.6 says a tree lives in one context. The reference did not enforce it: a move carried the
+// active branch and left a retired descendant behind, and a bring-back returned to the scope the
+// frame was born in — neither the parent's new home nor the runner's. Closed here, in the
+// reference as well: only the root moves, a frame lives where its latest version says it lives,
+// and a branch lives where its parent lives now. F1 of docs/FINDINGS.md keeps what it cost while
+// it was open; the strings below are the reference's own, from split_fixture.
+test("a tree moves whole: a branch alone is refused, a bring-back follows the parent, the owner scores it", () => {
   const w = builtMemory();
   const l = w.l;
-  l.setContext("p:two", "dois", ["g"], ["p:two"]);
-  l.setContext("p:test", "teste", ["g", "p:test"], ["p:test", "g", "p:two"]);
   const g2 = golden("move-golden.json.gz").split as any;
   l.setContext("p:alice", "alice", ["g", "p:alice", "p:bob"], ["p:alice"]);
   l.setContext("p:bob", "bob", ["g", "p:alice", "p:bob"], ["p:bob"]);
@@ -79,28 +78,47 @@ test("a moved rule can keep a branch in the context it left — and that misplac
   assert.equal(w.mem.remember([`rule(trigger=[deploy, staging], then="restart the box")`], [], "project"), g2.seed, "the rule, in alice");
   run("p:alice", 115);
   assert.equal(w.mem.remember([`branch(parent=#${root}, trigger=[nightly, late], then="a")`], [], "project"), g2.branch, "its branch, same context");
-  assert.equal(w.mem.remember([], [`#${branch}`], "project"), g2.retire, "the branch is retired: a move will not carry it");
-  assert.equal(l.move(root, "p:bob"), g2.move, "the rule moves — and the retired branch is not +1");
-  assert.deepEqual([root, l.currentScope(root), branch, l.currentScope(branch)], g2.scope_after_move, "the branch is simply gone from current");
+  assert.equal(l.move(branch, "p:bob"), `#${branch} hangs under #${root}: move #${root}, the tree goes whole`,
+    "a branch does not move by itself: it would leave its parent holding half a tree");
+
+  assert.equal(w.mem.remember([], [`#${branch}`], "project"), g2.retire, "the branch is retired");
+  assert.equal(l.move(root, "p:bob"), g2.move, "the rule moves, and the reply counts what came with it");
+  assert.deepEqual([root, l.currentScope(root), branch, l.currentScope(branch)], g2.scope_after_move,
+    "the root lives in bob; the retired branch is out of current, which is where §3.6 leaves it");
 
   run("p:alice", 116);
   assert.equal(w.mem.remember([`#${branch}: branch(parent=#${root}, trigger=[weekends, late], then="b")`], [], "project"), g2.bring_back,
-    "the bring-back is accepted");
+    "the bring-back is refused: the parent it would hang under lives in bob, and alice does not write bob");
   assert.deepEqual([root, l.currentScope(root), branch, l.currentScope(branch)], g2.scopes,
-    "and lands in its scope of birth, so the tree now straddles two contexts");
-  assert.equal(l.scopeOf(branch), g2.split_of, "the scope a bring-back returns to is the log row that created the frame");
-  assert.deepEqual(l.path(branch), g2.path, "it still hangs off the rule that lives elsewhere");
-  assert.equal(l.trustedPath(branch), g2.trusted_path, "and trust crosses the context boundary along the path");
+    "and nothing moved: the refused call wrote no row");
+  assert.equal(l.scopeOf(root), "p:bob", "scopeOf reads the latest version: the rule lives in bob, not where it was born");
+  l.setContext("p:cold", "cold", ["g"], ["p:cold"]);
+  run("p:cold", 116);
+  assert.equal(l.exists(root), false, "a context that does not see bob cannot even name the frame that moved there");
 
-  run("p:bob", 117);
-  assert.equal(w.mem.remember([`result(action=go, outcome=ok, parent=#${branch})`], [], "project"), g2.owner_scores_branch,
-    "the context that OWNS the rule cannot score its own branch: it is in alice");
   run("p:alice", 117);
   assert.equal(w.mem.remember([`result(action=go, outcome=ok, parent=#${root})`], [], "project"), g2.other_scores_root,
-    "and the context that LOST the rule can score it: evidence enters from the wrong side");
+    "the context that lost the tree cannot score it any more: evidence no longer enters from the wrong side");
 
-  run("p:bob", 118);
-  w.gate.user = "the deploy on staging broke";
-  assert.equal(w.rec.recall("deploy staging", "", "", ""), g2.bob_sees, "bob reads a score alice wrote, and a (+k below) that counts alice's frames");
-  assert.deepEqual(l.subtree(root), g2.bob_tree, "the tree, as bob walks it, includes frames he cannot write");
+  // the same tree with the branch still alive: it travels whole, and the context that ends up
+  // holding it is the one that can score it
+  run("p:alice", 119);
+  const made = w.mem.remember(['rule(trigger=[backup, nightly], then="check the tape")'], [], "project");
+  const two = Number(/^#(\d+)/.exec(made)?.[1] ?? 0);
+  assert.ok(two > 0, `the second rule got an id (${made})`);
+  const kid = w.mem.remember([`branch(parent=#${two}, trigger=[backup, late], then="rewind")`], [], "project");
+  const low = Number(/^#(\d+)/.exec(kid)?.[1] ?? 0);
+  assert.ok(low > 0, `the second branch got an id (${kid})`);
+  assert.equal(l.currentScope(low), "p:alice", "a branch is written where its parent lives");
+  assert.equal(l.move(two, "p:bob"), `#${two} moved to bob (+1 in the branch)`, "the branch comes along: +1");
+  assert.deepEqual([l.currentScope(two), l.currentScope(low)], ["p:bob", "p:bob"], "both live in bob now");
+  run("p:cold", 120);
+  assert.deepEqual([l.exists(two), l.exists(low)], [false, false], "the whole tree left alice's reach at once: nothing half-moved");
+  run("p:bob", 120);
+  assert.match(w.mem.remember([`result(action=go, outcome=ok, parent=#${low})`], [], "project"), /^#\d+ new/,
+    "whoever holds the tree scores its branch");
+  assert.deepEqual(l.path(low), [low, two], "the branch still hangs off its rule, in the same context");
+  assert.deepEqual(l.col(`SELECT DISTINCT scope FROM log WHERE id=${low} AND op=0`), ["p:alice", "p:bob"],
+    "the log keeps both homes it has had, in order");
+  assert.deepEqual(l.check(), [], "the derived tables are still the log's own");
 });

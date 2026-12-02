@@ -225,7 +225,9 @@ export class Ledger {
 
   // ── what holds now ─────────────────────────────────────────────────────────────────────────
   exists(i: number): boolean {
-    const scope = this.q1("SELECT scope FROM log WHERE pos=? AND id=?", i, i) as string | null;
+    // where a frame is is where its latest version says it is (§3.6). The row that created
+    // it keeps the story; it is not the address.
+    const scope = this.scopeOf(i);
     return scope !== null && this.scopes().includes(scope);
   }
 
@@ -243,7 +245,7 @@ export class Ledger {
   }
 
   scopeOf(i: number): string | null {
-    return (this.q1("SELECT scope FROM log WHERE pos=?", i) as string | null) ?? null;
+    return (this.q1("SELECT scope FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i) as string | null) ?? null;
   }
 
   /** does the version that holds now come from outside content? (the log row that began this version) */
@@ -448,6 +450,10 @@ export class Ledger {
    * text, the log keeps where they were. A frame that already exists there stops the whole move. */
   move(i: number, scope: string): string {
     if (!this.active(i)) return `#${i} is not active here`;
+    // a tree lives in one context (§3.6): it goes whole or not at all. Moving a branch on its
+    // own leaves the parent behind and one tree answers to two contexts.
+    const root = this.path(i).at(-1) as number;
+    if (root !== i) return `#${i} hangs under #${root}: move #${root}, the tree goes whole`;
     this.db.exec("BEGIN IMMEDIATE");
     try {
       for (const x of this.subtree(i)) {

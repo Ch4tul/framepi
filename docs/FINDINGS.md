@@ -79,6 +79,41 @@ random traffic once a move is involved.
 If upstream ever closes the gap, `split_fixture` changes, this test goes red, and this entry gets
 updated. Until then the port is faithful and the gap is named.
 
+### Closed: the tree goes whole
+
+The gap is closed here, **in the reference as well as the port** — which is the one time the rule
+"ref104 wins" is set aside deliberately, because the reference contradicted §3.6 and the contradiction
+was what made the learning loop lose evidence. Three rules, and each side of the pair carries them:
+
+1. **Only the root moves.** `move(i, scope)` asks for the root of `i` and refuses a branch:
+   `#76 hangs under #75: move #75, the tree goes whole`. A move that started in the middle is what
+   left one parent holding half a tree.
+2. **A frame lives where its latest version says.** `scope_of(i)` reads the last version row
+   (`id=? AND op=0 ORDER BY pos DESC`) instead of the row at position `id`, and `exists(i)` reads
+   `scope_of` rather than the birth row. A frame that moved is in the new context — to write it, to
+   read it, and to score it.
+3. **A branch lives where its parent lives now.** `_remember_one` takes the parent's scope before
+   the target's, and `_validate` no longer calls a branch "parent in another scope" when the frame
+   already hangs under that parent — that is a branch coming home, not a frame re-hung.
+
+What that costs and what it buys, measured:
+
+- The bring-back that used to land in the scope of birth is now **refused**: `frame 1 not saved: bob
+  is a context this one does not write`. To bring a branch back you move the whole tree back.
+- The context that lost a tree can no longer score it (`other_scores_root` in `split_fixture` went
+  from a saved result to that refusal), and the context that holds the tree can score its own branch.
+- A retired descendant is still left behind by a move — `subtree` walks what is active — but it is
+  retired, so no active tree straddles two contexts any more.
+
+What changed with it: `ref104.py` (`exists`, `scope_of`, `move`, `_validate`, `_remember_one`), the
+same five in the port, every fixture regenerated, `test/move.test.ts` rewritten to assert the new
+rules instead of pinning the old ones, and `test/fuzz.test.ts` changed from *counting* split trees
+to **asserting none** — the line that used to print a number per seed is gone.
+
+Measured: 104/104, `tsc` clean, `testes104.py` 128/128, and a 300-seed difffuzz sweep with no
+divergence. Removing the root rule alone brings the split back and the fuzz says so — seed 99 step
+36: *"#12 lives in p:fuzz under #5 in g — one tree answering to two contexts"*.
+
 ---
 
 ## F2 — §7.8 said "no other configuration"; the port has a file for three switches
@@ -123,3 +158,29 @@ context at it, writes with `in=`, reads with `as=`, and checks the frame landed 
 
 **Open with this:** `/framepi move #n <context>` (F1) is the other half of the same door, and it is
 only safe once a tree cannot be split — see F1.
+
+---
+
+## F4 — "now known to: no other context" announced nothing (amended in the reference too)
+
+The 1.03 line says who else can now see what was saved. The reference printed it whenever the set of
+minds differed from the contexts named, including the case where the set is empty — so saving
+`scope='global'` in a memory that holds one context answered `now known to: no other context`, which
+is not news, and the port inherited it.
+
+An attempt to fix this in the port alone (excluding `"g"` from the set named) went the wrong way: it
+silenced the **informative** case too. `tools/oracle.py difffuzz 1 301` showed it — seed 38, the
+reference says `now known to: outro, maria`, the port said nothing at all. The fixtures missed it
+because none of the eight committed seeds writes a global frame in a memory with other contexts.
+
+Amended in both: the line is said when there is something to say.
+
+- `ref104.py`: `if into and k and sorted(k) != sorted(...)` — and the `'no other context'` fallback
+  is gone with the case that produced it.
+- `src/core/memory.ts`: the same condition.
+- `testes104.py` already pins the informative line (`now known to: maren, tavo`) and never pinned the
+  empty one, which is why this is a small change rather than a negotiation.
+
+Measured: 128/128 in the reference, 104/104 here, fixtures regenerated (`no other context` appears in
+none of them, `now known to:` still appears three times in `remember-golden`), and 300 difffuzz seeds
+with no divergence.
