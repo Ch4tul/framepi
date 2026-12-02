@@ -347,6 +347,16 @@ export default function framepi(pi: ExtensionAPI): void {
           { label: string; sees: string; writes: string; reads: string } | undefined;
         const given = pairs.find((x) => x[1] === "label")?.[2] ?? "";
         const label = given !== "" ? given : row !== undefined ? row.label : name === named ? "" : named;
+        // Two rows cannot carry the same label. `in=` and `as=` pick a context by label, and with a
+        // duplicate SQLite answers with whichever row it meets first — so half the saves land in a
+        // context nobody named (§3.6). A label that shadows a name (`g`) is the same trap.
+        if (label !== "") {
+          const owner = (k.l.db.prepare("SELECT name FROM contexts WHERE (label=? OR name=?) AND name<>?").get(label, label, name) as { name: string } | undefined)?.name;
+          if (owner !== undefined) {
+            say(`framepi context: label ${label} is ${owner}'s already`, "error");
+            return;
+          }
+        }
         // the same rule for the words in sees=/writes=/reads=: a name that matches no context is a
         // typo, and writing it down as a scope would invent a mind nobody sees or reads.
         const miss: string[] = [];

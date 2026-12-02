@@ -366,6 +366,14 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.match(rename, new RegExp(`framepi context ${here} \\(mestre\\): sees=g ${name} writes=${name} reads=nothing`), "changing only the label leaves the door as it was:\n" + rename);
   const keep = await reg.tools.get("framepi_remember").execute("t_ctx_keep", { frames: ["noted(topic=the sound check is at eight)"], in: ["maria"] }, undefined, undefined, cx);
   assert.match(keep.content[0].text, /^#\d+ new/, "and in=maria is still allowed after a rename:\n" + keep.content[0].text);
+  // 1.05: two rows cannot carry the same label — in= and as= pick a context by label, and with a
+  // duplicate the first row SQLite meets wins, so saves land in a context nobody named.
+  const dup = await said(reg, "context this label=maria", cx);
+  assert.match(dup, new RegExp(`label maria is ${name}'s already`), "a label another context holds is refused:\n" + dup);
+  const listed = await said(reg, "contexts", cx);
+  assert.equal((listed.match(/\(maria\)/gu) ?? []).length, 1, "maria is still a label once, on the row that had it:\n" + listed);
+  assert.match(listed, new RegExp(`${here} \\(mestre\\)`), "and the refused call changed no row");
+  assert.match(await said(reg, "context this label=mestre", cx), /\(mestre\):/, "setting the label the row already holds is not a clash");
   const ev: any = request("what do you know about the rehearsal");
   await fire(reg, "before_agent_start", ev, cx);
   assert.match(ev.systemPromptOptions.sections.framepi ?? "", /Contexts here: \[maria\]/, "the protocol names the minds by label, so the model reads a name");
