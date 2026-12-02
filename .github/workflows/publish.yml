@@ -76,8 +76,24 @@ jobs:
         run: npm publish
 
       - name: What the registry holds now
-        if: github.event_name == 'push'
         run: |
-          sleep 20
-          npm view "framepi@$(node -p "require('./package.json').version")" \
-            version dist.tarball dist.integrity gitHead
+          # The publish answers `+ framepi@X` before the registry serves X: the packument settles
+          # in a minute or two, and the tarball URL and the CDN lag behind it. v1.1.0 published and
+          # this step asked 20 seconds later, so a release that had gone out showed as a failed run
+          # — a red light on a green release is worse than no check. Retry, then show the tarball's
+          # own sha1, which has to be the one the publish printed above.
+          version="$(node -p "require('./package.json').version")"
+          if [ "${{ github.event_name }}" = "push" ]; then want="$version"; else want="$(npm view framepi version)"; fi
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if npm view "framepi@${want}" version dist.tarball dist.integrity gitHead; then
+              curl -fsSL -o /tmp/shipped.tgz "https://registry.npmjs.org/framepi/-/framepi-${want}.tgz?ts=$(date +%s)"
+              echo "the tarball the registry serves, and its sha1 (the publish prints the same number):"
+              sha1sum /tmp/shipped.tgz
+              tar tzf /tmp/shipped.tgz | wc -l | xargs -I{} echo "files in the tarball: {}"
+              exit 0
+            fi
+            echo "framepi@${want} is not served yet (attempt ${attempt}); waiting 20s" >&2
+            sleep 20
+          done
+          echo "framepi@${want} still not served after 200s: check the registry by hand" >&2
+          exit 1
