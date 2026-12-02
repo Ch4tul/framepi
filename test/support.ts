@@ -42,7 +42,8 @@ export function runCall(w: World, c: Call): string {
   return w.mem.remember(c.frames, c.retire, c.scope);
 }
 
-export function builtMemory(): World {
+/** an empty memory with the four contexts of the fixture: for a case that writes its own frames. */
+export function bareMemory(): World {
   const l = new Ledger(":memory:");
   for (const [name, label, sees, writes] of CONTEXTS) l.setContext(name, label, sees, writes);
   const view = new View(l);
@@ -51,10 +52,18 @@ export function builtMemory(): World {
   const mem = new Memory(l, gate, index);
   const rec = new Recall(l, index, gate, view);
   mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
-  const w: World = { l, gate, index, view, mem, rec, script: golden("remember-golden.json.gz").script as Call[] };
-  for (const c of w.script) runCall(w, c);
   l.project = "g";
   l.session = "S1";
   l.now = 110 * DAY;
+  return { l, gate, index, view, mem, rec, script: [] };
+}
+
+export function builtMemory(): World {
+  const w = bareMemory();
+  w.script = golden("remember-golden.json.gz").script as Call[];
+  for (const c of w.script) runCall(w, c);
+  w.l.project = "g";
+  w.l.session = "S1";
+  w.l.now = 110 * DAY;
   return w;
 }

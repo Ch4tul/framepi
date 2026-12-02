@@ -14,7 +14,7 @@ import { View } from "../src/core/view.ts";
 import { Memory } from "../src/core/memory.ts";
 import { Recall } from "../src/core/recall.ts";
 import { C } from "../src/core/config.ts";
-import { requestFocus } from "../src/core/trail.ts";
+import { requestFocus, type TrailEntry } from "../src/core/trail.ts";
 import { golden } from "./support.ts";
 
 const SEEDS = [7, 104, 1001, 20260, 31337, 424242, 555, 60606];
@@ -27,6 +27,7 @@ type Call = {
 
 type Fixture = {
   seed: number; script: Call[];
+  history: string[];   // §7.2: the trail the recorded focus was built from — the replay reads it, it does not invent one
   recall: { q: string; project: string; as_of: string; text: string; printed: number[] }[];
   evoke: { request: string; block: string; hashes: string[]; in_use: number[]; came: number[] }[];
   move: { id: number; scope: string; copy: string | null; copy_of: string | null; text: string;
@@ -155,9 +156,13 @@ for (const seed of SEEDS) {
 
     l.project = "g";
     l.now = 112 * DAY;
+    // the history the reference had when it recorded the answer: §7.2's focus is the request plus
+    // the last messages of the trail, and without them the 30 term slots never fill, so the order
+    // that puts the request's words first would be replayed blind.
+    const hist: TrailEntry[] = (f.history as string[]).map((t: string, i: number) => ({ id: `h${i}`, type: "user", text: t }));
     for (const e of f.evoke) {
       freshRun(e.request, "2026-08-10");
-      const [block, hashes, inUse] = rec.evoke(requestFocus(e.request, [], null), [], C.facts, C.rules, e.request, false);
+      const [block, hashes, inUse] = rec.evoke(requestFocus(e.request, hist, null), [], C.facts, C.rules, e.request, false);
       assert.equal(block, e.block, `seed ${seed}: evoke block for ${JSON.stringify(e.request)}`);
       assert.deepEqual(hashes, e.hashes, `seed ${seed}: evoke hashes`);
       assert.deepEqual(inUse, e.in_use, `seed ${seed}: rules in use`);
@@ -168,7 +173,7 @@ for (const seed of SEEDS) {
     for (const p of f.pointer) {
       freshRun(p.request, "2026-08-10");
       l.shown = [...p.in_context];
-      const [block, hashes, inUse] = rec.evoke(requestFocus(p.request, [], null), p.in_context, C.facts, C.rules, p.request, true);
+      const [block, hashes, inUse] = rec.evoke(requestFocus(p.request, hist, null), p.in_context, C.facts, C.rules, p.request, true);
       assert.equal(block, p.block, `seed ${seed}: pointer block for ${JSON.stringify(p.request)}`);
       assert.deepEqual(hashes, p.hashes, `seed ${seed}: pointer hashes`);
       assert.deepEqual(inUse, p.in_use, `seed ${seed}: pointer rules in use`);

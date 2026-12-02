@@ -1227,6 +1227,19 @@ def difffuzz_fixture(seed, steps=26):
                             # scope_of() is the log row that created it and does not follow a move.
                             "scopes": {str(x): ((m.c.execute("SELECT scope FROM current WHERE id=?", (x,)).fetchone() or [None])[0]) for x in before}})
 
+    # §7.2's focus is the request plus the last 8 messages of the trail. With an empty trail the 30
+    # term slots hold only the request's own words, so the rule that puts them first (1.04) never
+    # cuts and this probe cannot see it: the port had them last and stayed green. The script's own
+    # requests are the history, padded with one question per written relation until the focus holds
+    # more terms than there are slots, which is where the order decides what survives.
+    # The words come from the index itself: they are the terms the search knows, and they are
+    # distinct, which is what matters — the focus drops a word it has seen, so a history that
+    # repeats three relations never fills the slots.
+    words = list(m.col("SELECT DISTINCT term FROM fts_vocab ORDER BY term"))[:40]
+    hist = [s["user"] for s in script if s["user"]]
+    hist += ["did %s, %s, %s, %s and %s change?" % tuple(chunk) for chunk in zip(*[words[i::5] for i in range(5)])]
+    hist, trail = hist[-9:], [{"type": "user", "text": t} for t in hist[-9:]]
+    out["history"] = hist
     P0 = m.q1("SELECT coalesce(max(pos),0) FROM log")
     for q in ["wibble", "deploy", "#1", "ana", "", "東京", "slow timeout", "restart"]:
         for proj in ["g", "p:test", "p:viewer"]:
@@ -1238,7 +1251,7 @@ def difffuzz_fixture(seed, steps=26):
     for q in ["the deploy target is broken again", "restart the index"]:
         m.printed, m.came = [], []
         m.run = R.Run(project="g", session="S1", now=112 * R.DAY, user=q, today="2026-08-10")
-        block, hashes, in_use = m.evoke(R.request_focus(q, []), in_context=[], facts=R.C["facts"], request=q, pointer=False)
+        block, hashes, in_use = m.evoke(R.request_focus(q, trail), in_context=[], facts=R.C["facts"], request=q, pointer=False)
         out["evoke"].append({"request": q, "block": block, "hashes": hashes, "in_use": in_use, "came": list(m.came)})
     # the read paths the write seeds reach by accident, walked on purpose: another
     # context's eyes, a date filter, a frame with holes, a moment (§6.5), and the pointer
@@ -1262,7 +1275,7 @@ def difffuzz_fixture(seed, steps=26):
         hashes = [h for h in m.col("SELECT hash FROM current ORDER BY id LIMIT 2")]
         m.printed, m.came = [], []
         m.run = R.Run(project="g", session="S1", now=112 * R.DAY, user=q, shown=hashes, today="2026-08-10")
-        block, hs, in_use = m.evoke(R.request_focus(q, []), in_context=hashes, facts=R.C["facts"], request=q, pointer=True)
+        block, hs, in_use = m.evoke(R.request_focus(q, trail), in_context=hashes, facts=R.C["facts"], request=q, pointer=True)
         out["pointer"].append({"request": q, "in_context": hashes, "block": block, "hashes": hs, "in_use": in_use})
 
     out["log"] = [list(r) for r in m.c.execute("SELECT pos, op, id, text, scope, external, session FROM log ORDER BY pos")]

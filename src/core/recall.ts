@@ -331,7 +331,7 @@ export class Recall {
     }
     const dfm = new Map(F.map((t) => [t, this.index.df(t)]));
     const terms = [...F].filter((t) => (dfm.get(t) ?? 0) >= 1)
-      .sort((a, b) => cmp([P.has(a) ? 1 : 0, dfm.get(a) ?? 0, a], [P.has(b) ? 1 : 0, dfm.get(b) ?? 0, b]))
+      .sort((a, b) => cmp([P.has(a) ? 0 : 1, dfm.get(a) ?? 0, a], [P.has(b) ? 0 : 1, dfm.get(b) ?? 0, b]))
       .slice(0, C.focusTerms);
     const nTotal = Number(l.q1("SELECT count(*) FROM current") ?? 0);
     const limit = Math.max(C.commonMin, C.commonFrac * nTotal);

@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
-import { builtMemory, golden } from "./support.ts";
+import { C } from "../src/core/config.ts";
+import { bareMemory, builtMemory, golden } from "./support.ts";
 
 const g = golden("recall-golden.json.gz");
 
@@ -94,4 +95,29 @@ test("rules in use, and what a result of the same tree takes out (§6.6)", () =>
   w.l.printed = [1, 2, 8];
   assert.deepEqual(w.rec.rulesOnError([3], w.l.printed), g.rulesOnError as number[], "rules in use in error memory");
   assert.deepEqual(w.rec.dropInUse([1, 2, 3, 8], 1), g.dropInUse as number[], "a result of the same tree leaves the list");
+});
+
+// Y9, from the reference: in a long session the history's rarer words filled the 30 term slots and the
+// question's own words were dropped, so the tiny LoCoMo came back with only `already above`. The sort
+// that decides it is one comparator; the case is what keeps it the right way round.
+test("the request's own words take the term slots, not the rarer words of the history", () => {
+  const words = ("alder birch cedar dahlia elder fennel gorse hazel iris juniper kelp larch maple nettle oak poppy quince rowan sorrel tansy umber " +
+    "vetch willow yarrow zinnia aster borage clover daisy ember fern ginger").split(" ");
+  const w = bareMemory();
+  w.l.project = "p:aaaa";          // the reference's own default: a context nobody declared, so no [global] mark
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  for (const f of [...words.map((x) => `noted(topic=${x})`), "played(who=Rui, game=bocce, where=Lagoa)",
+    'bought(who=Rui, what="bocce set", where=Lagoa)']) {
+    w.l.saved = 0;
+    w.mem.remember([f], [], "project");
+  }
+  const history = [0, 1, 2, 3, 4, 5, 6, 7]
+    .map((k) => `what about the ${words[k * 4]} and the ${words[k * 4 + 1]} and the ${words[k * 4 + 2]} and the ${words[k * 4 + 3]}?`)
+    .join(" ");
+  const q = "what game did Rui play at Lagoa?";
+  const [block] = w.rec.evoke(`${q} ${history}`, [], C.facts, C.rules, q, false);
+  assert.deepEqual(block.split("\n").slice(1, 3),
+    ["#33 played(who=Rui, game=bocce, where=Lagoa)", '#34 bought(who=Rui, what="bocce set", where=Lagoa)'],
+    "the two frames the question names come first, not five of the 32 the history talked about");
 });

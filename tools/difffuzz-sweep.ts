@@ -11,7 +11,7 @@ import { View } from "../src/core/view.ts";
 import { Memory } from "../src/core/memory.ts";
 import { Recall } from "../src/core/recall.ts";
 import { C } from "../src/core/config.ts";
-import { requestFocus } from "../src/core/trail.ts";
+import { requestFocus, type TrailEntry } from "../src/core/trail.ts";
 
 const CURRENT = "SELECT id, since, hash, rel, scope, parent, kind, outcome, starts, ends, trigger FROM current ORDER BY id";
 type Call = any;
@@ -78,16 +78,17 @@ function replay(f: any): string[] {
     if (JSON.stringify(l.came) !== JSON.stringify(mo.came)) bad.push(`moment ${JSON.stringify(mo.text)} came ${JSON.stringify(l.came)} vs ${JSON.stringify(mo.came)}`);
   }
   l.project = "g";
+  const hist: TrailEntry[] = (f.history as string[]).map((t: string, i: number) => ({ id: `h${i}`, type: "user", text: t }));
   for (const e of f.evoke) {
     fresh(e.request, "2026-08-10");
-    const [block, hashes, inUse] = rec.evoke(requestFocus(e.request, [], null), [], C.facts, C.rules, e.request, false);
+    const [block, hashes, inUse] = rec.evoke(requestFocus(e.request, hist, null), [], C.facts, C.rules, e.request, false);
     if (block !== e.block) bad.push(`evoke ${JSON.stringify(e.request)} block\n    ref ${JSON.stringify(e.block)}\n    got ${JSON.stringify(block)}`);
     if (JSON.stringify(hashes) !== JSON.stringify(e.hashes)) bad.push(`evoke ${JSON.stringify(e.request)} hashes\n    ref ${JSON.stringify(e.hashes)}\n    got ${JSON.stringify(hashes)}`);
     if (JSON.stringify(inUse) !== JSON.stringify(e.in_use)) bad.push(`evoke ${JSON.stringify(e.request)} in_use\n    ref ${JSON.stringify(e.in_use)}\n    got ${JSON.stringify(inUse)}`);
   }
   for (const p of f.pointer) {
     fresh(p.request, "2026-08-10"); l.shown = [...p.in_context];
-    const [block, hashes, inUse] = rec.evoke(requestFocus(p.request, [], null), p.in_context, C.facts, C.rules, p.request, true);
+    const [block, hashes, inUse] = rec.evoke(requestFocus(p.request, hist, null), p.in_context, C.facts, C.rules, p.request, true);
     if (block !== p.block) bad.push(`pointer ${JSON.stringify(p.request)} block\n    ref ${JSON.stringify(p.block)}\n    got ${JSON.stringify(block)}`);
     if (JSON.stringify(hashes) !== JSON.stringify(p.hashes)) bad.push(`pointer ${JSON.stringify(p.request)} hashes ${JSON.stringify(hashes)} vs ${JSON.stringify(p.hashes)}`);
     if (JSON.stringify(inUse) !== JSON.stringify(p.in_use)) bad.push(`pointer ${JSON.stringify(p.request)} in_use ${JSON.stringify(inUse)} vs ${JSON.stringify(p.in_use)}`);
