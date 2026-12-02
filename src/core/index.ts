@@ -3,7 +3,7 @@
 // points must come out the same in every run, so the sort is total and does not depend on time.
 import { C } from "./config.ts";
 import { endsOf, norm, tokens, unspaced } from "./language.ts";
-import { canon, contentOf, frameOf, type Value } from "./frames.ts";
+import { canon, frameOf, type Value } from "./frames.ts";
 import { conditionWords, decodeConditions, diff, frameTokens, hasTrigger, isDoubling, kindOf, leafTokens, leaves, outcomeOf, parentId, pathName, roles, triggerWords, valueTokens, type Alt } from "./terms.ts";
 import { Affixes, overlap, wordHits, type Known } from "./learn.ts";
 import type { Conditions } from "./terms.ts";
@@ -313,13 +313,4 @@ export class Index {
     return [a, b, this.resultsSinceVersion(parent).filter((r) => r.outcome === "fail").map((r) => r.id).slice(-3)];
   }
 
-  /** how much of a frame's content another frame already says (§6.2) — the reference's `overlap` on values. */
-  contentOverlap(a: Value, b: Value): number {
-    return overlap(valueTokens(a), valueTokens(b));
-  }
-
-  /** the content of a frame as the reference compares it for "same content, new version" (§2.2). */
-  static sameContent(a: string, b: string): boolean {
-    return contentOf(frameOf(a)) === contentOf(frameOf(b));
-  }
 }

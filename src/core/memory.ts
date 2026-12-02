@@ -39,8 +39,6 @@ export class Memory {
   /** the §6.5 block: a moment where the reply asks the AI to learn or decide is a situation like any
    * other, so the rules about learning come back with it. Set by the read layer (it needs evoke). */
   momentText: (lines: string, written: string[]) => string = () => "";
-  /** the last error of a call, kept so the checkpoint can talk about it (§7.3) */
-  lastError: unknown = null;
 
   constructor(ledger: Ledger, gate: Gate, index: Index) {
     this.ledger = ledger;
@@ -114,7 +112,6 @@ export class Memory {
       l.db.exec("COMMIT");
     } catch (e) {
       if ((l.db as unknown as { isTransaction?: boolean }).isTransaction === true) l.db.exec("ROLLBACK");
-      this.lastError = e;
       l.printed = [];
       return `save failed: nothing was saved (${e instanceof FrameError ? "FrameError" : (e as Error).name})`;
     }

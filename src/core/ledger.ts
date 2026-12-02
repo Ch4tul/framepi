@@ -73,8 +73,6 @@ export class Ledger {
   learned = false;
   /** the commands of this run, for `literal` (§6.1) */
   commands: string[] = [];
-  /** hashes this call wrote */
-  wrote: string[] = [];
   /** the ids that came by trigger in the last block (§6.6) */
   came: number[] = [];
   /** the day the harness says it is, for the block's head (§5.7) */
@@ -446,8 +444,6 @@ export class Ledger {
     return this.check();
   }
 
-  /** every frame with a trigger: [(id, conditions, scope, parent)] — rules are few, so they are matched in memory (§5.4). */
-  /** paths where the AI already edited frames of the relation (their last two versions differ only there). */
   /** §3.6, the harness or the user only: a frame and its branch go to another context — same ids, same
    * text, the log keeps where they were. A frame that already exists there stops the whole move. */
   move(i: number, scope: string): string {
