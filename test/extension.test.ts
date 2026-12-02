@@ -202,6 +202,37 @@ test("a failed tool gets the block inside its own result, not as a message of it
   assert.equal(out.details.origin, "error", "and it is marked as error memory, so a later read knows");
 });
 
+// §6.6: a rule that came back with a mistake is in use. The harness dropped evoke's third return and
+// merged the ledger's `came` instead, so the run ended without asking for that rule's result — the
+// lesson never got written, which is the loop §6.6 exists to close.
+test("the rule shown with a mistake is in use, and its result ends it (§6.6, TP24 and TP25)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  // its own two trigger words, and the failed result says both: the memory shown with the mistake
+  // has to be this rule and not one of the deploy rules earlier tests left in the same database.
+  const branch = [call("running", "call_err", "bash", "run rollup")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  const saved = await reg.tools.get("framepi_remember")
+    .execute("t_err_1", { frames: ['rule(trigger=[rollup, exhausted], then="free the disk and rerun it")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  const id = Number(/^#(\d+)/.exec(saved.content[0].text)?.[1] ?? 0);
+  assert.ok(id > 0, `the rule got an id (${saved.content[0].text})`);
+  const failed = await fire(reg, "tool_result", {
+    toolName: "bash",
+    input: { command: "run rollup" },
+    content: text("the rollup failed: the disk is exhausted"),
+    details: {},
+    isError: true,
+  }, fakeCtx(cwd, branch));
+  assert.ok(failed, "the failed result came back with memory inside it (§7.3)");
+  assert.ok((failed.details.rules as number[]).includes(id), `#${id} is in use: it was shown with the mistake`);
+  await fire(reg, "agent_settled", {}, fakeCtx(cwd, branch));
+  const carried = await fire(reg, "before_agent_start", request("and what did that cost us"), fakeCtx(cwd, branch));
+  assert.match(carried?.message?.content ?? "", new RegExp(`^check:[^\n]*#${id}\\b`, "m"), "the end of the run asks for the result of the rule that came with the error");
+  const done = await reg.tools.get("framepi_remember")
+    .execute("t_err_2", { frames: [`experience(parent=#${id}, outcome=ok, signal="freeing the disk and rerunning it worked")`] }, undefined, undefined, fakeCtx(cwd, branch));
+  assert.ok(!(done.details.rules as number[]).includes(id), `the result closes #${id}: it is out of rules in use`);
+});
+
 test("a check not asked at the end of a run comes with the next request, once (§7.6)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
@@ -217,7 +248,8 @@ test("a check not asked at the end of a run comes with the next request, once (�
   if (carried?.message) {
     const content = carried.message.content;
     if (content.includes("From the last task:")) {
-      assert.match(content, /check: #\d+ came up in this work/, "a carried check says which frame it is about");
+      // the line names up to three frames at once: "check: #4, #7 came up in this work"
+      assert.match(content, /check: #\d+(, #\d+)* came up in this work/, "a carried check says which frame it is about");
       const third: any = ({ messageType: "user", prompt: "and again", systemPromptOptions: { sections: {} } });
       const again = await fire(reg, "before_agent_start", third, fakeCtx(cwd, branch));
       assert.ok(!again?.message?.content.includes("From the last task:"), "the same line is not carried twice");
@@ -228,24 +260,30 @@ test("a check not asked at the end of a run comes with the next request, once (�
   assert.ok(true, "this seed asked for nothing at the end of the run");
 });
 
+/** does the reply ask about this frame? the check line names up to three ids on one line. */
+const asksFor = (text: string, id: number): boolean =>
+  text.split("\n").some((ln) => ln.startsWith("check:") && new RegExp(`#${id}\\b`).test(ln));
+
 // §6.6: a result saved with parent=#x takes that tree out of rules in use. The core has dropInUse;
 // the harness never called it, so the reply that carried the result also asked for it — the model is
 // told to save what it just saved.
 test("recording a result takes its rule out of the checks of the same reply (§6.6, TP25)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
-  const branch = [user("the staging deploy broke")];
+  const branch = [user("the nightly rollup broke")];
   await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  // a trigger and a request of its own: these tests share one memory, and a rule saved twice here
+  // comes back "already existed", which is a different question than the one under test.
   const saved = await reg.tools.get("framepi_remember")
-    .execute("t_res_1", { frames: ['rule(trigger=[deploy, staging], then="restart the box")'] }, undefined, undefined, fakeCtx(cwd, branch));
+    .execute("t_res_1", { frames: ['rule(trigger=[rollup, nightly], then="rerun it by hand")'] }, undefined, undefined, fakeCtx(cwd, branch));
   const id = Number(/^#(\d+)/.exec(saved.content[0].text)?.[1] ?? 0);
   assert.ok(id > 0, `the rule got an id (${saved.content[0].text})`);
   // a request whose words meet both halves of the trigger: the rule is in use from here on
-  await fire(reg, "before_agent_start", request("the deploy on staging broke again"), fakeCtx(cwd, branch));
+  await fire(reg, "before_agent_start", request("the rollup for last nightly is missing rows"), fakeCtx(cwd, branch));
   const done = await reg.tools.get("framepi_remember")
-    .execute("t_res_2", { frames: [`experience(parent=#${id}, outcome=ok, signal="restarting the box cleared it")`] }, undefined, undefined, fakeCtx(cwd, branch));
+    .execute("t_res_2", { frames: [`experience(parent=#${id}, outcome=ok, signal="rerunning it by hand filled the rows")`] }, undefined, undefined, fakeCtx(cwd, branch));
   const said = done.content.map((c: any) => c.text).join("\n");
-  assert.ok(!said.includes(`check: #${id}`), `the reply with the result of #${id} does not ask for it again:\n${said}`);
+  assert.ok(!asksFor(said, id), `the reply with the result of #${id} does not ask for it again:\n${said}`);
   assert.ok(!done.details.rules.includes(id), `#${id} left rules in use when its result was saved`);
 });
 

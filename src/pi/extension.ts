@@ -364,13 +364,17 @@ export default function framepi(pi: ExtensionAPI): void {
     run.failedLast = true;
     if (!cfg.errorMemory || run.errors >= CPI.errorsPerRun) return; // §7.3: at most two per run
     const apply = applyRun(k, ctx);
-    const [block, hashes] = k.rec.evoke(errorFocus([{ text: textOf(event.content), error: true }]), apply.inContext, CPI.factsOnError, CPI.rulesOnError, "", true);
+    const [block, hashes, inUse] = k.rec.evoke(errorFocus([{ text: textOf(event.content), error: true }]), apply.inContext, CPI.factsOnError, CPI.rulesOnError, "", true);
     if (block === "") return;
     run.errors++;
     const prev = framepiOf(event.details);
     const details = typeof event.details === "object" && event.details !== null ? (event.details as Record<string, unknown>) : {};
-    const rules = [...new Set(run.rulesInUse.concat(k.l.came))];
-    run.rulesInUse = rules;
+    // §6.6 rulesOnError: the rules the trigger chose, plus the roots of the trees shown that are
+    // not facts. A rule that came with a mistake is in use, so the end of the run asks for its
+    // result; the third return of evoke was thrown away and the ledger's `came` was whatever an
+    // earlier call left in it.
+    run.rulesInUse = [...new Set([...run.rulesInUse, ...k.rec.rulesOnError(inUse, k.l.printed)])];
+    const rules = run.rulesInUse;
     // the block rides inside the failed result: as its own message a model reads it as an order (§7.3)
     return {
       content: [...event.content, { type: "text", text: `\n${block}` }],
