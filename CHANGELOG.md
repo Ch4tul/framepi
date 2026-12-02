@@ -106,9 +106,15 @@ the commands do.
   `note: g is not in writes — global saves from here are refused`. `writes=` replaces the whole list,
   which is §3.6 as written and stays; what was missing is that the save failing two seconds later
   reads as a bug to whoever typed the line.
+- `7080611` **a word that points is not a label.** `label=this` and `label=g` were accepted; the
+  second one made `byLabel` answer with the row that borrowed the word, so `in=["g"]` wrote into the
+  narrator instead of the global scope. A label cannot be `this`, `g` or begin `p:` — the shapes §3.6
+  uses to name a context. The tools keep their own guard (`writable()`, `scopes()`), which is why a
+  typo in `in=`/`as=` invents nothing and needed no name check of its own.
 
-Tests: 105 in the suite (105 before these four; every one of them is an assertion added with its
-commit, and each was checked against the code of the commit before). `tsc` clean. The protocol and
+Tests: 105 in the suite (105 before these five; every one of them is an assertion added with its
+commit, and each was checked against the code of the commit before — for the last one, each of its
+three clauses was taken out on its own and each failed its own assertion). `tsc` clean. The protocol and
 the two tool descriptions are untouched — `git diff` on `src/pi/protocol.ts` over all of it is empty.
 
 ## 1.0.4 — the port, in TypeScript, as a Pi extension
