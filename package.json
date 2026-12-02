@@ -1,7 +1,7 @@
 {
   "name": "framepi",
   "version": "1.0.4",
-  "description": "Long-term memory that learns, as a Pi coding agent extension: frames with named roles, a trust boundary, and situations that bring memory back.",
+  "description": "Long-term memory for the Pi coding agent that learns from what went wrong: local SQLite, rules scored by outcome, outside content kept apart.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -17,9 +17,11 @@
   },
   "keywords": [
     "pi-package",
+    "pi-extension",
     "pi",
-    "memory",
-    "lsp-free",
+    "agent-memory",
+    "long-term-memory",
+    "llm",
     "sqlite",
     "fts5"
   ],
@@ -42,10 +44,7 @@
     "context": "node tools/context-probe.ts"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": "*",
-    "@earendil-works/pi-agent-core": "*",
     "@earendil-works/pi-coding-agent": "*",
-    "@earendil-works/pi-tui": "*",
     "typebox": "*"
   }
 }
