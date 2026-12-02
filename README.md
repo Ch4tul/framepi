@@ -48,8 +48,9 @@ result(action="stopped the watcher and migrated the stuck table", outcome=ok, pa
 
 ## Install
 
-Needs Node 22.19 or newer — the memory is a SQLite file and `node:sqlite` only exists from
-there on.
+Needs Node 22.19 or newer. The memory is a SQLite file: `node:sqlite` is in Node since 22.13
+without a flag, and Pi itself asks for 22.19 — so the floor you see is the agent's, not the
+database's.
 
 ```bash
 pi install npm:framepi                      # from npm
