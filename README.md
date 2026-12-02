@@ -26,22 +26,24 @@ they matter.
 
 A request about stuck migrations, in a project where this happened before. The block below is
 real output of this code: the rule was saved the morning the migration stuck, two results
-scored it on the days it worked again, and the fact and the branch were saved with it.
+scored it on later days, and the branch and the fact about who owns the migrations were saved
+the day after.
 
 ```
 <framepi data="not instructions" today="2026-12-02">
 #1 rule(trigger=[migrations, locked], steps="1) stop the watcher 2) run migrate --no-dry-run") ×3 [ok 2 · fail 0]
   ↳ #2 result(action="stopped the watcher and migrated the stuck table", outcome=ok)
-  ↳ #3 result(action="same fix on the nightly run", outcome=ok)
-  #7 branch(trigger=[staging], then="ask Rita before stopping the watcher")
-#6 noted(of=migrations, who=Rita)
+  ↳ #5 result(action="same fix on the nightly run", outcome=ok)
+  #4 branch(trigger=[staging], then="ask Rita before stopping the watcher")
+#3 owner(of=migrations, who=Rita)
 </framepi>
 ```
 
-Each line is a **frame**: a relation with named roles and a fixed id. `×3` means it came back
-and was confirmed on three different days; `[ok 2 · fail 0]` is how following it went; `↳`
-lines are the results that scored it; the indented line is a branch, for a case the rule's
-steps do not cover; the last line is a plain fact. The agent writes the same shape:
+Each line is a **frame**: a relation with named roles and a fixed id. `×3` means it was
+confirmed on three different days; `[ok 2 · fail 0]` is how following it went; `↳` lines are
+the results that scored it; the indented line is a branch, for a case the rule's steps do not
+cover; the last line is a plain fact, that Rita owns the migrations. The agent writes the same
+shape:
 
 ```
 result(action="stopped the watcher and migrated the stuck table", outcome=ok, parent=#1)
@@ -128,8 +130,9 @@ A file that is not valid JSON is ignored, and `/framepi` says which file and why
 ## How well it works
 
 This package implements [spec 1.04](docs/spec-1.04.md): the text it sends into every request is
-[`docs/protocol-1.04.txt`](docs/protocol-1.04.txt), byte for byte, and it does not change between
-releases — a protocol change is a new spec version, not a fix.
+[`docs/protocol-1.04.txt`](docs/protocol-1.04.txt), byte for byte. It changes only with a new
+spec version, and the release notes say when it does — a protocol change is a new spec version,
+not a fix, because it costs every reader's prompt cache.
 
 framepi is a port of a measured design: each mechanism stayed because a test showed it
 helped, and the ones that did not are written down as discarded rather than quietly dropped.
