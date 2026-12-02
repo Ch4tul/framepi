@@ -3,6 +3,7 @@
 // The log is the truth and everything else is derived from it, so `check`/`rebuild` are the
 // proof: one is a comparison, the other replaces the derived tables with a fold of the log.
 import { DatabaseSync } from "node:sqlite";
+import { C } from "./config.ts";
 import { norm } from "./language.ts";
 import { FrameError, contentOf, frameOf, hashOf } from "./frames.ts";
 import { citations, decodeConditions, diff, encodeConditions, frameWords, hasTrigger, kindOf, outcomeOf, parentId, periodOf, triggerConditions } from "./terms.ts";
@@ -471,7 +472,7 @@ export class Ledger {
     return `#${i} moved to ${this.label(scope)} (+${this.subtree(i).length - 1} in the branch)`;
   }
 
-  editedPaths(rel: string, limit = 30): Set<string> {
+  editedPaths(rel: string, limit = C.editedMax): Set<string> {
     const sc = this.scopes();
     const out = new Set<string>();
     const ids = (this.col(

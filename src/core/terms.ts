@@ -2,11 +2,13 @@
 // conditions, dates (§3.2–§3.4, §5.2, §2.4). Ported from reference/ref104.py; where the two
 // disagree, ref104.py wins. test/terms.test.ts is the proof.
 import { canon, parseArgs } from "./frames.ts";
+import { C } from "./config.ts";
 import { norm, tokens, wordsOf } from "./language.ts";
 import type { Arg, Value } from "./frames.ts";
 import { FrameError } from "./frames.ts";
 
-export const SENTENCE_WORDS = 12; // §8
+/** §8: a value with more words than this reads as a sentence, not a value. */
+export const SENTENCE_WORDS = C.sentenceWords;
 
 const RE_REF_FULL = /^#[1-9][0-9]*$/u;
 // Python's str.strip()/str.split() set, not JS's: it keeps \x1c-\x1f and \x85 that trim() misses.

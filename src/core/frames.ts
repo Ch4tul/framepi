@@ -2,11 +2,12 @@
 // Ported from reference/ref104.py ("strict parser"): where the two disagree, ref104.py wins.
 // test/parse.test.ts compares this against golden outputs frozen from the reference.
 import { createHash } from "node:crypto";
+import { C } from "./config.ts";
 import { norm } from "./language.ts";
 
-/** §8 constants this file uses. */
-export const NESTING = 6;
-export const FRAME_CHARS = 500;
+/** §8 constants this file uses, read from the config table: one file to change them, not three. */
+export const NESTING = C.nesting;
+export const FRAME_CHARS = C.frameChars;
 
 /** ('frame', name, [(role|None, value, (start, end))]) | ('list', [values]) | ('str', text) | ('atom', text) */
 export type Arg = [role: string | null, value: Value, span: [number, number]];
@@ -70,7 +71,7 @@ class Parser {
   }
 
   private frame(depth: number): Value {
-    if (depth > NESTING) throw new FrameError("nesting deeper than 6");
+    if (depth > NESTING) throw new FrameError(`nesting deeper than ${NESTING}`);
     const e = nameEnd(this.t, this.i);
     if (e === this.i || e >= this.t.length || this.t[e] !== "(") throw new FrameError("expected a relation name");
     const name = this.t.slice(this.i, e).join("");
@@ -135,7 +136,7 @@ class Parser {
       return ["str", pyJoinSplit(out.join(""))];
     }
     if (c === "[") {
-      if (depth + 1 > NESTING) throw new FrameError("nesting deeper than 6");
+      if (depth + 1 > NESTING) throw new FrameError(`nesting deeper than ${NESTING}`);
       this.i++;
       const items: Value[] = [];
       this.ws();
@@ -226,7 +227,7 @@ export function parseItem(text: string): Item {
     body = pyStrip(m[2]);
   }
   if ([...body].length > FRAME_CHARS) {
-    throw new FrameError("frame over 500 characters (split it: the rest becomes branches with parent=#n)");
+    throw new FrameError(`frame over ${FRAME_CHARS} characters (split it: the rest becomes branches with parent=#n)`);
   }
   const cps = [...body];
   const p = new Parser(cps);
