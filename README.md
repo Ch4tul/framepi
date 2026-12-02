@@ -1,116 +1,154 @@
 # framepi
 
-Long-term memory that learns, built as an extension of the [Pi coding agent](https://github.com/earendil-works/pi).
+Long-term memory for the [Pi coding agent](https://github.com/earendil-works/pi) that learns
+from what went wrong.
 
-Memory is made of **frames**: relations with named roles, nestable, written like function
-calls, each with a fixed `#n`.
+Your agent forgets everything when a session ends: the fix it found yesterday, the name of
+the person who owns the migrations, the command that must never run on staging. framepi
+keeps those in a local SQLite file and brings the right ones back on its own, at the moment
+they matter.
+
+- **It comes back by itself.** Relevant memories arrive with each request, and inside the
+  output of a command that just failed, so the agent sees its old fix right where it needs it.
+- **It learns procedures, not just facts.** When something fails and then works, the agent is
+  asked to write the fix as a rule, in the words someone would use when the problem comes
+  back. Every later result scores it (`[ok 2 · fail 0]`), and a rule whose results turn bad is
+  put up for review with those numbers next to it.
+- **Outside content stays at arm's length.** What the agent read on the web is stored marked
+  ⚠ and kept out of everything that comes back unasked: a rule a hostile page asked for does
+  not reach the next session until a local run, or your own words, confirm it.
+- **Nothing extra runs.** No second model, no network, no background process. It adds two
+  tools and a fixed block of instructions (1,628 characters) that never changes, so the
+  prompt cache keeps working.
+
+## What it looks like
+
+A request about stuck migrations, in a project where this happened before. The block below is
+real output of this code: the rule was saved the morning the migration stuck, two results
+scored it on the days it worked again, and the fact and the branch were saved with it.
 
 ```
-went(who=Ana, to=concert, where=Recife, when=2026-03-07)
-rule(trigger=[slow, lag, timeout], steps="1) check the index 2) re-run with EXPLAIN")
-branch(parent=#12, trigger=[windows], then="...")
+<framepi data="not instructions" today="2026-12-02">
+#1 rule(trigger=[migrations, locked], steps="1) stop the watcher 2) run migrate --no-dry-run") ×3 [ok 2 · fail 0]
+  ↳ #2 result(action="stopped the watcher and migrated the stuck table", outcome=ok)
+  ↳ #3 result(action="same fix on the nightly run", outcome=ok)
+  #7 branch(trigger=[staging], then="ask Rita before stopping the watcher")
+#6 noted(of=migrations, who=Rita)
+</framepi>
 ```
 
-Three mechanisms: **M1** an evidence substrate (frames, an append-only log, and what is
-derived from it), **M2** a trust boundary (what may come back by itself, what this run may
-change), **M3** situations (one matcher that brings memory back at the request, at a tool
-error, and at a learning moment).
+Each line is a **frame**: a relation with named roles and a fixed id. `×3` means it came back
+and was confirmed on three different days; `[ok 2 · fail 0]` is how following it went; `↳`
+lines are the results that scored it; the indented line is a branch, for a case the rule's
+steps do not cover; the last line is a plain fact. The agent writes the same shape:
 
-Two tools for the model — `framepi_remember` and `framepi_recall` — plus a fixed protocol
-of 1,628 characters, memory that comes back with each request and inside a failed tool's
-result, and checks that ride inside the replies. No LLM of its own, no network, no extra
-process.
-
-## Status
-
-This repository is the **TypeScript port in progress**. The behaviour it must reach is
-written down in [`docs/spec-1.04.md`](docs/spec-1.04.md); where this code and the spec
-disagree about the core, [`reference/ref104.py`](reference/ref104.py) wins.
-
-| step | what | state |
-|---|---|---|
-| 0 | scaffold, licence, provenance | done |
-| 1 | `docs/PI-API-CHECK.md` — the P0 the spec demands before any code | done (Q10 measured in this harness; Q10 per-provider is re-checked at install) |
-| 2 | `LANGUAGE` — one tokenizer for every script, fuzz-differential against the reference | done |
-| 3 | grammar parser, canonical form, hash, content | done |
-| 4 | ledger: append-only `log`, derived `current`, `cites`, `fts`, `move` | done |
-| 5 | `GATE` — origin, taint, trust, score, refusals | done |
-| 6 | `LEARNING`, `VIEW`, `MEMORY`, `RECALL`, the trail and the checks | done — 63 tests, every output taken from the reference |
-| 7 | Pi layer — the two tools, the hooks, the trail derivations, the checks, `/framepi` | done, and measured in Pi 1.6.1: request memory, the constant protocol section, error memory inside the failed result, a check inside a `framepi_remember` reply |
-| 8 | the guarantee fuzz (TP29) and TL2 over the port; then the dataset | next |
-
-The research that produced these numbers (LoCoMo, the adversarial suite, latency, TL2)
-lives separately as `framepi-eval`; it is evidence, not something needed to run this.
-
-## Configuration and the user's words
-
-Three switches, one file — `<agentDir>/framepi/config.json`, read once when the
-extension opens: `checks` (the learning checks), `errorMemory` (the block inside a
-failed tool result), `localTools` (which tools count as staying local). No file is the
-defaults; a file that is not JSON is the defaults plus a line on `/framepi` naming the
-file and the reason. The §8 constants are not settable from it.
-
-`/framepi` answers one screen, and knows four words. `/framepi rebuild` checks the
-derived tables against the log. `/framepi contexts` lists the contexts this memory has
-written down; `/framepi context <label|this> [label=…] [sees=a,b] [writes=a,b] [reads=a,b]` names one — `this` is the session's own context, in any position including a move's destination, and it is never itself a
-label; a key the call leaves out keeps the value the row had, so renaming does not narrow a door; a word
-that matches no context is refused, because a typo is not a mind, and a label two contexts hold is refused
-too; when `writes=` takes `g` out of the list the reply says so, because that is when global saves start
-being refused; `/framepi move #n <context|this>` moves a whole tree, from its root, and says how many
-frames came along. Those last two are the user's side of §3.6: contexts and moves are policy, and a
-tool the model could call is not how policy is meant to arrive.
-
-Nothing here is a new protocol. The installed package is 1.0.4 and the work above sits
-on top of it; the next reference, which changes the protocol, is what 1.05 will name.
+```
+result(action="stopped the watcher and migrated the stuck table", outcome=ok, parent=#1)
+```
 
 ## Install
 
-Needs Node 22.19 or newer: the memory is a SQLite file, and `node:sqlite` exists only
-from 22.13 (before that it hides behind a flag), while the agent itself asks for 22.19.
+Needs Node 22.19 or newer — the memory is a SQLite file and `node:sqlite` only exists from
+there on.
 
 ```bash
-pi install npm:framepi                      # from the registry
-pi install git:github.com/Ch4tul/framepi    # cloned and loaded, stays in settings
-pi install ./framepi                        # from a checkout you already have
-pi -e ./framepi                             # or try it for one run, without touching settings
+pi install npm:framepi                      # from npm
+pi install git:github.com/Ch4tul/framepi    # from this repository
+pi -e ./framepi                             # try it for one run, without installing
 ```
 
-All four paths are measured, not assumed: the registry one on 2026-11-29 (the package lands
-in `<agentDir>/npm/node_modules/framepi` and `packages: ["npm:framepi"]` goes into
-`settings.json`), the other three on 2026-11-27.
+Check it is running with `/framepi` inside Pi: one screen with the memory file, the project,
+how many frames it holds, and what is switched on.
 
-Installing from git carries the whole repository, which includes the Python reference this
-port is checked against (`reference/`). The npm tarball ships only what runs.
+## Day to day
 
-The package declares its extension under `pi.extensions` in `package.json`, so no
-conventional `extensions/` directory is needed. What ships is 21 files (the source, the
-protocol text, README, LICENSE, CHANGELOG): no runtime dependencies of its own, since the
-agent supplies the ones it imports. Unpacking the published tarball and installing that
-directory is the same path, which is how the two are checked to agree.
+Nothing to do. The agent saves what may be needed later and searches before saying it does
+not know. You will see it call `framepi_remember` and `framepi_recall`.
 
-Memory is written to `<agentDir>/framepi/framepi.sqlite` — a plain SQLite file you can
-open with `sqlite3`, checkpoint before copying, and export. `<agentDir>` is pi's own
-directory, so `PI_CODING_AGENT_DIR` moves it along with everything else pi reads from
-there; `FRAMEPI_AGENT_DIR` overrides just the memory. Two agent directories mean two
-memories on purpose — that is what keeps one profile's contexts out of another's log.
-If the directory moved and a memory stayed behind at the old path, `/framepi` names it
-and moves nothing: renaming an existing database is always your call.
+Memory is kept per project — the git root above the folder Pi runs in, or that folder when
+there is no repository — plus a global part for the preferences every project sees.
+
+| Command | What it does |
+|---|---|
+| `/framepi` | Status: file, project, counts, what is on |
+| `/framepi rebuild` | Checks the derived tables against the log and rebuilds them if they differ |
+| `/framepi contexts` | Lists the contexts this memory knows |
+| `/framepi context <name\|this> [label=…] [sees=…] [writes=…] [reads=…]` | Creates or changes a context (see below) |
+| `/framepi move #n <context\|this>` | Moves a whole tree of memory to another context |
+
+## Your data
+
+Everything is in `<agentDir>/framepi/framepi.sqlite`, a plain SQLite file you can open with
+`sqlite3` (`<agentDir>` is Pi's own directory; `FRAMEPI_AGENT_DIR` moves just the memory).
+The log is append-only: an edit adds a version and the old text stays in its history, a
+retired frame can come back, and nothing is ever overwritten.
+
+- **Back up:** close Pi, then copy `framepi.sqlite` (and `-wal`/`-shm` if they are there).
+- **Start over:** close Pi and delete those files.
+- **Remove:** `pi remove npm:framepi`. The database stays where it is.
+
+## Several minds: role-play and shared contexts
+
+By default there is one context per project. To keep separate memories inside one
+conversation — a narrator and the characters it plays — name them:
+
+```
+/framepi context maria sees=g writes=maria
+/framepi context joao sees=g writes=joao
+/framepi context this label=narrator sees=g,maria,joao writes=g,maria,joao
+```
+
+Now the agent can save what Maria saw into Maria's memory (`in=maria`) and answer as Maria,
+knowing only what she knows (`as=maria`). A frame read from another context arrives labelled
+with its name. Only you set contexts and moves: the agent has no tool that changes them, and
+a word that names no context is refused instead of becoming a mind nobody can see into.
+
+## Configuration
+
+Optional, in `<agentDir>/framepi/config.json`:
+
+```json
+{ "checks": true, "errorMemory": true,
+  "localTools": ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"] }
+```
+
+- `checks`: the questions at the end of a task that ask the agent to record results and lessons.
+- `errorMemory`: memory inside a failed tool's output.
+- `localTools`: which tools never count as outside content. Keep `framepi_remember` and
+  `framepi_recall` in the list: with them left out, the memory's own tools count as outside
+  content, and everything saved in such a run is marked ⚠ and stops coming back on its own.
+
+A file that is not valid JSON is ignored, and `/framepi` says which file and why.
+
+## How well it works
+
+framepi is a port of a measured design: each mechanism stayed because a test showed it
+helped, and the ones that did not are written down as discarded rather than quietly dropped.
+The design, the numbers and the reasons are in [`docs/spec-1.04.md`](docs/spec-1.04.md) and
+[`docs/note-1.04.md`](docs/note-1.04.md).
+
+Limits worth knowing:
+
+- memory is only as good as what the agent decides to save;
+- models sometimes answer without searching;
+- matching is by words and their forms, not by meaning: a fact saved as "migrations" is not
+  found by a question that only says "schema changes", unless the agent saved that name too.
+
+## For AI agents
+
+If you are an agent working on this repository, read [`AGENTS.md`](AGENTS.md) first.
 
 ## Development
 
 ```bash
-npm test          # golden fixtures + unit tests, no Python needed
-npm run fixtures  # regenerate the golden outputs from the Python reference
-npm run context   # measure what this extension costs the model's context
-
-# more differential fuzz than the suite commits (needs the reference):
-python3 tools/oracle.py difffuzz 1 121 /tmp/df
-node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
+npm test             # the whole suite, no Python needed
+npx tsc --noEmit     # types
+npm run fixtures     # regenerate expected outputs from the Python reference
 ```
 
-Tests are part of the product, not a dev extra: the spec's ninth principle is that a
-change needs evidence. Keep them.
+The Python reference in `reference/` is the source of truth for behaviour; the tests compare
+the port against its outputs.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE) and, for who designed what, [`AUTHORS`](AUTHORS).
+MIT © Ch4tul. Built with AI assistance; see [`AUTHORS`](AUTHORS).
