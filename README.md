@@ -18,8 +18,9 @@ they matter.
   ⚠ and kept out of everything that comes back unasked: a rule a hostile page asked for does
   not reach the next session until a local run, or your own words, confirm it.
 - **Nothing extra runs.** No second model, no network, no background process. It adds two
-  tools and a fixed block of instructions (1,628 characters) that never changes, so the
-  prompt cache keeps working.
+  tools and about 900 tokens of fixed instructions per request — the protocol block (407) and
+  the two tool descriptions (473), the same every time — so the prompt cache keeps working.
+  `npm run context` prints those numbers with the agent's own estimator.
 
 ## What it looks like
 
