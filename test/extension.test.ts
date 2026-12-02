@@ -276,6 +276,33 @@ test("a check not asked at the end of a run comes with the next request, once (ย
   assert.ok(true, "this seed asked for nothing at the end of the run");
 });
 
+// "this run learned something" is what stops the lesson check. The harness read it back off the
+// arguments with a regex; the core sets it when it writes a lesson, a result or a rule, which is the
+// same claim about different things: what was written, not what was typed.
+test("a run counts as learned only when something was learned (ยง7.6)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [call("trying", "c_l1", "bash", "run the job"), result("c_l1", "it failed", { error: true }),
+    call("trying again", "c_l2", "bash", "run the job once more"), result("c_l2", "done")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  await fire(reg, "tool_result", { toolName: "bash", input: { command: "run the job" }, content: text("boom"), details: {}, isError: true }, fakeCtx(cwd, branch));
+  await fire(reg, "tool_result", { toolName: "bash", input: { command: "run the job once more" }, content: text("ok"), details: {}, isError: false }, fakeCtx(cwd, branch));
+  // a note that only mentions the word: it is saved, and it is not a lesson
+  const saved = await reg.tools.get("framepi_remember")
+    .execute("t_les", { frames: ['noted(topic="the log said trigger=")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  const said = saved.content.map((c: any) => c.text).join("\n");
+  assert.match(said, /A lesson for next time\?/, "a run that failed, then worked, and saved a note still owes the lesson");
+  // and the other half: saving a rule is learning, and the same question is not asked again
+  const { api: api2, reg: reg2 } = fakePi();
+  framepi(api2);
+  await fire(reg2, "session_start", {}, fakeCtx(cwd, branch));
+  await fire(reg2, "tool_result", { toolName: "bash", input: { command: "run the job" }, content: text("boom"), details: {}, isError: true }, fakeCtx(cwd, branch));
+  await fire(reg2, "tool_result", { toolName: "bash", input: { command: "run the job once more" }, content: text("ok"), details: {}, isError: false }, fakeCtx(cwd, branch));
+  const lesson = await reg2.tools.get("framepi_remember")
+    .execute("t_les_2", { frames: ['rule(trigger=[rollup, stalled], then="wait for the lock and rerun")'] }, undefined, undefined, fakeCtx(cwd, branch));
+  assert.ok(!/A lesson for next time\?/.test(lesson.content.map((c: any) => c.text).join("\n")), "saving the lesson is the answer to that check");
+});
+
 /** does the reply ask about this frame? the check line names up to three ids on one line. */
 const asksFor = (text: string, id: number): boolean =>
   text.split("\n").some((ln) => ln.startsWith("check:") && new RegExp(`#${id}\\b`).test(ln));

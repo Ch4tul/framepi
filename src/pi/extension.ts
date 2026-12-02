@@ -193,7 +193,10 @@ export default function framepi(pi: ExtensionAPI): void {
       const text = k.mem.remember(asList(params.frames), asList(params.retire), scope);
       run.savedCount = k.l.saved;
       run.savedNow = k.mem.wrote.length > 0;
-      if (k.mem.wrote.length > 0 && /trigger=|parent=|outcome=/.test(asList(params.frames).join(" "))) run.learned = true;
+      // the core already knows what it saved: a lesson, a result or a rule sets l.learned as it
+      // writes (memory.ts). Reading the words back off the arguments says the same thing less
+      // exactly — a note that merely mentions "trigger=" would count as having learned.
+      run.learned = k.l.learned;
       if (run.savedNow) sinceSave.set(project, 0);
       // §6.6: a result saved with parent=#x takes the ids of that tree out of rules in use, so the
       // reply that carries the result does not also ask for it.
