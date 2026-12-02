@@ -58,10 +58,20 @@ export function agentDir(): string {
  * moved on its own (§7.8: renaming an existing database needs approval) — worth naming
  * on the `/framepi` screen, because an empty memory next to a full one reads as amnesia.
  */
-export function strayDb(dir = agentDir()): string {
+export function strayDb(dir = agentDir(), hereEmpty = false): string {
   const here = dbPath(dir);
   const there = dbPath(join(homedir(), ".pi", "agent"));
-  return safeReal(dirname(here)) !== safeReal(dirname(there)) && existsSync(there) && !existsSync(here) ? there : "";
+  return safeReal(dirname(here)) !== safeReal(dirname(there)) && existsSync(there) && (!existsSync(here) || hereEmpty) ? there : "";
+}
+
+/**
+ * The command that would move a stray memory here, one line per file that exists: the database and
+ * the two files sqlite keeps beside it. Said, never run — §7.8: renaming an existing database needs
+ * approval, and moving files underneath a running pi is how a memory gets lost.
+ */
+export function strayMove(there: string, here = dbPath()): string[] {
+  if (there === "") return [];
+  return ["", "-wal", "-shm"].filter((s) => existsSync(there + s)).map((s) => `mv -f "${there + s}" "${here + s}"`);
 }
 
 export function dbPath(dir = agentDir()): string {

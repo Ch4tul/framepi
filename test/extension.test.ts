@@ -12,7 +12,7 @@
 // assert is the contract between the two layers, not a mock agreeing with itself.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -352,6 +352,46 @@ test("/framepi answers one screen with no arguments and rebuild is a word, not a
   assert.ok(screen.includes("on: error memory"), "what is on, and what is off");
   assert.ok(screen.includes("rebuild"), "rebuild ran");
   assert.ok(/no arguments, or 'rebuild'/.test(screen), "an unknown word is answered, not guessed");
+});
+
+// §7.8: a memory left at the default path while the agent directory moved elsewhere is named, never
+// moved. Answering /framepi opens the database, and opening creates it — so the warning has to ask
+// whether this one is empty rather than whether the file exists, or it never appears.
+test("/framepi names a stray memory and writes the command that would move it (§7.8)", async () => {
+  const home = mkdtempSync(join(tmpdir(), "fphome-"));
+  const profile = mkdtempSync(join(tmpdir(), "fpprofile-"));
+  const saved = { ...process.env };
+  try {
+    mkdirSync(join(home, ".pi", "agent", "framepi"), { recursive: true });
+    const there = join(home, ".pi", "agent", "framepi", "framepi.sqlite");
+    writeFileSync(there, "");
+    writeFileSync(`${there}-wal`, "");
+    process.env.HOME = home;
+    delete process.env.PI_CODING_AGENT_DIR;
+    process.env.FRAMEPI_AGENT_DIR = profile;
+    const { api, reg } = fakePi();
+    framepi(api);
+    const branch = [user("how are you")];
+    await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+    const written: string[] = [];
+    const write = process.stdout.write.bind(process.stdout);
+    (process.stdout as any).write = (s2: string) => { written.push(String(s2)); return true; };
+    try {
+      await reg.commands.get("framepi").handler("", fakeCtx(cwd, branch));
+    } finally {
+      (process.stdout as any).write = write;
+    }
+    const screen = written.join("");
+    assert.ok(screen.includes(there), `the screen names the memory that is not this one's:\n${screen}`);
+    assert.ok(screen.includes(`mv -f "${there}" "${join(profile, "framepi", "framepi.sqlite")}"`), "and writes the command for each file that is there");
+    assert.ok(screen.includes("close pi first"), "with the one condition that makes it safe");
+    assert.ok(existsSync(there) && existsSync(`${there}-wal`), "and moves nothing itself");
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+    rmSync(home, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true });
+  }
 });
 
 test("input is watched and never transformed (§7.1)", async () => {

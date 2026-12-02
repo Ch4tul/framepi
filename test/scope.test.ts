@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
-import { agentDir, dbPath, projectScope, gitRoot, strayDb } from "../src/pi/scope.ts";
+import { agentDir, dbPath, projectScope, gitRoot, strayDb, strayMove } from "../src/pi/scope.ts";
 
 const saved = { ...process.env };
 const restore = (): void => {
@@ -76,6 +76,14 @@ test("an empty profile next to a full memory at the default path says so, and mo
     mkdirSync(join(profile, "framepi"), { recursive: true });
     writeFileSync(dbPath(), "");
     assert.equal(strayDb(), "", "once this profile has its own memory there is nothing to name");
+    // opening a memory creates the file: an empty one of its own is the same amnesia as none,
+    // which is what /framepi finds when it answers, and the move names the files that are there.
+    writeFileSync(`${there}-wal`, "");
+    assert.equal(strayDb(profile, true), there, "an empty database of its own still leaves the full one stray");
+    assert.deepEqual(strayMove(there, dbPath()), [
+      `mv -f "${there}" "${dbPath()}"`,
+      `mv -f "${there}-wal" "${dbPath()}-wal"`,
+    ], "the command names each file that exists, and only those");
   } finally {
     restore();
     rmSync(home, { recursive: true, force: true });

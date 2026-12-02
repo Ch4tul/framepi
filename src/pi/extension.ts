@@ -12,7 +12,7 @@ import { Recall } from "../core/recall.ts";
 import { checkText, contextsLine, derive, errorFocus, learningChecks, requestFocus } from "../core/trail.ts";
 import { framepiOf, lastId, textOf, trailOf } from "./entries.ts";
 import { HELD_HEAD, PROTOCOL, RECALL_DESCRIPTION, RECALL_MESSAGE, REMEMBER_DESCRIPTION, UNAVAILABLE } from "./protocol.ts";
-import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode, strayDb } from "./scope.ts";
+import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode, strayDb, strayMove } from "./scope.ts";
 
 type Core = { l: Ledger; gate: Gate; index: Index; view: View; mem: Memory; rec: Recall };
 type Held = [string, string][];
@@ -262,7 +262,10 @@ export default function framepi(pi: ExtensionAPI): void {
         return;
       }
       const n = (sql: string): number => Number(k.l.q1(sql) ?? 0);
-      const stray = strayDb();
+      // the screen opens the database, which creates it: the empty file that arrives is the same
+      // amnesia as no file at all, so the emptiness is what is asked, not the existence.
+      const stray = strayDb(agentDir(), n("SELECT count(*) FROM log") === 0);
+      const move = strayMove(stray);
       const d = derived(ctx);
       const kinds = (["fact", "rule", "experience", "result"] as const).map((x) => `${x} ${n(`SELECT count(*) FROM current WHERE kind='${x}'`)}`).join(" · ");
       const root = gitRoot(ctx.cwd);
@@ -276,7 +279,7 @@ export default function framepi(pi: ExtensionAPI): void {
           `taint: ${d.tainted ? "outside content in the last 30 messages" : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
           `on: error memory ${cfg.errorMemory ? "yes" : "no"} · checks ${cfg.checks ? "yes" : "no"} · local tools ${cfg.localTools.length}`,
           `held for the next request: ${[...held.entries()].filter(([, v]) => v.length > 0).map(([p, v]) => `${p} (${v.length})`).join(", ") || "nothing"}`,
-          stray === "" ? "" : `note: a memory at ${stray} is not this agent directory's; nothing was moved`,
+          stray === "" ? "" : `note: a memory at ${stray} is not this agent directory's and this one is empty; nothing was moved.\n  close pi first, then:\n  ${move.join("\n  ")}`,
           ].join("\n"));
     },
   });
