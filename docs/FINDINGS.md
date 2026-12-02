@@ -176,6 +176,13 @@ destination and the three lists. It came with a bug of its own: on a row that di
 `context this …` wrote the word `this` into its label, so `move` answered `moved to this` and a pronoun
 became a mind. A word that points at a context is not a label for it.
 
+One rule kept and one sentence added. `writes=` replaces the whole list (§3.6): `writes=maria,joao` takes
+`g` out, and a scope that does not name `g` cannot save globally — so a model that had been answering
+`scope: "global"` starts being refused, by a line the user typed to add a name. The rule is right and the
+silence is not: the reply now ends with `note: g is not in writes — global saves from here are refused`
+(`for maria … there …` when the row written is another context), and only when the call actually wrote
+`writes=`.
+
 `reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
 add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's

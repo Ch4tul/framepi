@@ -386,7 +386,17 @@ export default function framepi(pi: ExtensionAPI): void {
         k.l.setContext(name, label, sees, writes, reads);
         contextsLine = ""; // the line naming the minds here is derived from this table
         cache = null;
-        say(`framepi context ${name}${label ? ` (${label})` : ""}: sees=${sees.join(" ") || "nothing, sealed"} writes=${writes.join(" ") || "-"} reads=${reads.join(" ") || "nothing"}`);
+        // `writes=` replaces the whole list (§3.6, unchanged): a line typed to add a name can drop
+        // `g` on the way, and a scope that does not name `g` loses the right to save globally — a
+        // refusal that reads as a bug to whoever set the label. The rule stays; the reply says what
+        // the new list means.
+        const dropped = pairs.some((x) => x[1] === "writes") && !writes.includes("g");
+        const note = dropped
+          ? name === project
+            ? "\n  note: g is not in writes — global saves from here are refused"
+            : `\n  note: g is not in writes for ${label || name} — global saves there are refused`
+          : "";
+        say(`framepi context ${name}${label ? ` (${label})` : ""}: sees=${sees.join(" ") || "nothing, sealed"} writes=${writes.join(" ") || "-"} reads=${reads.join(" ") || "nothing"}${note}`);
         return;
       }
       if (args.trim() !== "") {

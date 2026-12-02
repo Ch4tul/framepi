@@ -374,6 +374,17 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.equal((listed.match(/\(maria\)/gu) ?? []).length, 1, "maria is still a label once, on the row that had it:\n" + listed);
   assert.match(listed, new RegExp(`${here} \\(mestre\\)`), "and the refused call changed no row");
   assert.match(await said(reg, "context this label=mestre", cx), /\(mestre\):/, "setting the label the row already holds is not a clash");
+  // 1.05: writes= replaces the whole list. The rule stays; the reply says when g leaves the list,
+  // because the save that fails next reads like a bug to whoever typed the line.
+  const noGlobal = await said(reg, "context this sees=g,maria writes=maria", cx);
+  assert.match(noGlobal, /note: g is not in writes — global saves from here are refused/, "the note names the consequence:\n" + noGlobal);
+  const refused = await reg.tools.get("framepi_remember").execute("t_ctx_nog", { frames: ["noted(topic=the venue holds no receipts)"], scope: "global" }, undefined, undefined, cx);
+  assert.match(refused.content[0].text, /a context this one does not write/, "and the refusal it promises is real:\n" + refused.content[0].text);
+  const withG = await said(reg, "context this writes=g,maria", cx);
+  assert.ok(!withG.includes("g is not in writes"), "and the note is quiet while g stays in the list:\n" + withG);
+  const other = await said(reg, "context maria writes=maria", cx);
+  assert.match(other, /note: g is not in writes for maria — global saves there are refused/, "a note about another context says where it applies:\n" + other);
+  assert.match(await said(reg, "context maria writes=g,maria", cx), /writes=g p:/, "maria can save globally again");
   const ev: any = request("what do you know about the rehearsal");
   await fire(reg, "before_agent_start", ev, cx);
   assert.match(ev.systemPromptOptions.sections.framepi ?? "", /Contexts here: \[maria\]/, "the protocol names the minds by label, so the model reads a name");
