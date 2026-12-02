@@ -68,8 +68,19 @@ jobs:
           echo "releasing framepi@${version}"
 
       # What a person will download, and the registry's own answer about the version.
+      # On a manual run only: a version that is already on the registry cannot be dry-run again
+      # (npm answers "cannot publish over the previously published versions"), and that answer is
+      # the opposite of a failure — it says the release went out. A tag push keeps the strict
+      # dry-run, because publishing a version twice is exactly what a tag must not do.
       - name: The tarball
-        run: npm publish --dry-run
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${{ github.event_name }}" != "push" ] && npm view "framepi@${version}" version >/dev/null 2>&1; then
+            echo "framepi@${version} is already on the registry — nothing to dry-run; its own record:"
+            npm view "framepi@${version}" version dist.tarball dist.integrity gitHead
+            exit 0
+          fi
+          npm publish --dry-run
 
       - name: Publish
         if: github.event_name == 'push'
