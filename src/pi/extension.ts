@@ -134,7 +134,11 @@ export default function framepi(pi: ExtensionAPI): void {
     l.learned = run.learned;
     k.gate.user = run.user;
     k.gate.tainted = tainted;
-    k.gate.direct = !tainted; // a run carrying outside content does not say the model's words are the user's (§4.1)
+    // §4.1: two separate things. Where the request came from decides whether the words are the
+    // user's (an `input` from another extension is not); what the run touched decides whether it
+    // carries outside content. Tainted is not "not the user's words": in a tainted run a value the
+    // user did say stays clean.
+    k.gate.direct = run.origin !== "extension";
     return { inContext: d.inContext, tainted };
   };
 

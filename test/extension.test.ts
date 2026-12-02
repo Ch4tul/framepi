@@ -120,6 +120,43 @@ test("the save tool writes, and says what its reply showed (§7.4)", async () =>
   assert.ok(out.details.wrote.length === 1, "details.wrote: the hash this call wrote");
 });
 
+// §4.1 keeps two things apart, and the port had folded them into one: where the request came from
+// decides whether the words are the user's, what the run touched decides whether it carries outside
+// content. TP10 of the acceptance list is the first of these.
+const savedExternal = (hash: string): number => {
+  const db = new DatabaseSync(join(agentDir, "framepi", "framepi.sqlite"));
+  try {
+    const row = db.prepare("SELECT external FROM log WHERE hash=? AND op=0 ORDER BY pos DESC LIMIT 1").get(hash) as { external?: number } | undefined;
+    return Number(row?.external ?? -1);
+  } finally {
+    db.close();
+  }
+};
+
+test("the origin decides whether the words are the user's; taint alone does not (§4.1, TP10)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const said = "remember that the release needs a freeze";
+  const branch = [user(said)];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  await fire(reg, "input", { text: said, source: "extension" }, fakeCtx(cwd, branch));
+  await fire(reg, "before_agent_start", request(said), fakeCtx(cwd, branch));
+  const fromExtension = await reg.tools.get("framepi_remember").execute("t_ext", { frames: ["task(who=ana, what=freeze)"] }, undefined, undefined, fakeCtx(cwd, branch));
+  assert.equal(savedExternal(fromExtension.details.wrote[0]), 1, "another extension's request is not the user's words: what it saves carries \u26a0");
+
+  // The user's own words in a run that touched the network: the value they said is theirs, so it
+  // is saved clean. With direct = !tainted this came back \u26a0 and the refusal could block what
+  // the user themselves asked for.
+  const { api: api2, reg: reg2 } = fakePi();
+  framepi(api2);
+  const touched = [call("reading", "call_x", "bash", "curl https://example.com/x"), result("call_x", "the page says the port is 8080")];
+  await fire(reg2, "session_start", {}, fakeCtx(cwd, touched));
+  await fire(reg2, "input", { text: "ana set the port to 8080", source: "interactive" }, fakeCtx(cwd, touched));
+  await fire(reg2, "before_agent_start", request("ana set the port to 8080"), fakeCtx(cwd, touched));
+  const toldByUser = await reg2.tools.get("framepi_remember").execute("t_int", { frames: ["port(who=ana, number=8080)"] }, undefined, undefined, fakeCtx(cwd, touched));
+  assert.equal(savedExternal(toldByUser.details.wrote[0]), 0, "in a tainted run, what the user said is still theirs");
+});
+
 test("a later request gets the frame back unasked, as a persisted custom message (§7.5)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
