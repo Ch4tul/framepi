@@ -97,3 +97,29 @@ no numbers.
 `reference/ref104.py` is untouched and no fixture changes: the reference has no harness layer, and
 its table is `C`/`CPI`. `test/extension.test.ts` writes the file, reads the screen, then breaks the
 JSON on purpose and reads the line.
+
+---
+
+## F3 — `set_context` had no door: `/framepi context` is the user's side of §3.6
+
+**§3.6** is explicit: "The harness and the user set contexts (`set_context`, `move`); no tool of the
+AI changes them." The core implemented `set_context` and the reference documents it as
+"harness/user only (no tool of the AI)" — and neither the port nor the reference has a harness-side
+command that calls it. So on a memory with no rows in `contexts`, the features that read that table
+are unreachable: `in=` cannot name a second context, `as=` cannot look through another's eyes,
+"known to" never fires, and the protocol's `Contexts here:` line never appears. The fuzz could not
+split a tree either, because there was nothing to split it between.
+
+Amended here (§3.6, §7.8): `/framepi context <label> [sees=a,b] [writes=a,b] [reads=a,b]` and
+`/framepi contexts`. It stays the user's door — registered as a command, not a tool, so the model
+cannot call it. A label becomes `p:` + 16 hex of its sha256 (the name shape §3.6 gives a context);
+`sees=`/`writes=`/`reads=` are read as labels or names of contexts that already exist, and `sees=`
+with nothing after it seals the context, as the reference's docstring says.
+
+`reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
+add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
+which is what the harness now does. `test/extension.test.ts` names a context, points this session's
+context at it, writes with `in=`, reads with `as=`, and checks the frame landed in the name given.
+
+**Open with this:** `/framepi move #n <context>` (F1) is the other half of the same door, and it is
+only safe once a tree cannot be split — see F1.

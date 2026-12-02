@@ -1,6 +1,7 @@
 // framepi as a Pi extension (§7). The factory only registers; the database opens lazily; every hook
 // fails open: Pi goes on, the tools answer the unavailable text (spec §7.8).
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Type } from "typebox";
@@ -284,8 +285,45 @@ export default function framepi(pi: ExtensionAPI): void {
         say(`framepi rebuild: ${before.join(", ")} diverged; ${after.length === 0 ? "rebuilt and they match" : `still ${after.join(", ")}`}`, after.length === 0 ? "info" : "error");
         return;
       }
+      // §3.6: a context is named by the harness or by the user, never by a tool of the model. The
+      // core had the door (setContext) and nothing opened it, so on a memory with no rows there is
+      // no `in=`, no `as=`, no "known to", and the protocol's line about the minds here never prints.
+      const words = args.trim().split(/\s+/u).filter(Boolean);
+      if (words[0] === "contexts") {
+        const rows = k.l.db.prepare("SELECT name, label, sees, writes, reads FROM contexts ORDER BY name")
+          .all() as { name: string; label: string; sees: string; writes: string; reads: string }[];
+        say([
+          `framepi contexts — this one: ${project}`,
+          ...(rows.length === 0
+            ? ["  nothing written down: only g and this scope. /framepi context <label> sees=a,b writes=a reads=c"]
+            : rows.map((r) => `  ${r.name}${r.label ? ` (${r.label})` : ""} sees=${r.sees || "nothing, sealed"} writes=${r.writes || "-"} reads=${r.reads || "nothing"}`)),
+        ].join("\n"));
+        return;
+      }
+      if (words[0] === "context") {
+        const named = words[1] ?? "";
+        const pairs = words.slice(2).map((w) => /^([a-z]+)=(.*)$/u.exec(w)).filter((m): m is RegExpExecArray => m !== null);
+        if (named === "" || pairs.length !== words.length - 2 || pairs.some((m) => ![("sees"), "writes", "reads"].includes(m[1]))) {
+          say("framepi context <label> [sees=a,b] [writes=a,b] [reads=a,b] — other contexts by label; sees= with nothing after seals it", "error");
+          return;
+        }
+        // the same name shape the harness uses (§3.6): p: + 16 hex. The label is what the model reads.
+        const name = named === "g" || named.startsWith("p:") ? named : `p:${createHash("sha256").update(named).digest("hex").slice(0, 16)}`;
+        const label = name === named ? "" : named;
+        const list = (key: string): string[] => {
+          const m = pairs.find((x) => x[1] === key);
+          if (!m) return key === "reads" ? [] : ["g"];
+          return [...new Set(m[2].split(",").filter(Boolean).map((x) => (x === named || x === name ? name : byLabel(k, x))))];
+        };
+        const [sees, writes, reads] = [list("sees"), list("writes"), list("reads")];
+        k.l.setContext(name, label, sees, writes, reads);
+        contextsLine = ""; // the line naming the minds here is derived from this table
+        cache = null;
+        say(`framepi context ${name}${label ? ` (${label})` : ""}: sees=${sees.join(" ") || "nothing, sealed"} writes=${writes.join(" ") || "-"} reads=${reads.join(" ") || "nothing"}`);
+        return;
+      }
       if (args.trim() !== "") {
-        say("framepi: no arguments, or 'rebuild'");
+        say("framepi: no arguments, or 'rebuild', 'contexts', 'context <label> …'");
         return;
       }
       const n = (sql: string): number => Number(k.l.q1(sql) ?? 0);

@@ -303,6 +303,57 @@ test("a run counts as learned only when something was learned (§7.6)", async ()
   assert.ok(!/A lesson for next time\?/.test(lesson.content.map((c: any) => c.text).join("\n")), "saving the lesson is the answer to that check");
 });
 
+/** runs /framepi and returns what it printed: headless, it goes to stdout (§7.8). */
+const said = async (reg: Reg, args: string, ctx: any): Promise<string> => {
+  const written: string[] = [];
+  const write = process.stdout.write.bind(process.stdout);
+  (process.stdout as any).write = (s: string) => { written.push(String(s)); return true; };
+  try {
+    await reg.commands.get("framepi").handler(args, ctx);
+  } finally {
+    (process.stdout as any).write = write;
+  }
+  return written.join("");
+};
+
+/** which context a saved frame went to */
+const scopeOfHash = (hash: string): string => {
+  const db = new DatabaseSync(join(agentDir, "framepi", "framepi.sqlite"));
+  try {
+    return String((db.prepare("SELECT scope FROM current WHERE hash=?").get(hash) as { scope?: string } | undefined)?.scope ?? "");
+  } finally {
+    db.close();
+  }
+};
+
+// §3.6: a context is named by the harness or the user, never by a tool of the model. The core had
+// setContext and nothing called it, so a fresh memory could not hold a second mind: `in=`, `as=`,
+// "known to" and the protocol's line about the minds here all waited on a row nobody could write.
+test("/framepi context opens the door §3.6 leaves the user, and contexts lists what is behind it (§7.8)", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const cx = fakeCtx(cwd, [user("two minds work here")]);
+  await fire(reg, "session_start", {}, cx);
+  const here = /scope: (p:[0-9a-f]{16})/.exec(await said(reg, "", cx))?.[1] ?? "";
+  assert.ok(here !== "", "the screen names this session's context");
+  assert.match(await said(reg, "contexts", cx), new RegExp(`this one: ${here}`), "and contexts says which one this is");
+
+  const made = await said(reg, "context maria sees=g writes=maria", cx);
+  const name = /framepi context (p:[0-9a-f]{16}) \(maria\)/.exec(made)?.[1] ?? "";
+  assert.ok(name !== "", `a label gets the name shape §3.6 uses:\n${made}`);
+  assert.ok((await said(reg, "contexts", cx)).includes(`(${"maria"})`), "contexts lists it");
+  assert.match(await said(reg, `context ${here} sees=g,maria writes=g,maria`, cx), /sees=g p:/, "and this context can be told to see it");
+
+  const saved = await reg.tools.get("framepi_remember")
+    .execute("t_ctx", { frames: ["noted(topic=the rehearsal is at nine)"], in: ["maria"] }, undefined, undefined, cx);
+  assert.match(saved.content[0].text, /^#\d+ new/, `in=maria writes there: ${saved.content[0].text}`);
+  assert.equal(scopeOfHash(saved.details.wrote[0]), name, "the frame lives in the context named, not in the project");
+  const read = await reg.tools.get("framepi_recall").execute("t_ctx2", { q: "rehearsal", as: "maria" }, undefined, undefined, cx);
+  assert.match(read.content[0].text, /rehearsal/, "as=maria reads it back");
+
+  assert.match(await said(reg, "destroy everything", cx), /no arguments, or 'rebuild'/, "an unknown word is still answered, not guessed");
+});
+
 /** does the reply ask about this frame? the check line names up to three ids on one line. */
 const asksFor = (text: string, id: number): boolean =>
   text.split("\n").some((ln) => ln.startsWith("check:") && new RegExp(`#${id}\\b`).test(ln));
