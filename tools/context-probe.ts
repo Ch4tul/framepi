@@ -83,7 +83,7 @@ for (const q of REQUESTS) {
 push(row("average when it says something", Math.round(blockChars / Math.max(shown, 1)), shown ? Math.round(total / shown) : 0, `${shown} of ${REQUESTS.length} requests brought a block back`));
 push(row("the worst of them", maxChars, max, "this is the number to watch"));
 
-// 4. the held checkpoint: §7.6's checks that did not get asked come with the next request.
+// 4. the held checks: §7.6's checks that did not get asked come with the next request.
 push("\n── what a run can hold for the next one");
 const held = `${HELD_HEAD}\ncheck: #1 came up in this work. Followed it? record result(parent=#ID of the branch followed, outcome=ok|fail, signal="...")`;
 push(row("one check held", held.length, tokens(held, "user"), "carried once, then dropped"));

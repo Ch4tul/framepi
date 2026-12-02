@@ -4,6 +4,13 @@
  * layer because the trail (core) counts them to know what the run already saw — and core cannot
  * import from pi. One name, one place; the pi layer re-exports these. */
 export const RECALL_MESSAGE = "framepi-recall";
+/**
+ * A check that did not get asked is carried to the next request under this name. The word
+ * "checkpoint" is dead here — it became checks held per context — but the STRING stays: older
+ * sessions carry it in their trail and `derive` reads those entries to know what the run already
+ * saw. Changing the string would make a past session read as one where nothing was ever asked,
+ * which is a quiet way of forgetting what was asked of the model.
+ */
 export const CHECKPOINT_MESSAGE = "framepi-checkpoint";
 export const C = {
   facts: 5,
@@ -43,7 +50,7 @@ export const C = {
   relearn: 1.1,
 } as const;
 
-/** §7.2-7.6: the numbers of the harness layer — the trail, the error memory, the checkpoint. */
+/** §7.2-7.6: the numbers of the harness layer — the trail, the error memory, the held checks. */
 export const CPI = {
   factsOnError: 3,
   rulesOnError: 1,
@@ -52,5 +59,7 @@ export const CPI = {
   taintWindow: 30,
   preCompactPct: 85,
   callsWithoutSave: 8,
-  checkpointGap: 6,
+  // the reference and §8 still call this `checkpointGap`; the port names it for what it does —
+  // requests without a save before a held check is worth carrying. The number is unchanged.
+  heldGap: 6,
 } as const;

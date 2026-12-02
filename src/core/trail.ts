@@ -22,7 +22,7 @@ export type TrailEntry = {
   ctx?: string;
 };
 
-/** §7.6, each asked once per run: what the checkpoint asks the AI to learn, as keyed lines. */
+/** §7.6, each asked once per run: what the end-of-run check asks the AI to learn, as keyed lines. */
 export const CHECK = {
   use: (ids: number[]): string =>
     "check: " + ids.map((i) => `#${i}`).join(", ") +
@@ -90,7 +90,7 @@ export function derive(trail: TrailEntry[], ctx: string | null = null): [Set<str
   return [seen, inContext, tainted];
 }
 
-/** rules whose trigger the run's ACTIONS match but that did not come back for its request: the checkpoint asks to heal them (§7.6). */
+/** rules whose trigger the run's ACTIONS match but that did not come back for its request: a held check asks to heal them (§7.6). */
 export function missedByRequest(mem: Memory, done: string): number[] {
   const l = mem.ledger;
   if (done === "" || mem.gate.user === "") return [];
@@ -115,7 +115,7 @@ export function learningChecks(
   if (ids.length > 0) out.push([ids.map((i) => `use:${i}`).join(" "), CHECK.use(ids)]);
   for (const x of missedByRequest(mem, done)) if (!asked.has(`missed:${x}`)) out.push([`missed:${x}`, CHECK.missed(x)]);
   if (opts.failedThenOk && !opts.learned && !asked.has("lesson")) out.push(["lesson", CHECK.lesson()]);
-  if (opts.end && (opts.requestsSince ?? 99) >= CPI.checkpointGap) {
+  if (opts.end && (opts.requestsSince ?? 99) >= CPI.heldGap) {
     if ((opts.calls ?? 0) >= CPI.callsWithoutSave && !opts.saved && !asked.has("long")) out.push(["long", CHECK.long()]);
     if ((opts.usagePct ?? 0) >= CPI.preCompactPct && !opts.inCycle && !asked.has("full")) out.push(["full", CHECK.full()]);
   }

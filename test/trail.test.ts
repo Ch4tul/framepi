@@ -38,7 +38,7 @@ test("the focus of a request is its own words, then the newest messages, tool re
   assert.equal(errorFocus(T.filter((e) => e.error)).includes("build"), true, "the failed tool's own words");
 });
 
-test("the checkpoint asks what the run owes a lesson, once each, and only at the right moment", () => {
+test("the end-of-run checks ask what the run owes a lesson, once each, and only at the right moment", () => {
   const w = builtMemory();
   w.l.project = "g";
   w.l.session = "S1";

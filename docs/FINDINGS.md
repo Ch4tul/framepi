@@ -183,6 +183,13 @@ silence is not: the reply now ends with `note: g is not in writes — global sav
 (`for maria … there …` when the row written is another context), and only when the call actually wrote
 `writes=`.
 
+**Naming, not behaviour:** the port calls `CPI.heldGap` what the reference and §8 call
+`checkpointGap`. The number is the same six; the old name named a thing that no longer exists — the
+checkpoint became checks held per context — and a reader who looks for a gap between checkpoints
+finds none. `CHECKPOINT_MESSAGE` keeps both its name and its string: sessions already written carry
+`framepi-checkpoint` in their trail, and `derive` reads those entries to know what the run already
+saw, so renaming it would rewrite history in the wrong direction.
+
 The last hole in `label=` was a label that is a pointing word. `context this label=this` was accepted and
 `move` answered `moved to this`; `context this label=g` was accepted too, and from then on `byLabel` meets
 `g` on that row, so the model's `in=["g"]` writes into the narrator instead of the global scope. A label

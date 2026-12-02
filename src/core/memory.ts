@@ -93,7 +93,7 @@ export class Memory {
       into.delete(l.project);
       const known = into.size > 0 ? this.knownTo([...into]) : [];
       const named = [...into].map((x) => l.label(x)).sort();
-      // 1.03: said when it is news — a shared context reaches more minds than those named. A global
+      // said when it is news — a shared context reaches more minds than those named. A global
       // save in a memory that holds one context has nothing to say, and "no other context" was read
       // as news: the line is about who else knows, and nobody else knowing is not an announcement.
       if (into.size > 0 && known.length > 0 && [...known].sort().join("|") !== named.join("|")) {
@@ -309,7 +309,7 @@ export class Memory {
     return [out, hint];
   }
 
-  /** who now knows what was written: minds, not the shared contexts others see (1.03). */
+  /** who now knows what was written: minds, not the shared contexts others see. */
   knownTo(scopes: string[]): string[] {
     const l = this.ledger;
     const names = (l.col("SELECT name FROM contexts ORDER BY rowid") as string[]).filter((n) => n !== l.project);

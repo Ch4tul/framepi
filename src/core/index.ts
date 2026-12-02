@@ -9,7 +9,7 @@ import { Affixes, overlap, wordHits, type Known } from "./learn.ts";
 import type { Conditions } from "./terms.ts";
 import type { Ledger } from "./ledger.ts";
 
-/** rules that match a situation: [(id, strong)] — strong = two or more conditions met (1.01b). */
+/** rules that match a situation: [(id, strong)] — strong = two or more conditions met. */
 export type Hit = [id: number, strong: boolean];
 /** what a new frame duplicates: (the frame, what differs there, other duplicates). */
 export type Similar = [id: number, path: string | null, dups: number[]] | null;
@@ -217,7 +217,7 @@ export class Index {
     const strong: [number, string][] = [];
     const groups = new Map<string, number[]>();
     for (const x of this.relatives(fr)) {
-      if (Number(l.q1("SELECT min(pos) FROM log WHERE id=?", x) ?? 0) > l.p0) continue; // 1.03: not what this call wrote
+      if (Number(l.q1("SELECT min(pos) FROM log WHERE id=?", x) ?? 0) > l.p0) continue; // not what this call wrote
       const txt = l.textOf(x);
       if (txt === null) continue;
       const other = frameOf(txt);
@@ -247,7 +247,7 @@ export class Index {
       const ids = (groups.get(p) as number[]).sort((a, b) => a - b);
       if (ids.length === 1) return [ids[0] as number, pathName(p), []];
       if (ed.has(p)) return [ids.at(-1) as number, pathName(p), ids.slice(0, -1).slice(-C.duplicatesMax)];
-      const vp = leafTokens(fr, p); // 1.03: flag only a value that mostly repeats one already held there
+      const vp = leafTokens(fr, p); // flag only a value that mostly repeats one already held there
       const cm = ids.map((i) => {
         const set = new Set(leafTokens(frameOf(l.textOf(i) as string), p));
         let c = 0;

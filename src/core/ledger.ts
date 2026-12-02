@@ -11,7 +11,7 @@ import type { Conditions } from "./terms.ts";
 import type { Value } from "./frames.ts";
 
 export const DAY = 86_400_000;
-export const VERSION = 2; // 1.01b: the contexts table (a version-1 file is migrated on open)
+export const VERSION = 2; // the on-disk format: 2 adds the contexts table; a 1 file is migrated on open
 
 /** §3.5 — append-only: triggers forbid UPDATE and DELETE. */
 export const LOG_SCHEMA = `
@@ -105,7 +105,7 @@ export class Ledger {
       throw new Unavailable("not a framepi database: it holds tables of its own and no log. Point FRAMEPI_AGENT_DIR somewhere else");
     }
     if (v !== VERSION) {
-      // a new file gets the whole schema; a 1.01a file (1) only gains the contexts table. One transaction.
+      // a new file gets the whole schema; a version-1 file only gains the contexts table. One transaction.
       this.db.exec("BEGIN IMMEDIATE");
       try {
         for (const st of splitStatements((v === 0 ? LOG_SCHEMA + DERIVED_SCHEMA : "") + CONTEXT_SCHEMA)) this.db.exec(st);
@@ -140,7 +140,7 @@ export class Ledger {
     return this.db.prepare(sql).all(...(a as never[])).map((r) => Object.values(r)[0] as string | number);
   }
 
-  /** §3.6: the scopes this context sees — itself and, transitively, what it sees. No row = 1.01a: it sees `g`. */
+  /** §3.6: the scopes this context sees — itself and, transitively, what it sees. No row: it sees `g`. */
   viewOf(name: string): string[] {
     const out: string[] = [];
     const todo = [name];
@@ -298,7 +298,7 @@ export class Ledger {
     ) as number[]).map(Number).filter((d) => !ids.includes(d));
   }
 
-  /** 1.01b: a frame shown as a try of a rule, never as a frame of the tree. */
+  /** a frame shown as a try of a rule, never as a frame of the tree. */
   isResult(i: number): boolean {
     return this.db.prepare(`SELECT 1 AS one FROM current WHERE id=? AND parent<>0 AND kind='experience'`).get(i) !== undefined;
   }
