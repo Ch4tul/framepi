@@ -122,6 +122,10 @@ A file that is not valid JSON is ignored, and `/framepi` says which file and why
 
 ## How well it works
 
+This package implements [spec 1.04](docs/spec-1.04.md): the text it sends into every request is
+[`docs/protocol-1.04.txt`](docs/protocol-1.04.txt), byte for byte, and it does not change between
+releases — a protocol change is a new spec version, not a fix.
+
 framepi is a port of a measured design: each mechanism stayed because a test showed it
 helped, and the ones that did not are written down as discarded rather than quietly dropped.
 The design, the numbers and the reasons are in [`docs/spec-1.04.md`](docs/spec-1.04.md) and

@@ -171,9 +171,10 @@ npm token exists anywhere. Things that cost time to discover twice:
 - a new publisher expires unless its first publish succeeds within 2 days — create the publisher
   and tag the release in the same sitting;
 - npm CLI ≥ 11.5.1 and Node ≥ 22.14, provenance written automatically (no `--provenance`).
-- The registry holds `framepi@1.0.4` today, published by hand before this workflow existed.
-  A direct `npm publish` from a shell answers `EOTP` (the account is 2FA strict) — that is not the
-  release path, and nothing here needs a token to be created.
+- What the registry holds is whatever the last tag published (`npm view framepi version`). The
+  first one went out by hand, before this workflow existed; a direct `npm publish` from a shell
+  answers `EOTP` because the account is 2FA strict. That is not the release path, and nothing here
+  needs a token to be created.
 
 `workflow_dispatch` runs everything and stops at the dry-run.
 

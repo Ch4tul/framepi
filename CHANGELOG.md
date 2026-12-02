@@ -3,7 +3,13 @@
 Numbers that appear here were measured on the machine they were written on; the command
 that measures them is named, so they can be checked rather than believed.
 
-## Unreleased — fifteen items from the audit, against the reference
+## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
+
+By semver this is a minor, not a patch: one bug changed what the memory
+answers (the current request now beats the history), and the user gained
+words of their own (`/framepi context`, `/framepi contexts`,
+`/framepi move`, `framepi/config.json`). The protocol the model reads is
+byte for byte the one 1.0.4 shipped.
 
 **For whoever uses it.** Four things change, and none of them asks for a new habit:
 
@@ -23,7 +29,8 @@ that measures them is named, so they can be checked rather than believed.
 The protocol the model reads and the two tool descriptions are unchanged, byte for byte, so the
 prompt cache keeps working exactly as it did.
 
-Fifteen items, one commit each. What changed was measured the same way every time: `npm test`,
+The audit's fifteen items came first, one commit each; the command surface took five more after
+an RP run end to end (section 4). What changed was measured the same way every time: `npm test`,
 `npx tsc --noEmit`, and `tools/difffuzz-sweep.ts` — the port against `reference/ref104.py` on
 random scripts. Parts 1 and 2 left the reference alone: the port was the one that was wrong, and
 ref104 still wins. Part 3 changed behaviour, so it changed the reference too, regenerated every
