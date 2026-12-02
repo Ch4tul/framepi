@@ -5,6 +5,24 @@ that measures them is named, so they can be checked rather than believed.
 
 ## Unreleased — fifteen items from the audit, against the reference
 
+**For whoever uses it.** Four things change, and none of them asks for a new habit:
+
+- **A long session no longer loses the question.** The words you just typed are what bring the
+  memory back. Before, the rarer words of an old conversation filled the 30 slots and the current
+  request was dropped — the memory answered an earlier question instead of yours.
+- **Who said it decides what it may change.** Your own words, the agent's own run and content it
+  read on the web are told apart; a save that came from outside stays marked ⚠ and cannot
+  overwrite what you confirmed. A global save stopped claiming it told someone new.
+- **The end-of-task questions stopped asking for what was already saved.** A result recorded under
+  a rule takes that rule out of the questions in the same reply, and a rule that was shown with a
+  mistake is treated as in use until its result arrives.
+- **New words, all of them yours:** `/framepi context`, `/framepi contexts` and `/framepi move`
+  for keeping separate memories in one conversation, and `framepi/config.json` for the three
+  switches. A memory left behind at an old path is named, never moved over your head.
+
+The protocol the model reads and the two tool descriptions are unchanged, byte for byte, so the
+prompt cache keeps working exactly as it did.
+
 Fifteen items, one commit each. What changed was measured the same way every time: `npm test`,
 `npx tsc --noEmit`, and `tools/difffuzz-sweep.ts` — the port against `reference/ref104.py` on
 random scripts. Parts 1 and 2 left the reference alone: the port was the one that was wrong, and
