@@ -183,6 +183,14 @@ silence is not: the reply now ends with `note: g is not in writes — global sav
 (`for maria … there …` when the row written is another context), and only when the call actually wrote
 `writes=`.
 
+The last hole in `label=` was a label that is a pointing word. `context this label=this` was accepted and
+`move` answered `moved to this`; `context this label=g` was accepted too, and from then on `byLabel` meets
+`g` on that row, so the model's `in=["g"]` writes into the narrator instead of the global scope. A label
+that is `this`, `g`, or begins `p:` — the three shapes the resolver reads before it reads the table — is
+refused, nothing written. (`in=` and `as=` from the tools keep their own guard: a word that is not a
+context the caller can write or see is refused by `writable()` and `scopes()`, so a typo there invents
+nothing and needs no name check of its own.)
+
 `reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
 add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's

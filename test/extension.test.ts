@@ -385,6 +385,18 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   const other = await said(reg, "context maria writes=maria", cx);
   assert.match(other, /note: g is not in writes for maria — global saves there are refused/, "a note about another context says where it applies:\n" + other);
   assert.match(await said(reg, "context maria writes=g,maria", cx), /writes=g p:/, "maria can save globally again");
+  // 1.05: a word the resolver answers to before it reads the table is not a label — `this`, `g`,
+  // and the p:… name shape. Given as a label, byLabel meets it first: the model's in=["g"] would
+  // land in whoever borrowed the word instead of the global scope.
+  for (const word of ["this", "g", "p:0000000000000000"]) {
+    const refused = await said(reg, `context this label=${word}`, cx);
+    assert.match(refused, new RegExp(`label ${word} is a word that points`), `${word} is a word that points, not a label:\n` + refused);
+  }
+  const after = await said(reg, "contexts", cx);
+  assert.ok(!/ \((this|g|p:[0-9a-f]+)\)/u.test(after), "and none of the three wrote a row:\n" + after);
+  assert.match(after, new RegExp(`${here} \\(mestre\\)`), "this one still carries the label it had");
+  const glob = await reg.tools.get("framepi_remember").execute("t_ctx_res", { frames: ["noted(topic=the venue keeps no receipts)"], in: ["g"] }, undefined, undefined, cx);
+  assert.match(glob.content[0].text, /^#\d+ new/, "and in=[\"g\"] is still the global scope:\n" + glob.content[0].text);
   const ev: any = request("what do you know about the rehearsal");
   await fire(reg, "before_agent_start", ev, cx);
   assert.match(ev.systemPromptOptions.sections.framepi ?? "", /Contexts here: \[maria\]/, "the protocol names the minds by label, so the model reads a name");

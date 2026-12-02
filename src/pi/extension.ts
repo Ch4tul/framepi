@@ -354,6 +354,13 @@ export default function framepi(pi: ExtensionAPI): void {
         // Two rows cannot carry the same label. `in=` and `as=` pick a context by label, and with a
         // duplicate SQLite answers with whichever row it meets first — so half the saves land in a
         // context nobody named (§3.6). A label that shadows a name (`g`) is the same trap.
+        // A word the resolver answers to before it reads the table cannot be a label. `this` and `g`
+        // point at contexts, and `p:…` is the name shape §3.6 gives them: given as a label, the word
+        // is what byLabel meets first, so the model's `in=["g"]` lands in whoever borrowed it.
+        if (label === "this" || label === "g" || label.startsWith("p:")) {
+          say(`framepi context: label ${label} is a word that points (this, g, p:…) — pick another label`, "error");
+          return;
+        }
         if (label !== "") {
           const owner = (k.l.db.prepare("SELECT name FROM contexts WHERE (label=? OR name=?) AND name<>?").get(label, label, name) as { name: string } | undefined)?.name;
           if (owner !== undefined) {
