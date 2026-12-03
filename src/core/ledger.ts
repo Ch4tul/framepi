@@ -248,7 +248,11 @@ export class Ledger {
     return (this.q1("SELECT scope FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i) as string | null) ?? null;
   }
 
-  /** does the version that holds now come from outside content? (the log row that began this version) */
+  /**
+   * does the version that holds now come from outside content? (the log row that began this version)
+   * For the tests. What reads memory from outside reads the log's `external` column, as framebench
+   * does; this is not a surface to build on.
+   */
   externalNow(i: number): number {
     return Number(this.q1("SELECT external FROM log WHERE pos=(SELECT since FROM current WHERE id=?)", i) ?? 0);
   }
@@ -325,6 +329,8 @@ export class Ledger {
   /**
    * One write of the ledger: append and re-index. A trigger-only edit keeps `since`, because
    * `×N` and the score count the *content* version (§2.2). One transaction, one queue (§3.7).
+   * For the tests, which write a step by hand; saving goes through `Memory`, which chooses what to
+   * write. Not a surface to build on.
    */
   applyOp(step: Step): { pos: number; id: number; since?: number; hash?: string } {
     const { op, target, scope, external, text } = step;

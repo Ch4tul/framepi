@@ -171,6 +171,8 @@ export class Index {
     return out;
   }
 
+  /** the trigger words of a frame, as the index holds them. For the tests; what reads memory from
+   * outside takes `current.trigger`. Not a surface to build on. */
   triggerOf(i: number): string[] {
     const enc = (this.ledger.q1("SELECT trigger FROM current WHERE id=?", i) as string | null) ?? "";
     return conditionWords(decodeConditions(enc));
