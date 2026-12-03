@@ -35,6 +35,9 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 - `test/`: `node:test`; generated fixtures in `test/fixtures/`.
 - `tools/`: `oracle.py` (fixtures), `cli.ts` (the memory from the command line), `difffuzz-sweep.ts`,
   probes against a real Pi. None of it ships: `npm pack --dry-run` lists no `tools/`.
+- `bench/`: framebench, the one memory test (`framebench/` the generator, the scorer and the
+  report; `runner/` lives a world in Pi and stands BM25 and the raw log beside it; `workspace/` the
+  files a world's project has). Not shipped, and its code is not edited to make a version pass.
 - `docs/`:
   - `spec-1.04.md`: the behaviour; the § numbers in comments point here;
   - `note-1.04.md`: why 1.04;
@@ -48,6 +51,8 @@ npm test                    # the whole suite; needs no Python
 npx tsc --noEmit
 npm run fixtures            # needs python3; regenerates every expected output
 npm run context             # what the extension costs the model's context, in pi's own estimator
+npm run bench:selftest      # framebench checks its own scorer and its worlds (no model, seconds)
+npm run bench:smoke         # a scripted model lives one world in Pi: the plumbing, not the memory
 
 # more differential fuzz than the suite commits (needs the reference):
 python3 tools/oracle.py difffuzz 1 121 /tmp/df
@@ -64,6 +69,18 @@ node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
   every reply, every block and every row of the database. Eight seeds are committed; sweep more
   with the two commands above. **A seed that diverges becomes a committed seed, not a test that
   goes quiet.**
+
+## Measuring a change in behaviour
+
+framebench (`bench/`) is the acceptance test for anything that changes what the model sees or what memory does:
+`src/core`, the protocol, the tool descriptions, a hint or a check.
+- Run the candidate and the current version on the same worlds (A-en, B-pt, C-ar, D-ja) and the same model, then
+  `python3 -m framebench compare W A B ...`. It ships only on **PASS**, and only if the cost per question and per turn
+  did not grow.
+- The noise of a model is measured once, by comparing a version with itself; pass it as `--noise`.
+- Never edit `bench/framebench/` to make a version pass. A change to the generator or the scorer is a new bench version
+  (`framebench-2`); results of different bench versions are not compared.
+- Runs go in `runs/` and are never committed.
 
 ## Known traps
 

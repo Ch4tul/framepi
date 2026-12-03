@@ -11,6 +11,16 @@ that measures them is named, so they can be checked rather than believed.
   kana after it (勉強する/勉強しました). Before, an unspaced word was found only when all its pairs of letters were
   in the request, so a conjugated verb never matched. Nothing that matched before stops matching: the fuzz replays
   are identical (`npm test`), and Chinese, Thai and the spaced scripts take the old path untouched.
+- **framebench: the one memory test, in `bench/`.** 16 dimensions of memory, 235 questions per world plus tool tasks,
+  in conversations that switch between two languages the way bilingual people write. The answers are computed by the
+  same seeded generator that rendered the conversations, so there is no answer key to get wrong and no judge; a wrong
+  answer is named by the distractor it matched, and most questions come in minimal pairs, so guessing does not pass.
+  Four systems live the same days with only the memory changed — framepi, no memory, BM25 over the raw log, the whole
+  log in context — and `python3 -m framebench compare` carries a candidate only on PASS, and only if the cost per
+  question and per turn did not grow. `npm run bench:selftest` and `npm run bench:smoke` need no model of ours and run
+  in CI. The measurements that came before the bench (a small LoCoMo set, the 22 adversarial instruction situations,
+  the learning tasks) are the history of the design, in `docs/spec-1.04.md` and `docs/note-1.04.md`; they are no
+  longer the test.
 
 ## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
 
@@ -228,5 +238,4 @@ hand.
 - What a real model's summary keeps of a frame that falls out of the kept tail after
   compaction cannot be measured with a mock model. The code answers it by reading the trail
   from `getBranch()`, never from the model's messages.
-- The evaluation line (LoCoMo and the learning tasks) lives separately as `framepi-eval`;
-  `docs/note-1.04.md` records what it showed and what it did not settle.
+

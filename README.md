@@ -134,25 +134,19 @@ This package implements [spec 1.04](docs/spec-1.04.md): the text it sends into e
 spec version, and the release notes say when it does — a protocol change is a new spec version,
 not a fix, because it costs every reader's prompt cache.
 
-framepi is a port of a measured design: each mechanism stayed because a test showed it
-helped, and the ones that did not are written down as discarded rather than quietly dropped.
-The design, the numbers and the reasons are in [`docs/spec-1.04.md`](docs/spec-1.04.md) and
-[`docs/note-1.04.md`](docs/note-1.04.md). Three of those numbers, with the size of the test next
-to each one:
+Every version is measured with **framebench** ([`bench/`](bench/README.md)): one test of 16 dimensions of memory —
+details, updates, multi-hop, facts asked in other words, other forms or another language, episodes, time, one person
+from every side, beliefs and rumours, role-play perspective, inference from a stated trait, learning from a tool that
+failed, preferences, abstention, provenance, retraction and interference — 235 questions per world plus tool tasks,
+in conversations that switch between two languages (English and Portuguese; Arabic and English; Japanese and English).
+The answers are computed by the same generator that wrote the conversations, so there is no answer key to get wrong
+and no judge; questions come in minimal pairs, so guessing does not pass. It runs on your machine with your model.
 
-- On a small LoCoMo set — five conversations, 200 questions, one model ingesting the
-  conversations and a second one judging blind — framepi answered **64–66%** of the questions.
-  The same agent with no memory and only an 8k window of the conversation answered 37–38.5%.
-- The misses are mostly not a search problem. Of 84 real misses: 35 had never been saved, 26
-  were saved and never shown, 23 were shown and answered wrong. Asked on purpose, one
-  `framepi_recall` of the question finds the right frame in 152 of 200 — as well as an ideal
-  BM25 top-5, and short of an ideal top-12, which is 163.
-- The instructions the model reads are scored against 22 adversarial situations: 21.62 of 22
-  with Sonnet, 20.75 of 22 with Haiku.
+Results for this version: *pending calibration* (per model: framepi side by side with the same agent with no memory,
+with BM25 over the raw log of past days, and with the whole log in context; tokens per question beside each).
 
-Small tests, said as small. Five conversations and 200 questions, and almost all of the
-measuring done with Claude Haiku and Sonnet: a small local model is less measured ground, so
-these percentages will not transfer exactly to one.
+How the design got here, before the bench existed, is in [`docs/spec-1.04.md`](docs/spec-1.04.md) and
+[`docs/note-1.04.md`](docs/note-1.04.md).
 
 Limits worth knowing:
 
@@ -171,6 +165,8 @@ If you are an agent working on this repository, read [`AGENTS.md`](AGENTS.md) fi
 npm test             # the whole suite, no Python needed
 npx tsc --noEmit     # types
 npm run fixtures     # regenerate expected outputs from the Python reference
+npm run bench:selftest   # framebench checks its own scorer and its worlds (python3, no model)
+npm run bench:smoke      # the bench's plumbing: a scripted model lives a whole world in Pi
 ```
 
 The Python reference in `reference/` is the source of truth for behaviour; the tests compare
