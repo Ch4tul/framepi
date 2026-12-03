@@ -3,6 +3,15 @@
 Numbers that appear here were measured on the machine they were written on; the command
 that measures them is named, so they can be checked rather than believed.
 
+## Unreleased (1.1.1)
+
+- **Japanese rules come back when the verb is conjugated.** A trigger word like 書く now finds 書いた in a request:
+  a kanji stem followed by a kana the memory has seen alternate with the word's own after other kanji (く/い, る/た,
+  む/ん), learned from what it wrote, with no list of the language. A stem of two kanji or more matches with any
+  kana after it (勉強する/勉強しました). Before, an unspaced word was found only when all its pairs of letters were
+  in the request, so a conjugated verb never matched. Nothing that matched before stops matching: the fuzz replays
+  are identical (`npm test`), and Chinese, Thai and the spaced scripts take the old path untouched.
+
 ## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
 
 By semver this is a minor, not a patch: one bug changed what the memory

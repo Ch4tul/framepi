@@ -47,6 +47,7 @@ export const C = {
   endingsPer: 1000,
   beginningsShare: 0.5,
   beginningsMin: 5,
+  kanaPairs: 2,
   relearn: 1.1,
 } as const;
 

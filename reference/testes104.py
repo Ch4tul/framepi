@@ -93,7 +93,7 @@ def TN4():   # 0.93/0.94: the same word in another form, with no word list: a co
                  ('البيانات', 'بيانات'), ('ativar', 'desativar')]:
         eq(same_word(a, b, cold), False, (a, b))
     k = learn_affixes(['rotate', 'rotation', 'create', 'creation', 'build', 'building', 'deploy', 'deploying', 'publicar', 'publicacao', 'validar', 'validacao'])
-    eq(k, ({('e', 'ion'): 2, ('', 'ing'): 2, ('cao', 'r'): 2}, 2, {}, {0: 5}))   # beginnings: read backwards, below their bar of 5, not even counted; the bar is per alphabet (0 = Latin)
+    eq(k, ({('e', 'ion'): 2, ('', 'ing'): 2, ('cao', 'r'): 2}, 2, {}, {0: 5}, {}))   # beginnings: read backwards, below their bar of 5, not even counted; the bar is per alphabet (0 = Latin)
     for a, b, r in [('test', 'testing', True), ('relate', 'relation', True), ('migrar', 'migracao', True), ('migrate', 'migrations', False), ('fail', 'failure', False)]:
         eq(same_word(a, b, k), r, (a, b))
     eq((same_word('test', 'tests', ({('', 's'): 40}, 5, {}, 20)), same_word('cancel', 'cancer', ({('l', 'r'): 1}, 5, {}, 20))), (True, False))   # a big memory asks for evidence
@@ -120,6 +120,17 @@ def TN12():  # 0.93: the memory learns the endings of its own words; the thresho
     eq(ev(m, 'a migração do schema'), ('', [], []))            # migrar/migracao: nothing says yet that -r and -cao are the same word
     g(m, 'note(text="publicar publicacao validar validacao")'); eq(m.known()[0].get(('cao', 'r')), 2)
     eq(ev(m, 'a migração do schema')[0], B('#1 rule(trigger=[migrar, schema], steps="1) backup 2) migrar")'))
+
+@test
+def TN13j():  # 1.1.1: Japanese conjugates in the kana after a kanji stem; the memory learns which kana alternate (§3.4)
+    m = new(); g(m, 'rule(trigger=[手紙を書く], steps="下書きを先に")')
+    eq('#1 rule' in ev(m, '手紙を書いた')[0], False)                          # 書く/書いた: く and い are not yet the same word
+    g(m, 'note(text="本を書いた 本を書く 話を聞いた 話を聞く 駅まで歩いた 駅まで歩く")'); eq(m.known()[4].get(('い', 'く')), 3)
+    eq('#1 rule(trigger=[手紙を書く]' in ev(m, '手紙を書いた')[0], True)         # learned from what it wrote: now the rule comes back
+    eq(word_hits(['食べる'], tokens('昨日寿司を食べた')), {'食べる'})            # the same first kana needs nothing learned
+    eq(word_hits(['勉強する'], tokens('日本語を勉強しました')), {'勉強する'})    # a stem of two kanji is specific enough by itself
+    eq(word_hits(['書く'], tokens('書類を出した'), m.known()), set())          # a kanji followed by a kanji is another word
+    eq(word_hits(['生きる'], tokens('子供が生まれた'), m.known()), set())      # き/ま after one kanji only: chance
 
 @test
 def TN13():  # 0.94: a language that marks grammar at the start of its words: the memory learns the beginning (Arabic al-) and the trigger follows

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
 import { Index } from "../src/core/index.ts";
-import { Affixes, COLD, sameWord, wordHits, type Known } from "../src/core/learn.ts";
+import { Affixes, COLD, learnAffixes, sameWord, wordHits, type Known } from "../src/core/learn.ts";
 import { endsOf, tokens } from "../src/core/language.ts";
 import { frameOf } from "../src/core/frames.ts";
 
@@ -57,6 +57,21 @@ test("which words of the trigger are the same word as a word of the situation", 
   }
   const unspaced = (g.wordHits as { G: string[]; known: string[] }[]).filter((c) => /[㄰-鿿฀-๿]/.test(c.G[0] as string));
   assert.ok(unspaced.length > 0 && unspaced.some((c) => c.known.length > 0), "a word of an unspaced script is found by its pairs");
+});
+
+test("Japanese: the kana a kanji stem conjugates in, learned from what the memory wrote, and the stems found by them (§3.4)", () => {
+  const ja = g.kana as { vocab: string; J: [string[], number][]; hits: { G: string; R: string[]; known: string[]; cold: string[] }[] };
+  const kj = learnAffixes(tokens(ja.vocab, 500));
+  assert.deepEqual(sortedE(kj[4]), ja.J, "pairs of kana, counted by kanji");
+  for (const c of ja.hits) {
+    assert.deepEqual([...wordHits([c.G], c.R, kj)].sort(), c.known, `wordHits learned ${c.G}`);
+    assert.deepEqual([...wordHits([c.G], c.R, COLD)].sort(), c.cold, `wordHits cold ${c.G}`);
+  }
+  const found = (G: string, R: string, kn: Known): boolean => wordHits([G], tokens(R), kn).size > 0;
+  assert.ok(found("食べる", "昨日寿司を食べた", COLD), "a shared first kana needs nothing learned");
+  assert.ok(!found("書く", "手紙を書いた", COLD) && found("書く", "手紙を書いた", kj), "く/い is learned, not known in advance");
+  assert.ok(!found("生きる", "子供が生まれた", kj), "a kana pair seen after one kanji is chance");
+  assert.ok(!found("書く", "書類を出した", kj), "a kanji followed by another kanji is another word");
 });
 
 test("the focus the reference tokenized is the focus we tokenize", () => {
