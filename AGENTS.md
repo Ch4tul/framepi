@@ -20,6 +20,8 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 6. **One change per commit.** `npm test` and `npx tsc --noEmit` green on each; plain
    conventional messages.
 7. **Never commit a database** (`*.sqlite*`).
+8. **Never run `git clean` in the main tree: an untracked file there is someone's work.** Use
+   `git clean -n` first, or `git stash -u`.
 
 ## Map
 
@@ -31,7 +33,8 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 - `src/pi/`: the Pi layer. `extension` (hooks, tools, `/framepi`), `protocol`, `scope` (file
   and project), `entries` (session entries to trail).
 - `test/`: `node:test`; generated fixtures in `test/fixtures/`.
-- `tools/`: `oracle.py` (fixtures), `difffuzz-sweep.ts`, probes against a real Pi.
+- `tools/`: `oracle.py` (fixtures), `cli.ts` (the memory from the command line), `difffuzz-sweep.ts`,
+  probes against a real Pi. None of it ships: `npm pack --dry-run` lists no `tools/`.
 - `docs/`:
   - `spec-1.04.md`: the behaviour; the § numbers in comments point here;
   - `note-1.04.md`: why 1.04;
