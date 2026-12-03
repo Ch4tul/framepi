@@ -1,0 +1,59 @@
+name: check
+
+# The four things that must be true before anything else in this repository is worth reading:
+# the types answer, the suite agrees with the reference, framebench checks itself, and the bench's
+# plumbing still lives a world in Pi with the extension. The publish job runs the same four; this
+# one runs them on every push and pull request, because a push to `main` otherwise goes unverified
+# between releases — publish only fires on a tag or by hand.
+#
+# Neither step here needs a model of ours: `bench:selftest` computes expected answers from the
+# generator, and `bench:smoke` stands a scripted OpenAI-compatible server in for the LLM. A real
+# model belongs in a person's machine and in the calibration, not in CI.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          # The suite is measured on node 24; package.json asks for >= 22.19.0 because
+          # node:sqlite exists without a flag only from 22.13.
+          node-version: "24"
+          package-manager-cache: false
+
+      # No install scripts: nothing in the suite needs one, and it keeps the build honest.
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Types
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      # The bench checks its own scorer and its four worlds in all four languages: seconds, no model.
+      - name: The bench checks itself
+        run: npm run bench:selftest
+
+      # A scripted model lives a whole world in Pi with the extension, then BM25 over the raw log
+      # does the same: the plumbing (project scope, one occasion per day, the world's clock, the
+      # report, the standings, refused saves counted), not the quality of the memory.
+      - name: The bench's plumbing
+        run: npm run bench:smoke
