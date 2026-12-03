@@ -57,6 +57,16 @@ jobs:
       - name: Tests
         run: npm test
 
+      # framebench (bench/), two steps that need no model of ours: the selftest checks the scorer
+      # and the four worlds in all four languages, and the smoke run stands a scripted model in for
+      # the LLM and lives a whole world in Pi with the extension. A release that broke the
+      # plumbing fails here instead of on a person who installed it.
+      - name: The bench checks itself
+        run: npm run bench:selftest
+
+      - name: The bench's plumbing
+        run: npm run bench:smoke
+
       - name: The tag says the version package.json says
         if: github.event_name == 'push'
         run: |

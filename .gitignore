@@ -16,6 +16,9 @@ framepi.log
 *.tmp
 .DS_Store
 
+# bench runs: sessions, memory files, scores. Never in git (bench/README.md, "runs/")
+runs/
+
 # python bytecode (the reference and the oracle are source; the .pyc is not)
 __pycache__/
 *.pyc
