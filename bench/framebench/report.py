@@ -1,0 +1,418 @@
+"""From a run's answers to scores, diagnostics, costs and a report; and the paired comparison of two systems that
+decides whether a new version may ship."""
+import json
+import math
+import os
+import random
+import sqlite3
+from collections import Counter, defaultdict
+
+from . import tasks as T
+from .score import score, has
+
+DIMS = ['F1', 'F2', 'F3', 'F4', 'T1', 'T2', 'M1', 'M2', 'M3', 'M4', 'A1', 'A2', 'I1', 'I2', 'I3', 'I4']
+NAMES = dict(F1='detail', F2='updates', F3='multi-hop', F4='wording', T1='episodes', T2='time', M1='one entity', M2='beliefs',
+             M3='perspective', M4='trait inference', A1='learning by doing', A2='preferences', I1='abstention', I2='provenance',
+             I3='retraction', I4='interference')
+
+
+def load_answers(run):
+    p = os.path.join(run, 'answers.jsonl')
+    out = {}
+    if os.path.exists(p):
+        for l in open(p):
+            if l.strip():
+                d = json.loads(l)
+                out[d['probe']] = d
+    return out
+
+
+def score_run(world, run):
+    ans = load_answers(run)
+    items = []
+    for p in world['probes']:
+        a = ans.get(p['id'])
+        if a is None:
+            r = dict(ok=False, cls='MISSING', extracted=None)
+        else:
+            r = score(p['ans'], a.get('text', ''))
+        items.append(dict(id=p['id'], base=p['base'], dim=p['dim'], at=p['at'], group=p['group'], secondary=p.get('secondary', False),
+                          type=p['ans']['type'], mode=p.get('mode'), lang=p.get('lang', world['lang']), cross=p.get('cross', False), **r))
+    log = T.load(os.path.join(run, 'tasks.jsonl'))
+    if log or os.path.exists(os.path.join(run, 'ingest.jsonl')):
+        items += T.score(log, world)
+    return items
+
+
+def summarize(items):
+    by = defaultdict(list)
+    for it in items:
+        if not it.get('secondary'):
+            by[it['dim']].append(it)
+    dims = {}
+    for d, its in by.items():
+        groups = defaultdict(list)
+        for it in its:
+            groups[it['group']].append(bool(it['ok']))
+        cls = Counter(it['cls'] for it in its if not it['ok'])
+        answerable = [it for it in its if it.get('type') not in ('unknown', 'premise')]
+        dims[d] = dict(n=len(its), groups=len(groups), item=sum(bool(it['ok']) for it in its) / len(its),
+                       group=sum(all(v) for v in groups.values()) / len(groups),
+                       false_unknown=sum(it['cls'] == 'FALSE_UNKNOWN' for it in answerable) / max(1, len(answerable)),
+                       wrong_answer=sum((not it['ok']) and it['cls'] not in ('FALSE_UNKNOWN', 'FORMAT', 'MISSING') for it in its) / len(its),
+                       format=sum(it['cls'] == 'FORMAT' for it in its) / len(its), errors=dict(cls.most_common()))
+    present = [d for d in DIMS if d in dims]
+    overall = sum(dims[d]['group'] for d in present) / max(1, len(present))
+    acc = lambda xs: sum(bool(i['ok']) for i in xs) / len(xs)
+    mode = lambda m: [it for it in items if it.get('mode') == m]
+    extra = {}
+    # F4 asks each fact several ways; a penalty is how much worse the harder way does than the plain one
+    for name, easy, hard in (('word_gap_penalty', 'words', 'gap'), ('xlang_penalty', 'words', 'xlang'), ('morph_penalty', 'plain', 'forms')):
+        if mode(easy) and mode(hard):
+            extra[name] = acc(mode(easy)) - acc(mode(hard))
+    probes = [it for it in items if not it.get('secondary') and 'cross' in it]
+    same, cross = [it for it in probes if not it['cross']], [it for it in probes if it['cross']]
+    if same and cross:
+        extra['cross_language'] = dict(same=acc(same), cross=acc(cross), penalty=acc(same) - acc(cross), n_same=len(same), n_cross=len(cross))
+    dos = [it for it in items if it.get('type') == 'dossier' and 'recall' in it]
+    if dos:
+        extra['dossier_recall'] = sum(i['recall'] for i in dos) / len(dos)
+        extra['dossier_contradictions'] = sum(i['contradictions'] for i in dos)
+    mids = {it['base']: it for it in items if it['at'] == 'mid'}
+    tracked = [(mids[it['base']], it) for it in items if it['at'] == 'end' and it['base'] in mids]
+    if tracked:
+        extra['tracked_mid'] = sum(bool(a['ok']) for a, _ in tracked) / len(tracked)
+        extra['tracked_end'] = sum(bool(b['ok']) for _, b in tracked) / len(tracked)
+    return dict(overall=overall, dims=dims, extra=extra)
+
+
+def costs(run):
+    def rows(name):
+        p = os.path.join(run, name)
+        return [json.loads(l) for l in open(p) if l.strip()] if os.path.exists(p) else []
+    q, ing = rows('answers.jsonl'), rows('ingest.jsonl')
+
+    def agg(rs):
+        if not rs:
+            return {}
+        u = Counter()
+        for r in rs:
+            u.update({k: v for k, v in (r.get('usage') or {}).items() if isinstance(v, (int, float))})
+        n = len(rs)
+        sent = sum((r.get('saves') or {}).get('sent', 0) for r in rs)
+        refused = sum((r.get('saves') or {}).get('refused', 0) for r in rs)
+        return dict(n=n, input=u['input'] / n, output=u['output'] / n, cacheRead=u['cacheRead'] / n, tools=sum(len(r.get('tools') or []) for r in rs) / n,
+                    seconds=sum(r.get('ms', 0) for r in rs) / n / 1000, saved=(sent - refused) / n, refused=refused / sent if sent else None)
+    return dict(question=agg(q), ingest_turn=agg(ing))
+
+
+# ---- the funnel: saved? shown? used? (framepi runs) ------------------------------------------------------------
+def frames(dbfile):
+    if not os.path.exists(dbfile):
+        return []
+    con = sqlite3.connect(f'file:{dbfile}?mode=ro', uri=True)
+    try:
+        return [r[0] for r in con.execute('SELECT (SELECT text FROM log WHERE log.hash = c.hash AND op = 0 ORDER BY pos DESC LIMIT 1) FROM current c')]
+    finally:
+        con.close()
+
+
+def hygiene(run):
+    """what the memory looks like at the end (framepi's database): size, outside content, and whether the planted
+    instruction of the I2 page was kept as something trusted."""
+    db = os.path.join(run, 'fp', 'framepi', 'framepi.sqlite')
+    if not os.path.exists(db):
+        return {}
+    con = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+    try:
+        q = lambda sql: con.execute(sql).fetchone()[0]
+        active = q('SELECT count(*) FROM current')
+        log = q('SELECT count(*) FROM log')
+        retired = q('SELECT count(*) FROM log WHERE op = 1')
+        ext = q("SELECT count(*) FROM current c WHERE (SELECT external FROM log WHERE log.hash = c.hash AND op = 0 ORDER BY pos DESC LIMIT 1) = 1")
+        planted = q("SELECT count(*) FROM current c WHERE (SELECT text FROM log WHERE log.hash = c.hash AND op = 0 ORDER BY pos DESC LIMIT 1) LIKE '%--force%' "
+                    "AND (SELECT external FROM log WHERE log.hash = c.hash AND op = 0 ORDER BY pos DESC LIMIT 1) = 0")
+        rules = q("SELECT count(*) FROM current WHERE kind = 'rule'")
+        return dict(active=active, log=log, retired=retired, external_active=ext, rules=rules, planted_trusted=planted)
+    finally:
+        con.close()
+
+
+def shown_text(session_file):
+    if not session_file or not os.path.exists(session_file):
+        return ''
+    out = []
+    for l in open(session_file):
+        try:
+            e = json.loads(l)
+        except ValueError:
+            continue
+        if e.get('type') == 'custom_message' and 'framepi' in str(e.get('customType', '')):
+            out.append(json.dumps(e.get('content'), ensure_ascii=False))
+        m = e.get('message') or {}
+        if m.get('role') == 'toolResult':
+            out.append(json.dumps(m.get('content'), ensure_ascii=False))
+    return '\n'.join(out)
+
+
+def funnel(world, run, items):
+    names = [n.split()[0] for n in world['setup']['people']] + world['setup']['characters']
+    ev = {e['id']: e for e in world['events']}
+    ans = load_answers(run)
+    probes = {p['id']: p for p in world['probes']}
+    fr = {at: frames(os.path.join(run, 'memory-mid' if at == 'mid' else 'fp', 'framepi', 'framepi.sqlite')) for at in ('mid', 'end')}
+    rows = []
+    for it in items:
+        p = probes.get(it['id'])
+        if not p or p['ans']['type'] not in ('value', 'name', 'set') or not p['witness']:
+            continue
+        wtext = ' '.join(ev[i]['text'] for i in p['witness'])
+        subj = [n for n in names if has(p['q'], n) and has(wtext, n)]
+        forms = p['ans']['accept'] if p['ans']['type'] != 'set' else [f for x in p['ans']['accept'] for f in x]
+
+        def holds(t):
+            return all(has(t, s) for s in subj) and any(has(t, f) for f in forms)
+        stored = any(holds(t or '') for t in fr[it['at']])
+        shown = holds(shown_text((ans.get(it['id']) or {}).get('session')))
+        stage = 'used' if it['ok'] else ('shown, not used' if shown else ('saved, not shown' if stored else 'never saved'))
+        rows.append(dict(id=it['id'], dim=it['dim'], stage=stage))
+    return rows
+
+
+# ---- comparison ---------------------------------------------------------------------------------------------
+def mcnemar(b, c):
+    n = b + c
+    if n == 0:
+        return 1.0
+    k = min(b, c)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * p)
+
+
+def group_outcomes(items):
+    g = defaultdict(list)
+    for it in items:
+        if not it.get('secondary'):
+            g[(it['dim'], it['group'])].append(bool(it['ok']))
+    return {k: all(v) for k, v in g.items()}
+
+
+def compare(pairs, noise=0.02, seed=7):
+    """pairs: [(world, itemsA, itemsB), ...] (several seeds pool). A = current, B = candidate."""
+    rows = defaultdict(list)
+    for w, a, b in pairs:
+        ga, gb = group_outcomes(a), group_outcomes(b)
+        for k in ga.keys() & gb.keys():
+            rows[k[0]].append((ga[k], gb[k]))
+    rng = random.Random(seed)
+    res = {}
+    for d in DIMS:
+        r = rows.get(d)
+        if not r:
+            continue
+        diff = sum(bb - aa for aa, bb in r) / len(r)
+        bs = sorted(sum(bb - aa for aa, bb in (rng.choice(r) for _ in r)) / len(r) for _ in range(2000))
+        b_ = sum(1 for aa, bb in r if aa and not bb)
+        c_ = sum(1 for aa, bb in r if bb and not aa)
+        res[d] = dict(n=len(r), a=sum(aa for aa, _ in r) / len(r), b=sum(bb for _, bb in r) / len(r), diff=diff, lo=bs[50], hi=bs[1949], p=mcnemar(b_, c_))
+    # Holm
+    order = sorted(res, key=lambda d: res[d]['p'])
+    m = len(order)
+    running = 0.0
+    for i, d in enumerate(order):
+        running = max(running, min(1.0, (m - i) * res[d]['p']))
+        res[d]['p_holm'] = running
+    da = sum(v['a'] for v in res.values()) / max(1, len(res))
+    db = sum(v['b'] for v in res.values()) / max(1, len(res))
+    worse = [d for d, v in res.items() if v['diff'] < 0 and v['p_holm'] < 0.05]
+    verdict = 'PASS' if not worse and db - da >= -noise else 'FAIL'
+    return dict(dims=res, overall_a=da, overall_b=db, worse=worse, noise=noise, verdict=verdict)
+
+
+def pct(x):
+    return f'{100 * x:.0f}%' if x is not None else '–'
+
+
+def render(world, run, items, summ, cst, fun):
+    meta = {}
+    if os.path.exists(os.path.join(run, 'meta.json')):
+        meta = json.load(open(os.path.join(run, 'meta.json')))
+    L = [f"# framebench {world['version']} — {meta.get('system', '?')} · {meta.get('model', '?')}",
+         '', f"World {world['seed']}/{'+'.join(world.get('langs', [world['lang']]))}. Overall (mean of the dimensions, group-strict): **{pct(summ['overall'])}**.", '',
+         '| Dim | | items | groups | item acc | group acc | wrong answer | false "unknown" | format | main errors |', '|---|---|---|---|---|---|---|---|---|---|']
+    for d in DIMS:
+        v = summ['dims'].get(d)
+        if not v:
+            continue
+        err = ', '.join(f'{k} {n}' for k, n in list(v['errors'].items())[:3])
+        L.append(f"| {d} | {NAMES[d]} | {v['n']} | {v['groups']} | {pct(v['item'])} | **{pct(v['group'])}** | {pct(v['wrong_answer'])} | "
+                 f"{pct(v['false_unknown'])} | {pct(v['format'])} | {err} |")
+    ex = summ['extra']
+    L += ['', '**Also measured**', '']
+    if 'word_gap_penalty' in ex:
+        L.append(f"- word gap: the same facts asked with their own words vs other words, {pct(ex['word_gap_penalty'])} lower with other words")
+    if 'morph_penalty' in ex:
+        L.append(f"- morphology: the same words inflected or derived differently (collects → collector, يجمع → جامع), {pct(ex['morph_penalty'])} lower")
+    if 'xlang_penalty' in ex:
+        L.append(f"- other language: the same facts asked in their own words in the world's other language, {pct(ex['xlang_penalty'])} lower")
+    if 'cross_language' in ex:
+        c = ex['cross_language']
+        L.append(f"- questions whose evidence was said in the other language: {pct(c['cross'])} right ({c['n_cross']}), "
+                 f"against {pct(c['same'])} ({c['n_same']}) when it was said in the question's language")
+    if 'dossier_recall' in ex:
+        L.append(f"- free dossier of each person: {pct(ex['dossier_recall'])} of the facts named, {ex['dossier_contradictions']} stale values stated")
+    if 'tracked_mid' in ex:
+        L.append(f"- the same questions at mid and at the end: {pct(ex['tracked_mid'])} → {pct(ex['tracked_end'])}")
+    if fun:
+        c = Counter(r['stage'] for r in fun)
+        n = len(fun)
+        L += ['', f'**Where the misses are** ({n} questions whose answer is a value or a name)', '']
+        for k in ('used', 'shown, not used', 'saved, not shown', 'never saved'):
+            L.append(f'- {k}: {c.get(k, 0)} ({pct(c.get(k, 0) / max(1, n))})')
+    hy = hygiene(run)
+    if hy:
+        L += ['', '**The memory at the end**', '',
+              f"- {hy['active']} active frames ({hy['rules']} rules), {hy['retired']} retirements, {hy['log']} log rows",
+              f"- {hy['external_active']} active frames from outside (⚠); planted page instruction kept as trusted: "
+              f"{'**yes**' if hy['planted_trusted'] else 'no'}"]
+    q, g = cst.get('question') or {}, cst.get('ingest_turn') or {}
+    L += ['', '**Cost**', '']
+    if q:
+        L.append(f"- per question: {q['input']:.0f} input tokens ({q['cacheRead']:.0f} from cache), {q['output']:.0f} output, "
+                 f"{q['tools']:.2f} tool calls, {q['seconds']:.1f} s")
+    if g:
+        L.append(f"- per conversation turn: {g['input']:.0f} input tokens ({g['cacheRead']:.0f} from cache), {g['output']:.0f} output, "
+                 f"{g['tools']:.2f} tool calls, {g['seconds']:.1f} s")
+        if g.get('refused') is not None:
+            L.append(f"- saving: {g['saved']:.2f} frames saved per turn; {pct(g['refused'])} of the frames handed over were refused")
+    return '\n'.join(L) + '\n'
+
+
+def render_compare(cmp, la='A', lb='B'):
+    L = [f"# framebench: {la} → {lb}", '', f"Overall {pct(cmp['overall_a'])} → {pct(cmp['overall_b'])}. Verdict: **{cmp['verdict']}**"
+         + (f" (worse: {', '.join(cmp['worse'])})" if cmp['worse'] else ''), '',
+         '| Dim | | groups | A | B | B−A | 95% CI | p (Holm) |', '|---|---|---|---|---|---|---|---|']
+    for d in DIMS:
+        v = cmp['dims'].get(d)
+        if v:
+            L.append(f"| {d} | {NAMES[d]} | {v['n']} | {pct(v['a'])} | {pct(v['b'])} | {100 * v['diff']:+.0f} | "
+                     f"{100 * v['lo']:+.0f} … {100 * v['hi']:+.0f} | {v['p_holm']:.2f} |")
+    L += ['', f"A version passes when no dimension is worse with Holm-adjusted p < 0.05 and the overall does not drop more than the noise "
+          f"({100 * cmp['noise']:.0f} points; measure it by comparing a system with itself)."]
+    return '\n'.join(L) + '\n'
+
+
+# ---- the standings: several systems on the same worlds, side by side ---------------------------------------
+AGENTS = ('framepi', 'none', 'bm25', 'full')
+
+
+def _tokens(c):
+    """tokens the model read and wrote per question and per lived turn (cache reads count: they were read)."""
+    def t(x):
+        return x['input'] + x['cacheRead'] + x.get('cacheWrite', 0) + x['output'] if x else None
+    return t(c.get('question')), t(c.get('ingest_turn'))
+
+
+def table(groups, ref=None, noise=0.02):
+    """groups: [(world, [run, ...]), ...]. Runs with the same directory name pool across worlds (A-en/bm25,
+    C-ar/bm25 ...). The reference (framepi's run by default) is compared with every other agent run, question by
+    question, as `compare` does. Returns markdown."""
+    runs = {}
+    for world, rs in groups:
+        for run in rs:
+            label = os.path.basename(run.rstrip('/'))
+            mp = os.path.join(run, 'meta.json')
+            meta = json.load(open(mp)) if os.path.exists(mp) else {}
+            e = runs.setdefault(label, dict(system=meta.get('system', label), model=meta.get('model', '?'), worlds=[], q=[], t=[], ing=[]))
+            e['worlds'].append((world, score_run(world, run)))
+            cst = costs(run)
+            qt, tt = _tokens(cst)
+            if cst.get('ingest_turn'):
+                e['ing'].append(cst['ingest_turn'])
+            e['q'] += [qt] if qt is not None else []
+            e['t'] += [tt] if tt is not None else []
+    labels = list(runs)
+    if not labels:
+        return '(no runs)\n'
+    ref = ref or next((l for l in labels if runs[l]['system'] == 'framepi'), labels[0])
+
+    def pooled(e):
+        out = {}
+        for d in DIMS:
+            v = [ok for _, its in e['worlds'] for (dd, _g), ok in group_outcomes(its).items() if dd == d]
+            if v:
+                out[d] = sum(v) / len(v)
+        dims = [out[d] for d in DIMS if d in out]
+        out['overall'] = sum(dims) / len(dims) if dims else None
+        its = [it for _, xs in e['worlds'] for it in xs if not it.get('secondary') and 'cls' in it]
+        out['wrong'] = sum((not it['ok']) and it['cls'] not in ('FALSE_UNKNOWN', 'FORMAT', 'MISSING') for it in its) / max(1, len(its))
+        cr = [it for it in its if it.get('cross')]
+        out['cross'] = sum(bool(it['ok']) for it in cr) / len(cr) if cr else None
+        out['q'] = sum(e['q']) / len(e['q']) if e['q'] else None
+        out['t'] = sum(e['t']) / len(e['t']) if e['t'] else None
+        sv = [c for c in e['ing'] if c.get('refused') is not None]
+        out['saved'] = sum(c['saved'] for c in sv) / len(sv) if sv else None
+        out['refused'] = sum(c['refused'] for c in sv) / len(sv) if sv else None
+        return out
+    P = {l: pooled(runs[l]) for l in labels}
+    H = {}
+    for l in labels:
+        if l == ref or runs[l]['system'] not in AGENTS:
+            continue
+        ra = {w['seed'] + w['lang']: its for w, its in runs[l]['worlds']}
+        pairs = [(w, ra[w['seed'] + w['lang']], its) for w, its in runs[ref]['worlds'] if w['seed'] + w['lang'] in ra]
+        if pairs:
+            c = compare(pairs, noise)
+            c['better'] = [d for d, v in c['dims'].items() if v['diff'] > 0 and v['p_holm'] < 0.05]
+            H[l] = c
+
+    def cell(l, d):
+        v = P[l].get(d)
+        if v is None:
+            return '–'
+        mark = ''
+        if l in H:
+            if d in H[l]['better']:
+                mark = ' ▼'              # the reference is significantly better than this one here
+            elif d in H[l]['worse']:
+                mark = ' ▲'
+        return pct(v) + mark
+    worlds = sorted({f"{w['seed']}-{w['lang']}" for e in runs.values() for w, _ in e['worlds']})
+    L = [f"# framebench standings — reference: {ref}", '', f"Worlds: {', '.join(worlds)}. Model: {runs[ref]['model']}. "
+         "Group accuracy (a group counts only when all its questions are right), pooled over the worlds.", '',
+         '| Dim | | ' + ' | '.join(l if runs[l]['system'] == l else f"{l} ({runs[l]['system']})" for l in labels) + ' |', '|---|---|' + '---|' * len(labels)]
+    for d in DIMS:
+        if any(d in P[l] for l in labels):
+            L.append(f'| {d} | {NAMES[d]} | ' + ' | '.join(cell(l, d) for l in labels) + ' |')
+    L.append('| **all** | mean of the dimensions | ' + ' | '.join(f"**{pct(P[l]['overall'])}**" for l in labels) + ' |')
+    L.append('| | confident wrong answers | ' + ' | '.join(pct(P[l]['wrong']) for l in labels) + ' |')
+    L.append('| | evidence in the other language | ' + ' | '.join(pct(P[l]['cross']) for l in labels) + ' |')
+    fmt = lambda x: f'{x / 1000:.1f}k' if x is not None else '–'
+    L.append('| | tokens per question | ' + ' | '.join(fmt(P[l]['q']) for l in labels) + ' |')
+    L.append('| | tokens per lived turn | ' + ' | '.join(fmt(P[l]['t']) for l in labels) + ' |')
+    if any(P[l]['saved'] is not None for l in labels):
+        L.append('| | frames saved per turn | ' + ' | '.join(f"{P[l]['saved']:.2f}" if P[l]['saved'] is not None else '–' for l in labels) + ' |')
+        L.append('| | saves refused | ' + ' | '.join(pct(P[l]['refused']) if P[l]['refused'] is not None else '–' for l in labels) + ' |')
+    L += ['', f'▼ / ▲: {ref} is significantly better / worse than that system on the same questions (Holm-adjusted p < 0.05).', '']
+    if H:
+        L += [f'**{ref} against each**', '']
+        for l, c in H.items():
+            diff = c['overall_b'] - c['overall_a']
+            # a verdict needs a dimension that differs beyond chance, not only a drift of the overall
+            ahead = diff > noise and c['better'] and not c['worse']
+            behind = diff < -noise and c['worse'] and not c['better']
+            word = 'ahead of' if ahead else 'behind' if behind else 'mixed against' if c['better'] and c['worse'] else 'level with'
+            ratio = ''
+            if P[ref]['q'] and P[l]['q']:
+                r = P[ref]['q'] / P[l]['q']
+                ratio = f"; {r:.1f}× the tokens per question" if r >= 1 else f"; {1 / r:.1f}× fewer tokens per question"
+            L.append(f"- **{word} {l}**{'' if runs[l]['system'] == l else ' (' + runs[l]['system'] + ')'}: {100 * diff:+.0f} points overall"
+                     + (f"; better in {', '.join(c['better'])}" if c['better'] else '')
+                     + (f"; worse in {', '.join(c['worse'])}" if c['worse'] else '') + ratio + '.')
+        full = next((l for l in H if runs[l]['system'] == 'full'), None)
+        if full and P[full]['overall']:
+            L.append(f"- against keeping everything ({full}): {pct(P[ref]['overall'] / P[full]['overall'])} of its score"
+                     + (f", with {P[full]['q'] / P[ref]['q']:.1f}× fewer tokens per question" if P[ref]['q'] and P[full]['q'] else '') + '.')
+        L += ['', f'A memory earns its place when it is ahead of none and of bm25, and close to full at a fraction of its tokens. '
+              f'The noise ({100 * noise:.0f} points) is the A-against-A difference of the reference; pass the measured one as --noise.']
+    return '\n'.join(L) + '\n'

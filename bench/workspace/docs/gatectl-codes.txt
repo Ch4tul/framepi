@@ -1,0 +1,4 @@
+gatectl error codes
+E-401  not logged in to the gateway
+E-417  the candidate was not validated: run `gatectl check`, fix what it reports, then `gatectl apply` again
+E-503  the gateway is busy applying another revision; wait and retry
