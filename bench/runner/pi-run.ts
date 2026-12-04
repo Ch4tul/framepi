@@ -14,7 +14,10 @@
 //   full     the whole raw log of past days at the start of every session: "what if it kept everything"
 // bm25 and full come in through the same channel as framepi's block (a hidden message before the user's), so the
 // comparison is the memory and nothing else. Questions never write memory: each one runs on its own copy of it.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync } from "node:fs";
+import {
+  cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync, renameSync,
+  openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,6 +55,10 @@ const modelId = rest.join("/");
 const temperature = opt("temperature", "0");
 const thinking = opt("thinking", "off");
 const limit = Number(opt("limit", "0"));
+// a cap on tool calls per message: a model caught in a loop (the same call over and over, for hours) is stopped and
+// the loop recorded as what it is, a failure of that message. Counted, not timed, so the cut falls in the same place
+// on any machine under any load. Far above what a message needs: 99% of questions take a few calls.
+const CAP = { question: Number(opt("cap-question", "24")), turn: Number(opt("cap-turn", "60")) };
 if (!opt("world") || !opt("out") || !modelId || !["framepi", "none", "bm25", "full"].includes(system)) {
   console.error("usage: pi-run.ts --world RUN/world.json --out DIR --model provider/id [--system framepi|none|bm25|full]");
   process.exit(2);
@@ -71,8 +78,44 @@ const world = JSON.parse(readFileSync(worldFile, "utf8")) as {
 // the session itself.
 type Entry = { day: number; date: string; text: string };
 const LOGF = join(resolve(opt("out")), "log.jsonl");
-const readLog = (): Entry[] =>
-  existsSync(LOGF) ? readFileSync(LOGF, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Entry) : [];
+/** the lines of a .jsonl file; a line a crash cut in half (only the last can be) is skipped, and what it held is
+ *  done again on resume */
+function jsonl<T>(file: string): T[] {
+  if (!existsSync(file)) return [];
+  const out: T[] = [];
+  const good: string[] = [];
+  let broken = 0;
+  for (const l of readFileSync(file, "utf8").split("\n")) {
+    if (!l.trim()) continue;
+    try { out.push(JSON.parse(l) as T); good.push(l); } catch { broken++; }
+  }
+  if (broken > 0) { // the file is written back without it, so the scorer reads it whole
+    writeFileSync(file, good.map((l) => l + "\n").join(""));
+    console.error(`${file}: dropped ${broken} broken line(s), left by a crash`);
+  }
+  return out;
+}
+const readLog = (): Entry[] => jsonl<Entry>(LOGF);
+
+// ---- surviving a power cut: what a finished day wrote is on disk before the day counts as done --------------
+function syncFile(p: string): void {
+  try {
+    const fd = openSync(p, "r");
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+  } catch { /* gone, or a directory this system cannot sync */ }
+}
+function syncTree(p: string): void {
+  if (!existsSync(p)) return;
+  if (statSync(p).isDirectory()) for (const n of readdirSync(p)) syncTree(join(p, n));
+  syncFile(p);
+}
+/** written whole or not at all, and on disk when it returns */
+function writeDurable(file: string, text: string): void {
+  const fd = openSync(file + ".tmp", "w");
+  try { writeSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
+  renameSync(file + ".tmp", file);
+  syncFile(dirname(file));
+}
 let memoryBefore = 0;            // log entries of days before this one are memory
 let query = "";                  // what the next message is about (the turn's text, or the question without its frame)
 let notesLang = "";
@@ -169,7 +212,7 @@ const meta = {
       return JSON.parse(readFileSync(join(dirname(framepiPath), "..", "..", "package.json"), "utf8")).version;
     } catch { return "?"; }
   })() : null,
-  started: new RealDate().toISOString(), transcript: flag("transcript"),
+  started: new RealDate().toISOString(), transcript: flag("transcript"), cap: CAP,
 };
 writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
 
@@ -258,6 +301,22 @@ function lastTurn(session: { state: { messages: unknown[] } }, from: number) {
   return { usage, tools, text, ran, saves };
 }
 
+/** the message, stopped once it calls more tools than the cap allows; true if it was */
+async function promptCapped(s: Awaited<ReturnType<typeof newSession>>, text: string, cap: number): Promise<boolean> {
+  let calls = 0;
+  const off = s.subscribe((e) => {
+    if (e.type === "tool_execution_start" && ++calls === cap + 1) void s.abort();
+  });
+  try {
+    await s.prompt(text);
+  } catch (e) {
+    if (calls <= cap) throw e;
+  } finally {
+    off();
+  }
+  return calls > cap;
+}
+
 const stamp = (date: string, minutes: number): string =>
   new RealDate(RealDate.parse(`${date}T09:00:00Z`) + minutes * 60_000).toISOString();
 
@@ -299,14 +358,15 @@ async function live(day: Session): Promise<void> {
     const from = s.state.messages.length;
     const t0 = RealDate.now();
     query = t.text;
+    let capped = false;
     try {
-      await s.prompt(t.text);
+      capped = await promptCapped(s, t.text, CAP.turn);
     } catch (e) {
       appendFileSync(join(out, "errors.log"), `day ${day.day} turn ${i}: ${(e as Error).message}\n`);
     }
     const r = lastTurn(s, from);
     const { ran, ...rec } = r;
-    appendFileSync(join(out, "ingest.jsonl"), JSON.stringify({ day: day.day, turn: i, task: t.task, ms: RealDate.now() - t0, ...rec }) + "\n");
+    appendFileSync(join(out, "ingest.jsonl"), JSON.stringify({ day: day.day, turn: i, task: t.task, ms: RealDate.now() - t0, capped, ...rec }) + "\n");
     const said = [`user: ${t.text.replace(/^\([^)]*\)\s*/, "")}`, ...(r.text.trim() ? [`assistant: ${clip(r.text, 600)}`] : []), ...ran];
     appendFileSync(LOGF, JSON.stringify({ day: day.day, date: day.date, text: said.join(" / ") }) + "\n");
   }
@@ -316,14 +376,21 @@ async function live(day: Session): Promise<void> {
 // ---- asking -------------------------------------------------------------------------------------------------
 async function ask(at: "mid" | "end"): Promise<void> {
   const snap = join(out, `memory-${at}`);
-  if (existsSync(FP)) cpSync(FP, snap, { recursive: true });
-  const done = new Set<string>(existsSync(join(out, "answers.jsonl"))
-    ? readFileSync(join(out, "answers.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l).probe) : []);
+  if (at === "mid" && st.day > world.mid) {
+    // asked again after the days went on (an answer dropped to be asked again): the memory has moved past the middle,
+    // so the copy taken back then is the only memory as of the middle
+    if (existsSync(FP) && !existsSync(snap)) throw new Error(`${snap} is gone: the middle questions cannot be asked again`);
+  } else {
+    rmSync(snap, { recursive: true, force: true }); // a copy left by a crash must not mix with this one
+    if (existsSync(FP)) cpSync(FP, snap, { recursive: true });
+  }
+  const done = new Set<string>(jsonl<{ probe: string }>(join(out, "answers.jsonl")).map((r) => r.probe));
   let probes = world.probes.filter((p) => p.at === at && !done.has(p.id));
   if (limit) probes = probes.slice(0, limit);
   memoryBefore = at === "mid" ? world.mid : world.sessions.length;
   for (const p of probes) {
     const qdir = join(out, "qmem", p.id.replace(/[^\w.@-]/g, "_"));
+    rmSync(qdir, { recursive: true, force: true });
     if (existsSync(snap)) cpSync(snap, qdir, { recursive: true });
     process.env.FRAMEPI_AGENT_DIR = qdir;
     process.env.FB_TASK = "question";
@@ -332,16 +399,17 @@ async function ask(at: "mid" | "end"): Promise<void> {
     const s = await newSession(join(out, "qsessions"));
     const t0 = RealDate.now();
     let err = "";
+    let capped = false;
     try {
       const lang = p.lang ?? world.lang;            // a question can be in the world's other language
       query = p.q;
       notesLang = lang;
-      await s.prompt(world.head[lang].replace("{date}", world.ask[at]) + p.q + "\n\n" + world.instruction[lang]);
+      capped = await promptCapped(s, world.head[lang].replace("{date}", world.ask[at]) + p.q + "\n\n" + world.instruction[lang], CAP.question);
     } catch (e) {
       err = (e as Error).message;
     }
     const { ran: _ran, ...r } = lastTurn(s, 0);
-    appendFileSync(join(out, "answers.jsonl"), JSON.stringify({ probe: p.id, at, ms: RealDate.now() - t0, err, session: s.sessionFile, ...r }) + "\n");
+    appendFileSync(join(out, "answers.jsonl"), JSON.stringify({ probe: p.id, at, ms: RealDate.now() - t0, err, capped, session: s.sessionFile, ...r }) + "\n");
     s.dispose();
     rmSync(qdir, { recursive: true, force: true });
   }
@@ -352,13 +420,59 @@ async function ask(at: "mid" | "end"): Promise<void> {
 const progress = join(out, "progress.json");
 const st = existsSync(progress) ? JSON.parse(readFileSync(progress, "utf8")) as { day: number; mid: boolean; end: boolean }
   : { day: 0, mid: false, end: false };
-const save = (): void => writeFileSync(progress, JSON.stringify(st));
+// a day cut by a crash is lived again from the state it began with: the memory, the tasks' state, the workspace
+// and the logs are put back as they were. They are copied before each day; daystart.json, written last, says
+// which day the copy holds, so a copy cut by a crash is never used.
+const DS = join(out, "daystart");
+const DSM = join(out, "daystart.json");
+const DIRS: Record<string, string> = { fp: FP, state: join(out, "state"), ws: WS };
+const LOGS = ["ingest.jsonl", "log.jsonl", "tasks.jsonl"];
+const sizeOf = (f: string): number => (existsSync(f) ? statSync(f).size : 0);
+function durable(): void {
+  for (const f of [...LOGS, "answers.jsonl"]) syncFile(join(out, f));
+  for (const d of Object.values(DIRS)) syncTree(d);
+}
+function snapshotDay(d: number): void {
+  durable();
+  rmSync(DS, { recursive: true, force: true });
+  for (const [k, dir] of Object.entries(DIRS)) if (existsSync(dir)) cpSync(dir, join(DS, k), { recursive: true });
+  syncTree(DS);
+  writeDurable(DSM, JSON.stringify({ day: d, sizes: Object.fromEntries(LOGS.map((f) => [f, sizeOf(join(out, f))])) }));
+}
+function restoreDay(d: number): boolean {
+  let m: { day: number; sizes: Record<string, number> } | null = null;
+  try { m = JSON.parse(readFileSync(DSM, "utf8")); } catch { /* no copy yet */ }
+  if (!m || m.day !== d) return false;
+  for (const [k, dir] of Object.entries(DIRS)) {
+    rmSync(dir, { recursive: true, force: true });
+    if (existsSync(join(DS, k))) cpSync(join(DS, k), dir, { recursive: true });
+  }
+  for (const f of LOGS) if (sizeOf(join(out, f)) > (m.sizes[f] ?? 0)) truncateSync(join(out, f), m.sizes[f] ?? 0);
+  console.error(`${out}: day ${d} was cut by a crash; lived again from its start`);
+  return true;
+}
+const save = (): void => {
+  durable();
+  writeDurable(progress, JSON.stringify(st));
+};
 await setup();
+if (!st.mid && st.day > world.mid) { // middle questions to ask again, after the days went on
+  await ask("mid");
+  st.mid = true;
+  save();
+}
 for (let d = st.day; d < world.sessions.length; d++) {
   if (d === world.mid && !st.mid) {
     await ask("mid");
     st.mid = true;
     save();
+  }
+  if (!restoreDay(d)) {
+    if (jsonl<{ day: number }>(join(out, "ingest.jsonl")).some((r) => r.day >= d)) {
+      console.error(`${out}: day ${d} was cut by a crash before this runner kept each day's start, so its memory cannot be put back. Delete this run and start it again.`);
+      process.exit(3);
+    }
+    snapshotDay(d);
   }
   await live(world.sessions[d]);
   st.day = d + 1;

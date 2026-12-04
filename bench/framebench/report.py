@@ -102,7 +102,8 @@ def costs(run):
         sent = sum((r.get('saves') or {}).get('sent', 0) for r in rs)
         refused = sum((r.get('saves') or {}).get('refused', 0) for r in rs)
         return dict(n=n, input=u['input'] / n, output=u['output'] / n, cacheRead=u['cacheRead'] / n, tools=sum(len(r.get('tools') or []) for r in rs) / n,
-                    seconds=sum(r.get('ms', 0) for r in rs) / n / 1000, saved=(sent - refused) / n, refused=refused / sent if sent else None)
+                    seconds=sum(r.get('ms', 0) for r in rs) / n / 1000, saved=(sent - refused) / n, refused=refused / sent if sent else None,
+                    capped=sum(bool(r.get('capped')) for r in rs), loops=[r.get('probe') for r in rs if r.get('capped') and r.get('probe')])
     return dict(question=agg(q), ingest_turn=agg(ing))
 
 
@@ -280,11 +281,16 @@ def render(world, run, items, summ, cst, fun):
     if q:
         L.append(f"- per question: {q['input']:.0f} input tokens ({q['cacheRead']:.0f} from cache), {q['output']:.0f} output, "
                  f"{q['tools']:.2f} tool calls, {q['seconds']:.1f} s")
+        if q.get('capped'):
+            L.append(f"- **{q['capped']} question(s) stopped at the tool-call cap** (a loop: scored as answered, without an answer): "
+                     + ', '.join(q['loops']))
     if g:
         L.append(f"- per conversation turn: {g['input']:.0f} input tokens ({g['cacheRead']:.0f} from cache), {g['output']:.0f} output, "
                  f"{g['tools']:.2f} tool calls, {g['seconds']:.1f} s")
         if g.get('refused') is not None:
             L.append(f"- saving: {g['saved']:.2f} frames saved per turn; {pct(g['refused'])} of the frames handed over were refused")
+        if g.get('capped'):
+            L.append(f"- **{g['capped']} conversation turn(s) stopped at the tool-call cap**")
     return '\n'.join(L) + '\n'
 
 
@@ -323,12 +329,13 @@ def table(groups, ref=None, noise=0.02):
             label = os.path.basename(run.rstrip('/'))
             mp = os.path.join(run, 'meta.json')
             meta = json.load(open(mp)) if os.path.exists(mp) else {}
-            e = runs.setdefault(label, dict(system=meta.get('system', label), model=meta.get('model', '?'), worlds=[], q=[], t=[], ing=[]))
+            e = runs.setdefault(label, dict(system=meta.get('system', label), model=meta.get('model', '?'), worlds=[], q=[], t=[], ing=[], capped=0))
             e['worlds'].append((world, score_run(world, run)))
             cst = costs(run)
             qt, tt = _tokens(cst)
             if cst.get('ingest_turn'):
                 e['ing'].append(cst['ingest_turn'])
+            e['capped'] += sum((cst.get(k) or {}).get('capped', 0) for k in ('question', 'ingest_turn'))
             e['q'] += [qt] if qt is not None else []
             e['t'] += [tt] if tt is not None else []
     labels = list(runs)
@@ -353,6 +360,7 @@ def table(groups, ref=None, noise=0.02):
         sv = [c for c in e['ing'] if c.get('refused') is not None]
         out['saved'] = sum(c['saved'] for c in sv) / len(sv) if sv else None
         out['refused'] = sum(c['refused'] for c in sv) / len(sv) if sv else None
+        out['capped'] = e['capped']
         return out
     P = {l: pooled(runs[l]) for l in labels}
     H = {}
@@ -393,6 +401,8 @@ def table(groups, ref=None, noise=0.02):
     if any(P[l]['saved'] is not None for l in labels):
         L.append('| | frames saved per turn | ' + ' | '.join(f"{P[l]['saved']:.2f}" if P[l]['saved'] is not None else '–' for l in labels) + ' |')
         L.append('| | saves refused | ' + ' | '.join(pct(P[l]['refused']) if P[l]['refused'] is not None else '–' for l in labels) + ' |')
+    if any(P[l]['capped'] for l in labels):
+        L.append('| | messages stopped at the tool-call cap (loops) | ' + ' | '.join(f"**{P[l]['capped']}**" if P[l]['capped'] else '0' for l in labels) + ' |')
     L += ['', f'▼ / ▲: {ref} is significantly better / worse than that system on the same questions (Holm-adjusted p < 0.05).', '']
     if H:
         L += [f'**{ref} against each**', '']

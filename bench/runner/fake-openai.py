@@ -1,14 +1,23 @@
 """A scripted OpenAI-compatible model for the smoke run: saves a frame per turn, runs one command in tasks, searches and answers UNKNOWN.
 Not a model: it only proves the plumbing (Pi, framepi, the clock, the tasks, the scorer) works end to end, with no GPU and no key."""
-import json, re, sys, itertools
+import json, re, sys, itertools, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 CALLS = itertools.count(1)
 LOG = open(sys.argv[2], 'a') if len(sys.argv) > 2 else None
+
+def text(m):
+    c = m.get('content')
+    return ' '.join(x.get('text', '') for x in c if isinstance(x, dict)) if isinstance(c, list) else (c or '')
+
 
 def decide(req):
     msgs = req.get('messages', [])
     tools = {t['function']['name'] for t in req.get('tools', []) if t.get('type') == 'function'}
     last = msgs[-1]
+    said = text([m for m in msgs if m['role'] == 'user'][-1])
+    # one question in 4 loops: the same search over and over, as a real model at temperature 0 can (the cap's path)
+    if 'ANSWER:' in said and 'framepi_recall' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 4 == 0:
+        return dict(tool='framepi_recall', args=dict(q='same search again'))
     if last['role'] == 'tool':
         return dict(text='Done.')
     k = max([i for i, m in enumerate(msgs) if m['role'] == 'assistant'] or [-1])
@@ -28,12 +37,12 @@ def decide(req):
             return dict(tool='bash', args=dict(command=cmd))
     if 'framepi_remember' in tools and len(user) > 20:
         words = re.findall(r'[^\W\d_]+', user.split(')', 1)[-1])[:6]
-        SAVES[0] += 1                                   # every 7th save carries a frame that cannot be read: the refusal path
-        bad = ['this is not a frame'] if SAVES[0] % 7 == 0 else []
+        # about one save in 7 carries a frame that cannot be read (the refusal path); chosen by the turn's text, not by
+        # a count, so a run cut by a crash and resumed gets the same saves as one that never stopped
+        bad = ['this is not a frame'] if zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 7 == 0 else []
         return dict(tool='framepi_remember', args=dict(frames=[f'said(what="{" ".join(words)}")'] + bad))
     return dict(text='Ok, noted.')
 
-SAVES = [0]
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass

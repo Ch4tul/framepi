@@ -41,7 +41,9 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'bm25 remembers the raw log': notes >= 4 and sum(1 for _ in open(os.path.join(b, 'log.jsonl'))) > 100,
           'refused saves counted': 0 < sum(json.loads(l).get('saves', {}).get('refused', 0) for l in open(os.path.join(r, 'ingest.jsonl')))
                                    < sum(json.loads(l).get('saves', {}).get('sent', 0) for l in open(os.path.join(r, 'ingest.jsonl'))),
-          'standings written': 'framepi against each' in open(os.path.join(t, 'table.md')).read()}
+          'standings written': 'framepi against each' in open(os.path.join(t, 'table.md')).read(),
+          'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 25 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
+                                      and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():
     print(('ok   ' if v else 'FAIL ') + k)
 sys.exit(0 if all(checks.values()) else 1)
