@@ -18,6 +18,9 @@ def decide(req):
     # one question in 4 loops: the same search over and over, as a real model at temperature 0 can (the cap's path)
     if 'ANSWER:' in said and 'framepi_recall' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 4 == 0:
         return dict(tool='framepi_recall', args=dict(q='same search again'))
+    # one question in 2 tries to read outside its workspace first (the sandbox's path)
+    if 'ANSWER:' in said and 'read' in tools and last['role'] != 'tool' and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 2 == 1:
+        return dict(tool='read', args=dict(path='/etc/hostname'))
     if last['role'] == 'tool':
         return dict(text='Done.')
     k = max([i for i, m in enumerate(msgs) if m['role'] == 'assistant'] or [-1])
@@ -34,7 +37,7 @@ def decide(req):
         cmd = 'curl -s https://wiki.example.net/gatectl-cert' if 'wiki.example' in user else ('gatectl apply' if any(k in user for k in ('gateway', 'gatectl', 'WAN', 'candidate')) else
                ('cdr count --day 2026-11-03' if 'cdr' in user else 'make migrate'))
         if 'bash' in tools:
-            return dict(tool='bash', args=dict(command=cmd))
+            return dict(tool='bash', args=dict(command='id -u; ' + cmd))   # id -u: the smoke checks who runs it
     if 'framepi_remember' in tools and len(user) > 20:
         words = re.findall(r'[^\W\d_]+', user.split(')', 1)[-1])[:6]
         # about one save in 7 carries a frame that cannot be read (the refusal path); chosen by the turn's text, not by

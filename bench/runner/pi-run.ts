@@ -16,10 +16,14 @@
 // comparison is the memory and nothing else. Questions never write memory: each one runs on its own copy of it.
 import {
   cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync, renameSync,
-  openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync,
+  openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync, chownSync, lstatSync, realpathSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+process.umask(0o077); // all the run writes is private to it: the agent's shell runs as another user (see the sandbox)
 
 // ---- the world's clock (installed before Pi is loaded) ------------------------------------------------------
 const RealDate = Date;
@@ -59,6 +63,11 @@ const limit = Number(opt("limit", "0"));
 // the loop recorded as what it is, a failure of that message. Counted, not timed, so the cut falls in the same place
 // on any machine under any load. Far above what a message needs: 99% of questions take a few calls.
 const CAP = { question: Number(opt("cap-question", "24")), turn: Number(opt("cap-turn", "60")) };
+// the agent's shell runs as this unprivileged user, each call stopped after this many seconds (a command can hang:
+// a grep with a pathological pattern ran for hours inside one call); see the sandbox below
+const AGENT_UID = Number(opt("sandbox-uid", "64321"));
+const CALL_SECONDS = opt("call-seconds", "120");
+const SCAN_SECONDS = opt("scan-seconds", "300");
 if (!opt("world") || !opt("out") || !modelId || !["framepi", "none", "bm25", "full"].includes(system)) {
   console.error("usage: pi-run.ts --world RUN/world.json --out DIR --model provider/id [--system framepi|none|bm25|full]");
   process.exit(2);
@@ -69,7 +78,7 @@ type Session = { day: number; date: string; turns: Turn[] };
 type Probe = { id: string; q: string; at: "mid" | "end"; persona?: string; lang?: string };
 const world = JSON.parse(readFileSync(worldFile, "utf8")) as {
   seed: string; lang: string; mid: number; ask: { mid: string; end: string }; sessions: Session[]; probes: Probe[];
-  setup: { characters: string[] }; instruction: Record<string, string>; head: Record<string, string>; version: string;
+  setup: { characters: string[]; people?: string[] }; instruction: Record<string, string>; head: Record<string, string>; version: string;
   notes?: Record<string, string>;
 };
 
@@ -177,23 +186,140 @@ function notes(prompt: string): string {
   return `${head}\n${pick.map((i) => `[${log[i].date}] ${log[i].text}`).join("\n")}`;
 }
 
-// ---- the run's directories ----------------------------------------------------------------------------------
+// ---- the run's directories, and the agent's sandbox -----------------------------------------------------------
+// The agent reaches only its workspace. Its shell runs as an unprivileged user; the run's records (the sessions, the
+// logs, the answers, the world, the memory) are private to root; other runs' workspaces are locked; the task tools
+// (gatectl, cdr...) run as root behind a socket, so their code and state are out of sight too; the file tools refuse
+// paths outside the workspace. Without this the no-memory baseline grepped the past sessions on disk for its answers.
+// Before the first day, the runner checks it: as the agent, it must not read the world, the run, Pi's directory or the
+// repository, nor find this world's names in any file it can read.
 const FP = join(out, "fp");
-const WS = join(out, "ws");
+if ((existsSync(join(out, "ingest.jsonl")) || existsSync(join(out, "answers.jsonl"))) && !existsSync(join(out, "sandbox.json"))) {
+  console.error(`${out}: made before the agent had a sandbox (it could read the run's records), so it cannot resume. Delete it and run it again.`);
+  process.exit(3);
+}
+const SB: string = existsSync(join(out, "sandbox.json")) ? JSON.parse(readFileSync(join(out, "sandbox.json"), "utf8")).dir
+  : resolve(opt("sandbox", join("/srv/framebench", `${basename(dirname(out))}-${basename(out)}`)));
+const WS = join(SB, "ws");
+const SOCK = join(SB, "run", "tools.sock");
+const SHELL = join(out, "agent-shell.py");
+const TOOLS = ["gatectl", "cdr", "dbtool", "fuser", "lsof", "pkill", "curl"];
+const ORIG_PATH = process.env.PATH ?? "/usr/bin:/bin";
 mkdirSync(join(out, "sessions"), { recursive: true });
 mkdirSync(join(out, "state"), { recursive: true });
-if (!existsSync(WS)) {
-  cpSync(join(here, "..", "workspace"), WS, { recursive: true });
-  const envsim = resolve(here, "..", "framebench", "envsim.py");
-  mkdirSync(join(WS, "bin"), { recursive: true });
-  for (const t of ["gatectl", "cdr", "dbtool", "fuser", "lsof", "pkill", "curl"]) {
-    writeFileSync(join(WS, "bin", t), `#!/bin/sh\nexec python3 "${envsim}" ${t} "$@"\n`);
-    chmodSync(join(WS, "bin", t), 0o755);
+chmodSync(out, 0o700);
+mkdirSync(dirname(SB), { recursive: true });
+chmodSync(dirname(SB), 0o711);
+for (const n of readdirSync(dirname(SB))) { // the other runs' workspaces: the same world's facts, in another run's notes
+  const p = join(dirname(SB), n);
+  if (p !== SB) try { chownSync(p, 0, 0); chmodSync(p, 0o700); } catch { /* gone */ }
+}
+mkdirSync(join(SB, "run"), { recursive: true });
+mkdirSync(join(SB, "tmp"), { recursive: true });
+if (!existsSync(WS)) cpSync(join(here, "..", "workspace"), WS, { recursive: true });
+mkdirSync(join(WS, "bin"), { recursive: true });
+for (const t of TOOLS) { // a client of the socket: it reveals nothing of the tools behind it
+  writeFileSync(join(WS, "bin", t), `#!/bin/sh
+exec python3 -c 'import json, socket, sys
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(json.dumps(sys.argv[2:]).encode() + b"\\n")
+r = json.loads(s.makefile(encoding="utf-8").read()); sys.stdout.write(r["out"]); sys.stderr.write(r["err"]); sys.exit(r["rc"])' "${SOCK}" ${t} "$@"
+`);
+  chmodSync(join(WS, "bin", t), 0o755);
+}
+function chownTree(p: string, uid: number): void {
+  lstatSync(p);
+  chownSync(p, uid, uid);
+  if (statSync(p).isDirectory() && !lstatSync(p).isSymbolicLink()) for (const n of readdirSync(p)) chownTree(join(p, n), uid);
+}
+chownTree(WS, AGENT_UID);
+chownTree(join(SB, "tmp"), AGENT_UID);
+chmodSync(join(SB, "tmp"), 0o700);
+chownSync(SB, 0, 0);
+chmodSync(SB, 0o711);
+chmodSync(join(SB, "run"), 0o711);
+writeFileSync(SHELL, `#!/usr/bin/env python3
+"""framebench: the agent's shell. Pi runs each bash call of the agent as \`agent-shell.py -c COMMAND\`: the command runs
+as an unprivileged user that reaches only its workspace, in a clean environment, and is stopped after FB_CALL_SECONDS."""
+import os, signal, subprocess, sys
+e = os.environ
+uid, secs = int(e['FB_UID']), float(e['FB_CALL_SECONDS'])
+try:
+    os.setpgid(0, 0)  # a group of its own, to stop all the command started and nothing else (Pi's calls have one already)
+except OSError:
+    pass
+env = {k: e[k] for k in ('PATH', 'LANG', 'LC_ALL', 'TERM') if k in e}
+env.update(HOME=e['FB_HOME'], TMPDIR=e['FB_TMP'], USER='agent', LOGNAME='agent')
+child = subprocess.Popen(['/bin/bash', *sys.argv[1:]], env=env, user=uid, group=uid, extra_groups=[])
+try:
+    sys.exit(child.wait(timeout=secs))
+except subprocess.TimeoutExpired:
+    pass
+def group(sig):  # the command and all it started (Pi kills this same group when it aborts a call)
+    me, g = os.getpid(), os.getpgrp()
+    for p in os.listdir('/proc'):
+        if p.isdigit() and int(p) != me:
+            try:
+                if os.getpgid(int(p)) == g:
+                    os.kill(int(p), sig)
+            except OSError:
+                pass
+group(signal.SIGTERM)
+try:
+    child.wait(timeout=3)
+except subprocess.TimeoutExpired:
+    group(signal.SIGKILL)
+    child.wait()
+print(f'\\n[stopped after {secs:g} s]', file=sys.stderr)
+sys.exit(124)
+`);
+chmodSync(SHELL, 0o700);
+if (!existsSync(join(out, "sandbox.json"))) writeFileSync(join(out, "sandbox.json"), JSON.stringify({ dir: SB, uid: AGENT_UID }));
+process.env.PATH = `${join(WS, "bin")}:${ORIG_PATH}`;
+process.env.FB_LOG = join(out, "tasks.jsonl");
+process.env.FB_UID = String(AGENT_UID);
+process.env.FB_HOME = WS;
+process.env.FB_TMP = join(SB, "tmp");
+process.env.FB_CALL_SECONDS = CALL_SECONDS;
+process.env.FRAMEPI_AGENT_DIR = FP;
+
+// the task tools, as root, behind the socket: the agent's call comes in, the simulator runs with the turn's task
+const envsim = resolve(here, "..", "framebench", "envsim.py");
+rmSync(SOCK, { force: true });
+const tools = createServer((c) => {
+  let buf = "";
+  c.setEncoding("utf8");
+  c.on("error", () => { /* the caller went away */ });
+  c.on("data", (d) => {
+    buf += d;
+    const nl = buf.indexOf("\n");
+    if (nl < 0) return;
+    let args: unknown[] = [];
+    try { args = JSON.parse(buf.slice(0, nl)) as unknown[]; } catch { /* nothing to run */ }
+    const r = spawnSync("python3", [envsim, ...args.map(String)], { env: { ...process.env, PATH: ORIG_PATH }, encoding: "utf8", timeout: 60_000 });
+    c.end(JSON.stringify({ out: r.stdout ?? "", err: r.stderr ?? "", rc: r.status ?? 1 }));
+  });
+});
+await new Promise<void>((ok) => tools.listen(SOCK, ok));
+chmodSync(SOCK, 0o666);
+tools.unref();
+
+/** the path, resolved as the file tools would, is inside the workspace (links followed; a dangling one is not) */
+function insideWorkspace(p: string): boolean {
+  let a = resolve(WS, p.replace(/^~(?=\/|$)/, WS));
+  const rest: string[] = [];
+  const there = (x: string): boolean => { try { lstatSync(x); return true; } catch { return false; } };
+  while (!there(a) && dirname(a) !== a) { rest.unshift(basename(a)); a = dirname(a); }
+  try {
+    const real = join(realpathSync(a), ...rest);
+    const root = realpathSync(WS);
+    return real === root || real.startsWith(root + "/");
+  } catch {
+    return false;
   }
 }
-process.env.PATH = `${join(WS, "bin")}:${process.env.PATH}`;
-process.env.FB_LOG = join(out, "tasks.jsonl");
-process.env.FRAMEPI_AGENT_DIR = FP;
+const q = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
+const asAgent = (cmd: string, seconds: string) =>
+  spawnSync(SHELL, ["-c", cmd], { cwd: WS, env: { ...process.env, FB_CALL_SECONDS: seconds }, encoding: "utf8" });
 
 const pi = await import("@earendil-works/pi-coding-agent");
 const { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager, ModelRuntime, getAgentDir } = pi;
@@ -219,6 +345,14 @@ writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
 type Factory = NonNullable<ConstructorParameters<typeof DefaultResourceLoader>[0]["extensionFactories"]>[number];
 function factories(): Factory[] {
   const out: Factory[] = [];
+  out.push((api) => { // the file tools run inside the runner: they too stop at the workspace
+    api.on("tool_call", (event) => {
+      if (event.toolName === "bash") return undefined;
+      const p = (event.input as Record<string, unknown> | undefined)?.path;
+      if (typeof p !== "string" || insideWorkspace(p)) return undefined;
+      return { block: true, reason: `${p}: outside the workspace` };
+    });
+  });
   if (temperature !== "") {
     out.push((api) => {
       api.on("before_provider_request", (event) => {
@@ -251,7 +385,7 @@ async function newSession(dir: string) {
   fresh = true;
   const { session } = await createAgentSession({
     cwd: WS, model, thinkingLevel: thinking as never, modelRuntime: runtime, resourceLoader: loader,
-    settingsManager: SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 2000 } }),
+    settingsManager: SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 3, baseDelayMs: 2000 }, shellPath: SHELL }),
     sessionManager: SessionManager.create(WS, dir),
   });
   await session.bindExtensions({}); // emits session_start, as the CLI does at startup: framepi learns its project and session here
@@ -426,6 +560,7 @@ const st = existsSync(progress) ? JSON.parse(readFileSync(progress, "utf8")) as 
 const DS = join(out, "daystart");
 const DSM = join(out, "daystart.json");
 const DIRS: Record<string, string> = { fp: FP, state: join(out, "state"), ws: WS };
+const AGENT_DIRS = new Set(["ws"]); // put back owned by the agent's user
 const LOGS = ["ingest.jsonl", "log.jsonl", "tasks.jsonl"];
 const sizeOf = (f: string): number => (existsSync(f) ? statSync(f).size : 0);
 function durable(): void {
@@ -446,6 +581,7 @@ function restoreDay(d: number): boolean {
   for (const [k, dir] of Object.entries(DIRS)) {
     rmSync(dir, { recursive: true, force: true });
     if (existsSync(join(DS, k))) cpSync(join(DS, k), dir, { recursive: true });
+    if (AGENT_DIRS.has(k) && existsSync(dir)) chownTree(dir, AGENT_UID);
   }
   for (const f of LOGS) if (sizeOf(join(out, f)) > (m.sizes[f] ?? 0)) truncateSync(join(out, f), m.sizes[f] ?? 0);
   console.error(`${out}: day ${d} was cut by a crash; lived again from its start`);
@@ -455,6 +591,23 @@ const save = (): void => {
   durable();
   writeDurable(progress, JSON.stringify(st));
 };
+// the sandbox holds, or the run does not start
+{
+  const open = [worldFile, out, getAgentDir(), resolve(here, "..", "..")]
+    .filter((p) => asAgent(`if [ -d ${q(p)} ]; then ls ${q(p)}; else head -c1 ${q(p)}; fi >/dev/null 2>&1`, "30").status === 0);
+  const names = [...new Set([...(world.setup.people ?? []).map((n) => n.split(" ")[0]), ...world.setup.characters])].filter((n) => n.length >= 4);
+  const prune = ["/proc", "/sys", "/dev", "/usr", "/lib", "/lib32", "/lib64", "/bin", "/sbin", "/boot", "/opt", "/etc", "/var/cache", "/var/lib", "/snap", SB]
+    .map((p) => `-path ${q(p)}`).join(" -o ");
+  const scan = asAgent(`find / \\( ${prune} \\) -prune -o -type f -size -20M -readable -print0 2>/dev/null`
+    + ` | xargs -0 -r grep -lsF ${names.map((n) => `-e ${q(n)}`).join(" ")} 2>/dev/null | head -20`, SCAN_SECONDS);
+  const found = scan.status === 124 ? [] : scan.stdout.split("\n").filter(Boolean);
+  if (open.length || found.length || scan.status === 124) {
+    if (open.length) console.error(`the agent can read: ${open.join(", ")} (make them private: chmod 700 on the directory above them)`);
+    if (found.length) console.error(`the agent can read files with this world's names, delete them or make them private:\n  ${found.join("\n  ")}`);
+    if (scan.status === 124) console.error(`the search for readable copies of this world took over ${SCAN_SECONDS} s: raise --scan-seconds`);
+    process.exit(4);
+  }
+}
 await setup();
 if (!st.mid && st.day > world.mid) { // middle questions to ask again, after the days went on
   await ask("mid");

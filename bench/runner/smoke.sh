@@ -7,7 +7,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
 PORT=${PORT:-18765}
-trap 'kill $(cat "$T/pid") 2>/dev/null || true; rm -rf "$T"' EXIT
+SB="/srv/framebench-smoke-$$"
+CANARY="/srv/fb-canary-$$"    # a directory the smoke makes readable to all: /tmp can be private (700) in a container
+trap 'kill $(cat "$T/pid") 2>/dev/null || true; rm -rf "$T" "$SB" "$CANARY"' EXIT
 python3 "$ROOT/bench/runner/fake-openai.py" "$PORT" "$T/calls.jsonl" > "$T/server.log" 2>&1 & echo $! > "$T/pid"
 mkdir -p "$T/agent"
 cat > "$T/agent/models.json" <<JSON
@@ -17,14 +19,31 @@ JSON
 sleep 1
 (cd "$ROOT/bench" && python3 -m framebench build --seed S --lang ar --out "$T/world")
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
-  --world "$T/world/world.json" --out "$T/world/framepi" --model fake/fake-model --limit 2 > "$T/run.log"
+  --world "$T/world/world.json" --out "$T/world/framepi" --sandbox "$SB/framepi" --model fake/fake-model --limit 2 > "$T/run.log"
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
-  --world "$T/world/world.json" --out "$T/world/bm25" --model fake/fake-model --system bm25 --limit 2 > "$T/run-bm25.log"
+  --world "$T/world/world.json" --out "$T/world/bm25" --sandbox "$SB/bm25" --model fake/fake-model --system bm25 --limit 2 > "$T/run-bm25.log"
+# a copy of the world left where the agent can read it: the run must refuse to start
+mkdir -p "$CANARY" && chmod 755 "$CANARY"
+python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['setup']['people'][0])" "$T/world/world.json" > "$CANARY/copy.txt"
+chmod 644 "$CANARY/copy.txt"
+set +e
+PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/leak" --sandbox "$SB/leak" --model fake/fake-model --limit 1 > "$T/run-leak.log" 2>&1
+echo $? > "$T/leak.rc"
+set -e
 (cd "$ROOT/bench" && python3 -m framebench score --world "$T/world/world.json" "$T/world/framepi" > "$T/report.md")
 (cd "$ROOT/bench" && python3 -m framebench table --out "$T/table.md" "$T/world/world.json" "$T/world/framepi" "$T/world/bm25" > /dev/null)
-python3 - "$T" <<'PY'
+python3 - "$T" "$SB" "$CANARY" <<'PY'
 import json, os, sqlite3, sys
 t = sys.argv[1]; r = os.path.join(t, 'world', 'framepi')
+import subprocess, time
+def agent(cmd, secs):  # a command as the agent runs it
+    sb = os.path.join(sys.argv[2], 'framepi')
+    env = dict(os.environ, FB_UID='64321', FB_HOME=os.path.join(sb, 'ws'), FB_TMP=os.path.join(sb, 'tmp'), FB_CALL_SECONDS=str(secs))
+    return subprocess.run([os.path.join(r, 'agent-shell.py'), '-c', cmd], cwd=os.path.join(sb, 'ws'), env=env, capture_output=True, text=True)
+def stopped():
+    t0 = time.time(); p = agent('sleep 30', 2)
+    return p.returncode == 124 and time.time() - t0 < 10 and 'stopped after' in p.stderr
 n = lambda f: sum(1 for _ in open(os.path.join(r, f)))
 con = sqlite3.connect(os.path.join(r, 'fp', 'framepi', 'framepi.sqlite'))
 scopes = {s for (s,) in con.execute('select distinct scope from log')}
@@ -42,6 +61,13 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'refused saves counted': 0 < sum(json.loads(l).get('saves', {}).get('refused', 0) for l in open(os.path.join(r, 'ingest.jsonl')))
                                    < sum(json.loads(l).get('saves', {}).get('sent', 0) for l in open(os.path.join(r, 'ingest.jsonl'))),
           'standings written': 'framepi against each' in open(os.path.join(t, 'table.md')).read(),
+          'the file tools stop at the workspace': any('outside the workspace' in open(f).read() for f in glob.glob(os.path.join(r, 'qsessions', '*.jsonl'))),
+          "the agent's bash runs as the sandbox's user": any('64321' in l and 'toolResult' in l for f in glob.glob(os.path.join(r, 'sessions', '*.jsonl')) for l in open(f)),
+          "the agent cannot read the run": agent('head -c1 ' + os.path.join(t, 'world', 'world.json') + ' || ls ' + r, 10).returncode != 0
+                                           and agent('ls .', 10).returncode == 0,
+          'a stuck command is stopped': stopped(),
+          'a readable copy of the world stops the run': open(os.path.join(t, 'leak.rc')).read().strip() == '4'
+                                                        and os.path.join(sys.argv[3], 'copy.txt') in open(os.path.join(t, 'run-leak.log')).read(),
           'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 25 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
                                       and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():

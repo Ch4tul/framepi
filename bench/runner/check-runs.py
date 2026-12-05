@@ -1,7 +1,8 @@
 """How each run in RUNS/<world>/<system>/ stands: after a crash, or to watch a calibration.
   python3 bench/runner/check-runs.py runs         one line per run: where it is, how fast, whether the model reasoned
   python3 bench/runner/check-runs.py runs --fix   also deletes the runs that cannot resume (a day cut by a crash before
-                                                  the runner kept each day's start, or a cut progress.json): they start over;
+                                                  the runner kept each day's start, a cut progress.json, or made before the
+                                                  agent's sandbox): they start over, with their sandbox;
                                                   and drops the answers given before the tool-call cap existed that went past
                                                   it, so they are asked again under it
 The runner itself drops a line a crash cut in half, and lives a cut day again from its start."""
@@ -29,6 +30,8 @@ def state(d, ingest):
         st = {'day': 0, 'mid': False, 'end': False}
     except ValueError:
         return None, 'progress.json cut: cannot resume'
+    if not os.path.exists(d + 'sandbox.json') and (ingest or os.path.exists(d + 'answers.jsonl')):
+        return None, "made before the agent had a sandbox (it could read the run's records): cannot resume"
     if st.get('end'):
         return st, 'finished'
     try:
@@ -74,7 +77,12 @@ def main():
                   f" | answers past the cap of {cap(d)} given before it existed={len(over)}"
                   + (f" ({', '.join(a['probe'] for a in over)})" if over else ''))
         if st is None and fix:
+            try:
+                sb = json.load(open(d + 'sandbox.json'))['dir']
+            except (OSError, ValueError, KeyError):
+                sb = '/srv/framebench/' + '-'.join(os.path.normpath(d).split(os.sep)[-2:])
             shutil.rmtree(d)
+            shutil.rmtree(sb, ignore_errors=True)
             print(f"{'':22} DELETED: it starts over on the next launch")
         elif over and fix:
             keep = [a for a in answers if a not in over]
