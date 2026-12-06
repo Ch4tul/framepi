@@ -34,6 +34,7 @@ type RunState = {
   errors: number;
   asked: Set<string>;
   healed: Set<number>;
+  empty: Set<string>;
 };
 
 const newRun = (): RunState => ({
@@ -51,6 +52,7 @@ const newRun = (): RunState => ({
   errors: 0,
   asked: new Set(),
   healed: new Set(),
+  empty: new Set(),
 });
 
 /** §7.8: configuration, and nothing else. */
@@ -156,6 +158,7 @@ export default function framepi(pi: ExtensionAPI): void {
     l.commands = [...run.commands];
     l.saved = run.savedCount;
     l.healed = run.healed;
+    l.emptySearches = run.empty;
     l.learned = run.learned;
     l.came = [];   // "came" speaks about this call: a value left by an earlier one would put back a rule that just left (§6.6)
     k.gate.user = run.user;

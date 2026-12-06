@@ -45,6 +45,9 @@ const cmp = (a: Cell[], b: Cell[]): number => {
   return 0;
 };
 
+/** 1.1.1 (A9): the answer to a search that found nothing and is made again in the same run */
+export const NOTHING_AGAIN = "nothing (same search as before).";
+
 export class Recall {
   readonly ledger: Ledger;
   readonly index: Index;
@@ -58,8 +61,23 @@ export class Recall {
     this.view = view;
   }
 
-  /** the answer of `framepi_recall`: ids with their tree, words with the three queues, an example, a period, or a moment. */
+  /**
+   * the answer of `framepi_recall`. A search that found nothing, made again in the same run (the same words in any case
+   * or order, the same when, as_of and as), says so (1.1.1, A9): a bare "nothing." left the context unchanged, and a model
+   * decoding greedily repeated the same call without end. Only the fact is shown; the model decides what to do with it.
+   */
   recall(q = "", when = "", asOf = "", asCtx = ""): string {
+    const out = this.search(q, when, asOf, asCtx);
+    if (out !== "nothing.") return out;
+    const t = [...new Set(tokens(q))].sort();
+    const key = [t.length > 0 ? t.join(" ") : q, when, asOf, asCtx].join("\u0001");
+    if (this.ledger.emptySearches.has(key)) return NOTHING_AGAIN;
+    this.ledger.emptySearches.add(key);
+    return out;
+  }
+
+  /** ids with their tree, words with the three queues, an example, a period, or a moment. */
+  private search(q = "", when = "", asOf = "", asCtx = ""): string {
     const l = this.ledger;
     l.printed = [];
     l.came = [];
@@ -71,7 +89,7 @@ export class Recall {
       l.project = asCtx;
       let out = "";
       try {
-        out = this.recall(q, when, asOf);
+        out = this.search(q, when, asOf);
       } finally {
         l.project = me;
         l.viewer = null;

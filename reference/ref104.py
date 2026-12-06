@@ -520,6 +520,7 @@ CREATE INDEX cites_dst ON cites(dst);
 CREATE VIRTUAL TABLE fts USING fts5(text, tokenize='ascii');
 CREATE VIRTUAL TABLE fts_vocab USING fts5vocab(fts, 'row');
 """
+NOTHING_AGAIN = 'nothing (same search as before).'   # 1.1.1 (A9)
 class Unavailable(Exception): pass
 
 class Run:
@@ -530,6 +531,7 @@ class Run:
         s.today = today                  # 1.01b: the date of "now" in this context, shown in the block (a story's calendar); '' = not shown
         s.commands = list(commands)      # 1.01b: commands that ran and succeeded in this run (the harness knows them)
         s.healed = set()                 # 1.01b: rules this run already asked to heal
+        s.empty = set()                  # 1.1.1 (A9): searches that found nothing this run
         s.learned = False                # 1.02: the run saved a lesson (a frame with a trigger, a parent or an outcome)
 
 class Memory:
@@ -1029,6 +1031,16 @@ class Memory:
         return out, hint
     # ═════════════════════════════════════════════════════════════════ MEMORY: recall (the framepi_recall tool)
     def recall(s, q='', when='', as_of='', as_ctx=''):
+        """1.1.1 (A9): a search that found nothing, made again in the same run (the same words in any case or order, the same when, as_of
+        and as), says so: a bare 'nothing.' left the context unchanged, and a model decoding greedily repeated the same call without end."""
+        out = s._search(q, when, as_of, as_ctx)
+        if out != 'nothing.': return out
+        t = sorted(set(tokens(q or '')))
+        key = (' '.join(t) if t else (q or ''), when, as_of, as_ctx)
+        if key in s.run.empty: return NOTHING_AGAIN
+        s.run.empty.add(key); return out
+
+    def _search(s, q='', when='', as_of='', as_ctx=''):
         """-> text; s.printed = ids of the printed frames (their hashes go in details.hashes). The hints follow the current request (run.user):
         a rule its trigger matches came back here (or is already in context); any other found rule did not.
         1.02: as_ctx = a context this one sees or reads: the search sees only what THAT context sees (a character's view), labelled from here."""
@@ -1037,7 +1049,7 @@ class Memory:
         if as_ctx and as_ctx != s.run.project:
             if as_ctx not in s.scopes(): return f'as={s.label(as_ctx)}: not a context this one sees'
             me = s.run.project; s.viewer = me; s.run.project = as_ctx
-            try: out = s.recall(q, when, as_of)
+            try: out = s._search(q, when, as_of)
             finally: s.run.project = me; s.viewer = None
             return f'(as {s.label(as_ctx)}: only what it knows)\n' + out if out != 'nothing.' else 'nothing.'
         if not when and not as_of and EXAMPLE.fullmatch(q or ''): return s._by_example(q)

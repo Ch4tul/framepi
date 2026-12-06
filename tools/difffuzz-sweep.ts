@@ -27,19 +27,19 @@ function replay(f: any): string[] {
   mem.momentText = (a: string, b: string[]) => rec.moment(a, b);
   const fresh = (user: string, today: string) => {
     l.printed = []; l.came = []; l.session = "S1"; l.now = 112 * DAY; l.saved = 0; l.shown = [];
-    l.commands = []; l.healed = new Set(); l.learned = false; l.today = today;
+    l.commands = []; l.healed = new Set(); l.emptySearches = new Set(); l.learned = false; l.today = today;
     gate.direct = true; gate.tainted = false; gate.user = user;
   };
   f.script.forEach((c: Call, i: number) => {
     l.project = c.project; l.session = c.session; l.now = c.day * DAY; l.saved = c.saved ?? 0;
-    l.shown = [...c.shown]; l.commands = [...c.commands]; l.healed = new Set(); l.learned = false;
+    l.shown = [...c.shown]; l.commands = [...c.commands]; l.healed = new Set(); l.emptySearches = new Set(); l.learned = false;
     gate.direct = c.direct; gate.tainted = c.tainted; gate.user = c.user;
     const got = mem.remember(c.frames, c.retire, c.scope);
     if (got !== c.reply) { bad.push(`call ${i} project=${c.project} scope=${JSON.stringify(c.scope)} frames=${JSON.stringify(c.frames)}\n    ref ${JSON.stringify(c.reply)}\n    got ${JSON.stringify(got)}`); return; }
   });
   const last = f.script[f.script.length - 1];
   if (last) { l.project = last.project; l.session = last.session; l.now = last.day * DAY;
-    l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.learned = false; l.today = "";
+    l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.emptySearches = new Set(); l.learned = false; l.today = "";
     gate.direct = last.direct; gate.tainted = last.tainted; gate.user = last.user; }
   for (const mo of f.move) {
     if (mo.copy !== null && mo.copy_of !== null) {

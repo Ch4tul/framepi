@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
 import { C } from "../src/core/config.ts";
 import { bareMemory, builtMemory, golden } from "./support.ts";
+import { NOTHING_AGAIN } from "../src/core/recall.ts";
 
 const g = golden("recall-golden.json.gz");
 
@@ -120,4 +121,26 @@ test("the request's own words take the term slots, not the rarer words of the hi
   assert.deepEqual(block.split("\n").slice(1, 3),
     ["#33 played(who=Rui, game=bocce, where=Lagoa)", '#34 bought(who=Rui, what="bocce set", where=Lagoa)'],
     "the two frames the question names come first, not five of the 32 the history talked about");
+});
+
+// A9 (1.1.1), from the calibration: on a question whose answer was never saved, the local model at temperature 0
+// called framepi_recall with the same query, byte for byte, 5 095 times in six hours. A bare "nothing." left the
+// context unchanged; now the repeat says so, and the model decides what to do with that.
+test("a search that found nothing, made again in the same run, says so; a new run starts clean", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  w.l.saved = 0;
+  w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
+  const r = (q: string, when = ""): string => w.rec.recall(q, when);
+  assert.equal(r("chess open 2027 venue"), "nothing.");
+  assert.equal(r("chess open 2027 venue"), NOTHING_AGAIN, "the same search: the answer changes, so the loop breaks");
+  assert.equal(r("venue 2027 CHESS open"), NOTHING_AGAIN, "the same words in any case or order are the same search");
+  assert.equal(r("chess tournament venue"), "nothing.", "other words are a search of their own");
+  assert.equal(r("chess open 2027 venue", "2025"), "nothing.", "another period is another search");
+  assert.ok(r("Ana").includes("Lisbon"));
+  assert.ok(r("Ana").includes("Lisbon"), "a search that finds something answers as always, however often");
+  w.l.emptySearches = new Set();            // what the Pi layer does at every new request
+  assert.equal(r("chess open 2027 venue"), "nothing.", "a new run starts clean");
 });

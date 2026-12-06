@@ -68,7 +68,7 @@ for (const seed of SEEDS) {
       l.saved = c.saved ?? 0;
       l.shown = [...c.shown];
       l.commands = [...c.commands];
-      l.healed = new Set();
+      l.healed = new Set(); l.emptySearches = new Set();
       l.learned = false;
       gate.direct = c.direct;
       gate.tainted = c.tainted;
@@ -89,7 +89,7 @@ for (const seed of SEEDS) {
     const last = f.script[f.script.length - 1];
     if (last) {
       l.project = last.project; l.session = last.session; l.now = last.day * DAY;
-      l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.learned = false;
+      l.shown = [...last.shown]; l.commands = [...last.commands]; l.healed = new Set(); l.emptySearches = new Set(); l.learned = false;
       l.today = ""; gate.direct = last.direct; gate.tainted = last.tainted; gate.user = last.user;
     }
     // move is the harness's operation, not one of the AI's tools: a frame and its branch
@@ -120,7 +120,7 @@ for (const seed of SEEDS) {
       l.saved = 0;
       l.shown = [];
       l.commands = [];
-      l.healed = new Set();
+      l.healed = new Set(); l.emptySearches = new Set();
       l.learned = false;
       l.today = today;
       gate.direct = true;

@@ -21,6 +21,13 @@ that measures them is named, so they can be checked rather than believed.
   in CI. The measurements that came before the bench (a small LoCoMo set, the 22 adversarial instruction situations,
   the learning tasks) are the history of the design, in `docs/spec-1.04.md` and `docs/note-1.04.md`; they are no
   longer the test.
+- **A search that found nothing, made again, says so.** On a question whose answer was never saved, the local model
+  at temperature 0 called `framepi_recall` with the same query, byte for byte, 5 095 times in six hours: the bare
+  `nothing.` left the context unchanged, so greedy decoding never left it. Now the same search made again in the
+  same request (the same words in any case or order, the same `when`, `as_of` and `as`) answers
+  `nothing (same search as before).`, and the model decides what to do with that. The protocol and the tool
+  descriptions are byte for byte the same, so the prompt cache is kept; a request that never repeats a search reads
+  nothing new. Found by the framebench calibration (four questions took 10.9 of the 11.2 hours spent asking).
 
 ## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
 

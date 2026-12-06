@@ -133,6 +133,17 @@ def TN13j():  # 1.1.1: Japanese conjugates in the kana after a kanji stem; the m
     eq(word_hits(['生きる'], tokens('子供が生まれた'), m.known()), set())      # き/ま after one kanji only: chance
 
 @test
+def TA9():  # 1.1.1 (A9): a search that found nothing, made again in the same run, says so; a new run starts clean
+    m = new(); g(m, 'lives_in(who=Ana, city=Lisbon)')
+    eq(m.recall('chess open 2027 venue'), 'nothing.')
+    eq(m.recall('chess open 2027 venue'), NOTHING_AGAIN)              # the same search: the answer changes, so the loop breaks
+    eq(m.recall('venue 2027 CHESS open'), NOTHING_AGAIN)              # the same words in any case or order
+    eq(m.recall('chess tournament venue'), 'nothing.')                # other words: a search of its own
+    eq(m.recall('chess open 2027 venue', when='2025'), 'nothing.')    # another period: another search
+    eq('Lisbon' in m.recall('Ana'), True); eq('Lisbon' in m.recall('Ana'), True)   # found: as always, however often
+    m.run = Run(); eq(m.recall('chess open 2027 venue'), 'nothing.')  # a new run starts clean
+
+@test
 def TN13():  # 0.94: a language that marks grammar at the start of its words: the memory learns the beginning (Arabic al-) and the trigger follows
     m = new(); g(m, 'rule(trigger=[الخادم, النظام], steps="أعد التشغيل")')                  # the server, the system
     eq(ev(m, 'خادم النظام معطل'), ('', [], []))                                          # "server" without the article: one hit

@@ -69,6 +69,8 @@ export class Ledger {
   saved = 0;
   /** rules already healed this run (§6.1) */
   healed = new Set<number>();
+  /** searches that found nothing this run (1.1.1, A9) */
+  emptySearches = new Set<string>();
   /** the run learned something: it saved a lesson, a result or a rule (§7.3) */
   learned = false;
   /** the commands of this run, for `literal` (§6.1) */
