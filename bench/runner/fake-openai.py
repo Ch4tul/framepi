@@ -21,6 +21,9 @@ def decide(req):
     # one question in 2 tries to read outside its workspace first (the sandbox's path)
     if 'ANSWER:' in said and 'read' in tools and last['role'] != 'tool' and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 2 == 1:
         return dict(tool='read', args=dict(path='/etc/hostname'))
+    # one day turn in 11 degenerates: the same command, a full output limit of text each time (the token cap's path)
+    if 'ANSWER:' not in said and 'bash' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 11 == 0:
+        return dict(tool='bash', args=dict(command='echo again'), out=9000)
     if last['role'] == 'tool':
         return dict(text='Done.')
     k = max([i for i, m in enumerate(msgs) if m['role'] == 'assistant'] or [-1])
@@ -56,7 +59,7 @@ class H(BaseHTTPRequestHandler):
         if LOG: LOG.write(json.dumps(dict(n=n, decision=d, temperature=req.get('temperature'))) + '\n'); LOG.flush()
         stream = req.get('stream')
         base = dict(id=f'c{n}', object='chat.completion.chunk', created=0, model=req.get('model'))
-        usage = dict(prompt_tokens=sum(len(json.dumps(m)) for m in req['messages']) // 4, completion_tokens=12, total_tokens=0)
+        usage = dict(prompt_tokens=sum(len(json.dumps(m)) for m in req['messages']) // 4, completion_tokens=d.get('out', 12), total_tokens=0)
         if 'tool' in d:
             tc = dict(index=0, id=f'call_{n}', type='function', function=dict(name=d['tool'], arguments=json.dumps(d['args'])))
             chunks = [dict(delta=dict(role='assistant', tool_calls=[tc]), finish_reason=None, index=0), dict(delta={}, finish_reason='tool_calls', index=0)]

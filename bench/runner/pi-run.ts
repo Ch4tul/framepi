@@ -62,7 +62,9 @@ const limit = Number(opt("limit", "0"));
 // a cap on tool calls per message: a model caught in a loop (the same call over and over, for hours) is stopped and
 // the loop recorded as what it is, a failure of that message. Counted, not timed, so the cut falls in the same place
 // on any machine under any load. Far above what a message needs: 99% of questions take a few calls.
-const CAP = { question: Number(opt("cap-question", "24")), turn: Number(opt("cap-turn", "60")) };
+// Tokens too: at temperature 0 one step can repeat a command until it hits the output limit (8 192 tokens), get cut,
+// and be asked again; the calls alone let a turn write 450 000 tokens for 52 minutes before stopping it.
+const CAP = { question: Number(opt("cap-question", "24")), turn: Number(opt("cap-turn", "60")), tokens: Number(opt("cap-tokens", "16000")) };
 // the agent's shell runs as this unprivileged user, each call stopped after this many seconds (a command can hang:
 // a grep with a pathological pattern ran for hours inside one call); see the sandbox below
 const AGENT_UID = Number(opt("sandbox-uid", "64321"));
@@ -435,20 +437,29 @@ function lastTurn(session: { state: { messages: unknown[] } }, from: number) {
   return { usage, tools, text, ran, saves };
 }
 
-/** the message, stopped once it calls more tools than the cap allows; true if it was */
-async function promptCapped(s: Awaited<ReturnType<typeof newSession>>, text: string, cap: number): Promise<boolean> {
+type Capped = false | "calls" | "tokens";
+/** the message, stopped once it calls more tools than the cap allows or writes more than CAP.tokens; which cap stopped it */
+async function promptCapped(s: Awaited<ReturnType<typeof newSession>>, text: string, cap: number): Promise<Capped> {
   let calls = 0;
+  let written = 0;
+  let why: Capped = false;
   const off = s.subscribe((e) => {
-    if (e.type === "tool_execution_start" && ++calls === cap + 1) void s.abort();
+    if (why) return;
+    if (e.type === "tool_execution_start" && ++calls > cap) why = "calls";
+    else if (e.type === "message_end" && (e.message as { role?: string }).role === "assistant") {
+      written += (e.message as { usage?: { output?: number } }).usage?.output ?? 0;
+      if (written > CAP.tokens) why = "tokens";
+    }
+    if (why) void s.abort();
   });
   try {
     await s.prompt(text);
   } catch (e) {
-    if (calls <= cap) throw e;
+    if (!why) throw e;
   } finally {
     off();
   }
-  return calls > cap;
+  return why;
 }
 
 const stamp = (date: string, minutes: number): string =>
@@ -492,7 +503,7 @@ async function live(day: Session): Promise<void> {
     const from = s.state.messages.length;
     const t0 = RealDate.now();
     query = t.text;
-    let capped = false;
+    let capped: Capped = false;
     try {
       capped = await promptCapped(s, t.text, CAP.turn);
     } catch (e) {
@@ -533,7 +544,7 @@ async function ask(at: "mid" | "end"): Promise<void> {
     const s = await newSession(join(out, "qsessions"));
     const t0 = RealDate.now();
     let err = "";
-    let capped = false;
+    let capped: Capped = false;
     try {
       const lang = p.lang ?? world.lang;            // a question can be in the world's other language
       query = p.q;

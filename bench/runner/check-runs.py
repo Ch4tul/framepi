@@ -30,6 +30,12 @@ def state(d, ingest):
         st = {'day': 0, 'mid': False, 'end': False}
     except ValueError:
         return None, 'progress.json cut: cannot resume'
+    try:
+        system = json.load(open(d + 'meta.json')).get('system', '')
+    except (OSError, ValueError):
+        system = ''
+    if system.startswith('baseline:'):                 # the controls ask the model directly: no agent, no sandbox
+        return st, 'finished (control, no agent)' if os.path.exists(d + 'meta.json') else 'control, asking'
     if not os.path.exists(d + 'sandbox.json') and (ingest or os.path.exists(d + 'answers.jsonl')):
         return None, "made before the agent had a sandbox (it could read the run's records): cannot resume"
     if st.get('end'):
@@ -63,6 +69,7 @@ def main():
         secs = sum(r.get('ms', 0) for r in recs) / 1000
         out = [(r.get('usage') or {}).get('output', 0) for r in answers]
         over = [a for a in answers if 'capped' not in a and len(a.get('tools') or []) > cap(d)]
+        written = max([(r.get('usage') or {}).get('output', 0) for r in recs] or [0])
         calls = sorted(len(a.get('tools') or []) for a in answers if a.get('ms', 0) < 120_000)
         sessions = glob.glob(d + 'sessions/**/*.jsonl', recursive=True) + glob.glob(d + 'qsessions/**/*.jsonl', recursive=True)
         reasoned = sum(1 for s in sessions if THINKING.search(open(s, encoding='utf-8', errors='replace').read()))
@@ -74,6 +81,7 @@ def main():
         if answers:
             print(f"{'':22} tool calls per answer (answers under 2 min): max={calls[-1] if calls else 0}"
                   f" | answers capped={sum(1 for a in answers if a.get('capped'))}"
+                  f" | most written in one message={written}"
                   f" | answers past the cap of {cap(d)} given before it existed={len(over)}"
                   + (f" ({', '.join(a['probe'] for a in over)})" if over else ''))
         if st is None and fix:

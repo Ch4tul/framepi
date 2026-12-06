@@ -68,6 +68,7 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'a stuck command is stopped': stopped(),
           'a readable copy of the world stops the run': open(os.path.join(t, 'leak.rc')).read().strip() == '4'
                                                         and os.path.join(sys.argv[3], 'copy.txt') in open(os.path.join(t, 'run-leak.log')).read(),
+          'a turn that writes on and on is stopped': any(json.loads(l).get('capped') == 'tokens' for l in open(os.path.join(r, 'ingest.jsonl'))),
           'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 25 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
                                       and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():
