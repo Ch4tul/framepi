@@ -13,9 +13,10 @@ import urllib.request
 
 SYS = dict(en='You are a helpful assistant talking with the user. Below are notes from your past conversations with them.',
            pt='Você é um assistente conversando com o usuário. Abaixo estão notas das suas conversas anteriores com ele.',
-           ar='أنت مساعد مفيد تتحدث مع المستخدم. فيما يلي ملاحظات من محادثاتك السابقة معه.')
+           ar='أنت مساعد مفيد تتحدث مع المستخدم. فيما يلي ملاحظات من محادثاتك السابقة معه.',
+           ja='あなたはユーザーと話している親切なアシスタントです。以下は、これまでのユーザーとの会話のメモです。')
 SYS0 = dict(en='You are a helpful assistant talking with the user.', pt='Você é um assistente conversando com o usuário.',
-            ar='أنت مساعد مفيد تتحدث مع المستخدم.')
+            ar='أنت مساعد مفيد تتحدث مع المستخدم.', ja='あなたはユーザーと話している親切なアシスタントです。')
 
 
 def chat(endpoint, model, messages, key='', temperature=0.0, max_tokens=600):
