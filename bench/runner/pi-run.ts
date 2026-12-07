@@ -287,18 +287,36 @@ process.env.FRAMEPI_AGENT_DIR = FP;
 // the task tools, as root, behind the socket: the agent's call comes in, the simulator runs with the turn's task
 const envsim = resolve(here, "..", "framebench", "envsim.py");
 rmSync(SOCK, { force: true });
+// The socket is in the agent's reach (its path is in the scripts in bin/), so whatever arrives, the runner stays up:
+// it runs only a list of words naming one of the task tools, and answers anything else with a refusal. (A request
+// that was not a list once took a whole run down.)
 const tools = createServer((c) => {
   let buf = "";
+  const reply = (out: string, err: string, rc: number): void => { try { c.end(JSON.stringify({ out, err, rc })); } catch { /* gone */ } };
   c.setEncoding("utf8");
   c.on("error", () => { /* the caller went away */ });
   c.on("data", (d) => {
+    if (buf.length > 1_000_000) return;                       // a request this long is not a tool call
     buf += d;
     const nl = buf.indexOf("\n");
-    if (nl < 0) return;
-    let args: unknown[] = [];
-    try { args = JSON.parse(buf.slice(0, nl)) as unknown[]; } catch { /* nothing to run */ }
-    const r = spawnSync("python3", [envsim, ...args.map(String)], { env: { ...process.env, PATH: ORIG_PATH }, encoding: "utf8", timeout: 60_000 });
-    c.end(JSON.stringify({ out: r.stdout ?? "", err: r.stderr ?? "", rc: r.status ?? 1 }));
+    if (nl < 0) {
+      if (buf.length > 1_000_000) reply("", "tools: request too long\n", 2);
+      return;
+    }
+    let args: string[] | null = null;
+    try {
+      const v: unknown = JSON.parse(buf.slice(0, nl));
+      if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" || typeof x === "number") && TOOLS.includes(String(v[0]))) {
+        args = v.map(String);
+      }
+    } catch { /* not JSON */ }
+    if (!args) return reply("", "tools: not a task tool call\n", 2);
+    try {
+      const r = spawnSync("python3", [envsim, ...args], { env: { ...process.env, PATH: ORIG_PATH }, encoding: "utf8", timeout: 60_000 });
+      reply(r.stdout ?? "", r.stderr ?? "", r.status ?? 1);
+    } catch (e) {
+      reply("", `tools: ${(e as Error).message}\n`, 2);
+    }
   });
 });
 await new Promise<void>((ok) => tools.listen(SOCK, ok));

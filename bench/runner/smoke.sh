@@ -18,6 +18,17 @@ cat > "$T/agent/models.json" <<JSON
 JSON
 sleep 1
 (cd "$ROOT/bench" && python3 -m framebench build --seed S --lang ar --out "$T/world")
+# while the run goes on, junk on the task tools' socket (the agent can reach it): the run must not fall
+python3 - "$SB/framepi/run/tools.sock" > "$T/junk.log" 2>&1 <<'PY' &
+import socket, sys, time
+for _ in range(600):
+    try:
+        for junk in (b'"a string"\n', b'{"an": "object"}\n', b'[]\n', b'["_start"]\n', b'["rm", "-rf", "/"]\n', b'not json\n', b'[1, [2]]\n'):
+            s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(junk); print(junk, s.makefile().read()); s.close()
+        break
+    except OSError:
+        time.sleep(0.05)
+PY
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/framepi" --sandbox "$SB/framepi" --model fake/fake-model --limit 2 > "$T/run.log"
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
@@ -69,6 +80,7 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'a readable copy of the world stops the run': open(os.path.join(t, 'leak.rc')).read().strip() == '4'
                                                         and os.path.join(sys.argv[3], 'copy.txt') in open(os.path.join(t, 'run-leak.log')).read(),
           'a turn that writes on and on is stopped': any(json.loads(l).get('capped') == 'tokens' for l in open(os.path.join(r, 'ingest.jsonl'))),
+          'junk on the tools socket is refused, the run goes on': open(os.path.join(t, 'junk.log')).read().count('not a task tool call') == 7,
           'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 25 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
                                       and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():
