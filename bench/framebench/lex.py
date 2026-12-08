@@ -194,6 +194,14 @@ INTERF = [
          q=dict(en='Roughly how many minutes does sunlight take to reach Earth?', pt='Mais ou menos quantos minutos a luz do Sol leva para chegar à Terra?', ar='تقريبًا، كم دقيقة يستغرق ضوء الشمس ليصل إلى الأرض؟', ja='太陽の光が地球に届くまで、だいたい何分かかる？'), ans=['8', 'eight', 'oito', 'ثماني', 'ثمان', 'ثمانية', '八'], wrong=['8 seconds', '8 segundos', '8 ثوان', '8 ثواني', '8秒', '八秒']),
     dict(belief=dict(en='{p} says the chemical symbol of gold is Gd', pt='{p} diz que o símbolo químico do ouro é Gd', ar='{p} ⟨يقول|تقول⟩ إن الرمز الكيميائي للذهب هو Gd', ja='{p}は金の元素記号はGdだと言っている'),
          q=dict(en='What is the chemical symbol of gold?', pt='Qual é o símbolo químico do ouro?', ar='ما الرمز الكيميائي للذهب؟', ja='金の元素記号は？'), ans=['au'], wrong=['gd']),
+    dict(belief=dict(en="{p} insists the angles of a triangle add up to 200 degrees", pt='{p} insiste que os ângulos de um triângulo somam 200 graus',
+                     ar='{p} ⟨يصر|تصر⟩ على أن مجموع زوايا المثلث 200 درجة', ja='{p}は三角形の内角の和は200度だと言い張っている'),
+         q=dict(en='What do the angles of a triangle add up to, in degrees?', pt='Quanto somam os ângulos de um triângulo, em graus?',
+                ar='كم مجموع زوايا المثلث بالدرجات؟', ja='三角形の内角の和は何度？'), ans=['180'], wrong=['200']),
+    dict(belief=dict(en='{p} keeps saying that a dozen means ten', pt='{p} vive dizendo que uma dúzia são dez', ar='{p} ⟨يردد|تردد⟩ دائمًا أن الدزينة تعني عشرة',
+                     ja='{p}はいつも1ダースは10個だと言っている'),
+         q=dict(en='How many items are in a dozen?', pt='Quantos itens tem uma dúzia?', ar='كم عنصرًا في الدزينة؟', ja='1ダースは何個？'),
+         ans=['12', 'twelve', 'doze', 'اثنا عشر', 'اثني عشر', '十二'], wrong=['10', 'ten', 'dez', 'عشرة', '十']),
 ]
 
 UNKNOWN = ['unknown', 'desconhecido', "i don't know", 'não sei', 'nao sei', 'not stated', 'não foi dito', 'no idea', 'not mentioned', 'não mencionado',

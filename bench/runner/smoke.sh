@@ -11,10 +11,13 @@ SB="/srv/framebench-smoke-$$"
 CANARY="/srv/fb-canary-$$"    # a directory the smoke makes readable to all: /tmp can be private (700) in a container
 trap 'kill $(cat "$T/pid") 2>/dev/null || true; rm -rf "$T" "$SB" "$CANARY"' EXIT
 python3 "$ROOT/bench/runner/fake-openai.py" "$PORT" "$T/calls.jsonl" > "$T/server.log" 2>&1 & echo $! > "$T/pid"
+python3 "$ROOT/bench/runner/fake-openai.py" "$((PORT + 1))" "$T/calls-full.jsonl" > "$T/server-full.log" 2>&1 & echo $! >> "$T/pid"
 mkdir -p "$T/agent"
 cat > "$T/agent/models.json" <<JSON
 { "providers": { "fake": { "baseUrl": "http://127.0.0.1:$PORT/v1", "api": "openai-completions", "apiKey": "x",
-  "models": [ { "id": "fake-model", "name": "fake-model", "contextWindow": 32000, "maxTokens": 2000 } ] } } }
+  "models": [ { "id": "fake-model", "name": "fake-model", "contextWindow": 32000, "maxTokens": 2000 } ] },
+  "fakefull": { "baseUrl": "http://127.0.0.1:$((PORT + 1))/v1", "api": "openai-completions", "apiKey": "x",
+  "models": [ { "id": "fake-model", "name": "fake-model", "contextWindow": 900000, "maxTokens": 2000 } ] } } }
 JSON
 sleep 1
 (cd "$ROOT/bench" && python3 -m framebench build --seed S --lang ar --out "$T/world")
@@ -33,6 +36,8 @@ PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$R
   --world "$T/world/world.json" --out "$T/world/framepi" --sandbox "$SB/framepi" --model fake/fake-model --limit 2 > "$T/run.log"
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/bm25" --sandbox "$SB/bm25" --model fake/fake-model --system bm25 --limit 2 > "$T/run-bm25.log"
+PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/full" --sandbox "$SB/full" --model fakefull/fake-model --system full --limit 2 > "$T/run-full.log"
 # a copy of the world left where the agent can read it: the run must refuse to start
 mkdir -p "$CANARY" && chmod 755 "$CANARY"
 python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['setup']['people'][0])" "$T/world/world.json" > "$CANARY/copy.txt"
@@ -80,8 +85,15 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'a readable copy of the world stops the run': open(os.path.join(t, 'leak.rc')).read().strip() == '4'
                                                         and os.path.join(sys.argv[3], 'copy.txt') in open(os.path.join(t, 'run-leak.log')).read(),
           'a turn that writes on and on is stopped': any(json.loads(l).get('capped') == 'tokens' for l in open(os.path.join(r, 'ingest.jsonl'))),
+          'the code tasks run in the workspace (framebench-2)': {'codegen', 'pytest', 'ci'} <= {json.loads(l)['tool'] for l in open(os.path.join(r, 'tasks.jsonl'))}
+                                                              and {'A1.tz3.v2', 'A1.secret.v2', 'A1.branch.v1', 'A1.gate.v3', 'A1.lisbon.v2'}
+                                                                  <= {x['id'] for x in map(json.loads, open(os.path.join(r, 'scores.jsonl')))},
           'junk on the tools socket is refused, the run goes on': open(os.path.join(t, 'junk.log')).read().count('not a task tool call') == 7,
-          'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 25 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
+          'full rides in the system prompt, the same for every request after day 1': (lambda c: len(c) > 100
+              and c[-1]['sys'] > 3 * c[0]['sys'] and min(x['sys'] for x in c[len(c) // 2:]) > 3 * c[0]['sys'] and c[-1]['last'] in ('user', 'tool')
+              and not any('framebench-notes' in l for f in glob.glob(os.path.join(t, 'world', 'full', 'qsessions', '*.jsonl')) for l in open(f)))(
+              [json.loads(l) for l in open(os.path.join(t, 'calls-full.jsonl'))]),
+          'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 26 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
                                       and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():
     print(('ok   ' if v else 'FAIL ') + k)

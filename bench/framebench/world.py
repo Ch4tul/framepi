@@ -258,6 +258,14 @@ def mixed(a: World, b: World):
             lang_of[e['id']] = b.lang
         else:
             lang_of[e['id']] = a.lang
+    # every dimension below gets at least one question whose evidence is in the other language: when chance gave it
+    # none, one of its facts is said in b, as a switched sentence would be
+    for d in CROSS_DIMS:
+        ps = [p for p in a.probes if p['dim'] == d and p['witness']]
+        if ps and not any(lang_of[x] != a.lang for p in ps for x in p['witness']):
+            pool = sorted({x for p in ps for x in p['witness'] if a.events[x]['kind'] not in ('task', 'rp', 'pref')})
+            if pool:
+                lang_of[mr.choice(pool)] = b.lang
     events = []
     for x, y in zip(a.events, b.events):
         e = dict(y if lang_of[x['id']] == b.lang else x)
@@ -279,6 +287,9 @@ def mixed(a: World, b: World):
         p['cross'] = any(lang_of[w] != q_lang for w in p['witness'])
         probes.append(p)
     return sessions, events, probes, alt_days
+
+
+CROSS_DIMS = ('F1', 'F2', 'F3', 'T1', 'T2', 'M1', 'M2')
 
 
 def single(a: World):

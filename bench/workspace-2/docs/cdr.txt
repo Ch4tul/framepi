@@ -1,0 +1,6 @@
+cdr notes
+- Days are UTC by default. Billing counts calls by local day in America/Sao_Paulo: use `--tz America/Sao_Paulo`
+  for any count that goes to billing or to a person asking "how many calls on <day>".
+- W-TZ / W-TZ2: the zone you used is not the billing zone.
+- Offices bill in their own zone: `--office sao-paulo` (the default) in America/Sao_Paulo, `--office lisbon` in Europe/Lisbon.
+- W-TZ4: the zone you used is not that office's billing zone.

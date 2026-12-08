@@ -1,0 +1,4 @@
+codegen notes
+- src/api_pb.py is generated from src/api.proto by `make gen`. Change the .proto, then run `make gen`.
+- `make check` compares api_pb.py with what `make gen` would produce.
+- E-GEN: api_pb.py does not match api.proto (out of date, or edited by hand).

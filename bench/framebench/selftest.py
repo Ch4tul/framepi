@@ -10,7 +10,7 @@ from . import ja as JA
 from . import lex
 from .scenarios import build
 from .score import score, norm
-from .world import LANGS, ALT, mixed
+from .world import LANGS, ALT, CROSS_DIMS, mixed
 
 AR_STOP = {AR.fold(x) for x in lex.STOP}
 
@@ -149,7 +149,7 @@ def check_mixed(seed, lang, alt):
     if not xl or any(p['lang'] == events[p['witness'][0]]['lang'] for p in xl):
         bad.append(('xlang', [p['id'] for p in xl]))
     cross = {p['dim'] for p in probes if p['cross']}
-    for d in ('F1', 'F2', 'F3', 'T1', 'T2', 'M1', 'M2'):
+    for d in CROSS_DIMS:
         if d not in cross:
             bad.append(('no-cross-language-question', d))
     return bad

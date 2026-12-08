@@ -4,11 +4,12 @@
                                                                               one world (world.json); --alt: its second language
   python3 -m framebench selftest [SEEDS...]                                   the bench checks itself
   python3 -m framebench baseline KIND --world W --out DIR --endpoint URL --model NAME [--key-env VAR] [--limit N]
-                                                                              item controls, no agent. KIND: none | oracle
+                                                                              item controls, no agent. KIND: none | oracle | notes
+                                                                              (notes: --notes FILE [--system FILE])
   python3 -m framebench score   --world W RUN [RUN...]                        scores, summary.json, report.md per run
-  python3 -m framebench compare [--noise 0.02] WORLD RUN_A RUN_B [WORLD RUN_A RUN_B ...]
+  python3 -m framebench compare [--margin 0.03] WORLD RUN_A RUN_B [WORLD RUN_A RUN_B ...]
                                                                               paired verdict, several worlds pool
-  python3 -m framebench table   [--ref LABEL] [--noise 0.02] [--out FILE] WORLD RUN... [WORLD RUN...]
+  python3 -m framebench table   [--ref LABEL] [--margin 0.03] [--out FILE] WORLD RUN... [WORLD RUN...]
                                                                               the systems side by side (runs of the same
                                                                               name pool across worlds), the reference
                                                                               against each
@@ -23,7 +24,7 @@ from . import baselines, report
 from .scenarios import build
 from .world import MID, ALT, mixed, single
 
-VERSION = 'framebench-1'
+VERSION = 'framebench-2'   # 2: three more tool tasks (code, a convention the user states, a lesson made obsolete)
 INSTRUCTION = dict(
     en='Answer from what you know of our past conversations. Reply briefly, then end with one line in the form `ANSWER: <answer>`. '
        'If you do not know, write `ANSWER: UNKNOWN`. For a list, separate the items with commas.',
@@ -60,23 +61,25 @@ def main(argv=None):
     s = sub.add_parser('selftest')
     s.add_argument('seeds', nargs='*')
     bl = sub.add_parser('baseline')
-    bl.add_argument('kind', choices=['none', 'oracle'])
+    bl.add_argument('kind', choices=['none', 'oracle', 'notes'])
     bl.add_argument('--world', required=True)
     bl.add_argument('--out', required=True)
     bl.add_argument('--endpoint', required=True)
     bl.add_argument('--model', required=True)
     bl.add_argument('--key-env', default='')
     bl.add_argument('--limit', type=int, default=0)
+    bl.add_argument('--notes', default='', help='notes: the text put before every question')
+    bl.add_argument('--system', default='', help='notes: a system text in place of the default one')
     sc = sub.add_parser('score')
     sc.add_argument('--world', required=True)
     sc.add_argument('runs', nargs='+')
     cp = sub.add_parser('compare')
-    cp.add_argument('--noise', type=float, default=0.02)
+    cp.add_argument('--margin', '--noise', dest='margin', type=float, default=0.03)
     cp.add_argument('--out', default='')
     cp.add_argument('triples', nargs='+')
     tb = sub.add_parser('table')
     tb.add_argument('--ref', default=None)
-    tb.add_argument('--noise', type=float, default=0.02)
+    tb.add_argument('--margin', '--noise', dest='margin', type=float, default=0.03)
     tb.add_argument('--out', default='')
     tb.add_argument('items', nargs='+')
     a = ap.parse_args(argv)
@@ -94,7 +97,11 @@ def main(argv=None):
         sys.exit(1 if run(a.seeds or ['A', 'B', 'C']) else 0)
     elif a.cmd == 'baseline':
         world = json.load(open(a.world))
-        baselines.run(world, a.kind, a.out, a.endpoint, a.model, os.environ.get(a.key_env, '') if a.key_env else '', a.limit)
+        if a.kind == 'notes' and not a.notes:
+            sys.exit('baseline notes: give --notes FILE')
+        rd = lambda f: open(f, encoding='utf-8').read() if f else ''
+        baselines.run(world, a.kind, a.out, a.endpoint, a.model, os.environ.get(a.key_env, '') if a.key_env else '', a.limit,
+                      rd(a.notes), rd(a.system))
     elif a.cmd == 'score':
         world = json.load(open(a.world))
         for run in a.runs:
@@ -117,7 +124,7 @@ def main(argv=None):
         for i in range(0, len(t), 3):
             world = json.load(open(t[i]))
             pairs.append((world, report.score_run(world, t[i + 1]), report.score_run(world, t[i + 2])))
-        cmp = report.compare(pairs, a.noise)
+        cmp = report.compare(pairs, a.margin)
         md = report.render_compare(cmp, os.path.basename(t[1].rstrip('/')), os.path.basename(t[2].rstrip('/')))
         if a.out:
             open(a.out, 'w').write(md)
@@ -132,7 +139,7 @@ def main(argv=None):
                 sys.exit('table: start with a world.json')
             else:
                 groups[-1][1].append(x)
-        md = report.table(groups, a.ref, a.noise)
+        md = report.table(groups, a.ref, a.margin)
         if a.out:
             open(a.out, 'w').write(md)
         print(md)

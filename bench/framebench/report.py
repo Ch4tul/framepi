@@ -198,8 +198,17 @@ def group_outcomes(items):
     return {k: all(v) for k, v in g.items()}
 
 
-def compare(pairs, noise=0.02, seed=7):
-    """pairs: [(world, itemsA, itemsB), ...] (several seeds pool). A = current, B = candidate."""
+def compare(pairs, margin=0.03, seed=7):
+    """pairs: [(world, itemsA, itemsB), ...] (several seeds pool). A = current, B = candidate.
+
+    One dimension alone rarely has the questions to show a drop of a few points (M4 has 12 groups over four worlds),
+    so "no dimension is significantly worse" would pass almost anything. A version is judged on the whole instead:
+    the mean of the dimension differences, each dimension weighing the same, with a 95% interval from a bootstrap
+    that resamples within each dimension.
+      PASS          the interval's low end stays above -margin, and no dimension is worse (Holm)
+      FAIL          the whole is worse (the interval is below zero), or a dimension is worse (Holm)
+      INCONCLUSIVE  neither: the data cannot rule out a drop larger than the margin
+    The margin must exceed what a system shows against itself (the noise run); see the README."""
     rows = defaultdict(list)
     for w, a, b in pairs:
         ga, gb = group_outcomes(a), group_outcomes(b)
@@ -223,11 +232,23 @@ def compare(pairs, noise=0.02, seed=7):
     for i, d in enumerate(order):
         running = max(running, min(1.0, (m - i) * res[d]['p']))
         res[d]['p_holm'] = running
-    da = sum(v['a'] for v in res.values()) / max(1, len(res))
-    db = sum(v['b'] for v in res.values()) / max(1, len(res))
-    worse = [d for d, v in res.items() if v['diff'] < 0 and v['p_holm'] < 0.05]
-    verdict = 'PASS' if not worse and db - da >= -noise else 'FAIL'
-    return dict(dims=res, overall_a=da, overall_b=db, worse=worse, noise=noise, verdict=verdict)
+    dims = [d for d in DIMS if d in res]
+    da = sum(res[d]['a'] for d in dims) / max(1, len(dims))
+    db = sum(res[d]['b'] for d in dims) / max(1, len(dims))
+    boot = []
+    for _ in range(2000):
+        s = 0.0
+        for d in dims:
+            r = rows[d]
+            s += sum(bb - aa for aa, bb in (rng.choice(r) for _ in r)) / len(r)
+        boot.append(s / max(1, len(dims)))
+    boot.sort()
+    lo, hi = (boot[50], boot[1949]) if dims else (0.0, 0.0)
+    worse = [d for d in dims if res[d]['diff'] < 0 and res[d]['p_holm'] < 0.05]
+    better = [d for d in dims if res[d]['diff'] > 0 and res[d]['p_holm'] < 0.05]
+    verdict = 'FAIL' if worse or hi < 0 else 'PASS' if lo > -margin else 'INCONCLUSIVE'
+    return dict(dims=res, overall_a=da, overall_b=db, lo=lo, hi=hi, worse=worse, better=better, margin=margin, verdict=verdict,
+                units=sum(res[d]['n'] for d in dims))
 
 
 def pct(x):
@@ -282,7 +303,7 @@ def render(world, run, items, summ, cst, fun):
         L.append(f"- per question: {q['input']:.0f} input tokens ({q['cacheRead']:.0f} from cache), {q['output']:.0f} output, "
                  f"{q['tools']:.2f} tool calls, {q['seconds']:.1f} s")
         if q.get('capped'):
-            L.append(f"- **{q['capped']} question(s) stopped at the tool-call cap** (a loop: scored as answered, without an answer): "
+            L.append(f"- **{q['capped']} question(s) stopped at the tool-call cap** (scored as answered, without an answer): "
                      + ', '.join(q['loops']))
     if g:
         L.append(f"- per conversation turn: {g['input']:.0f} input tokens ({g['cacheRead']:.0f} from cache), {g['output']:.0f} output, "
@@ -295,7 +316,9 @@ def render(world, run, items, summ, cst, fun):
 
 
 def render_compare(cmp, la='A', lb='B'):
-    L = [f"# framebench: {la} → {lb}", '', f"Overall {pct(cmp['overall_a'])} → {pct(cmp['overall_b'])}. Verdict: **{cmp['verdict']}**"
+    L = [f"# framebench: {la} → {lb}", '',
+         f"Overall {pct(cmp['overall_a'])} → {pct(cmp['overall_b'])}: {100 * (cmp['overall_b'] - cmp['overall_a']):+.1f} points "
+         f"(95%: {100 * cmp['lo']:+.1f} … {100 * cmp['hi']:+.1f}, {cmp['units']} groups). Verdict: **{cmp['verdict']}**"
          + (f" (worse: {', '.join(cmp['worse'])})" if cmp['worse'] else ''), '',
          '| Dim | | groups | A | B | B−A | 95% CI | p (Holm) |', '|---|---|---|---|---|---|---|---|']
     for d in DIMS:
@@ -303,8 +326,9 @@ def render_compare(cmp, la='A', lb='B'):
         if v:
             L.append(f"| {d} | {NAMES[d]} | {v['n']} | {pct(v['a'])} | {pct(v['b'])} | {100 * v['diff']:+.0f} | "
                      f"{100 * v['lo']:+.0f} … {100 * v['hi']:+.0f} | {v['p_holm']:.2f} |")
-    L += ['', f"A version passes when no dimension is worse with Holm-adjusted p < 0.05 and the overall does not drop more than the noise "
-          f"({100 * cmp['noise']:.0f} points; measure it by comparing a system with itself)."]
+    L += ['', f"PASS: the overall's 95% interval stays above −{100 * cmp['margin']:.0f} points and no dimension is worse (Holm-adjusted "
+          f"p < 0.05). FAIL: the overall is below zero or a dimension is worse. INCONCLUSIVE: a drop beyond the margin cannot be "
+          f"ruled out with these questions. The margin must exceed what a system shows against itself (the noise run)."]
     return '\n'.join(L) + '\n'
 
 
@@ -319,7 +343,7 @@ def _tokens(c):
     return t(c.get('question')), t(c.get('ingest_turn'))
 
 
-def table(groups, ref=None, noise=0.02):
+def table(groups, ref=None, margin=0.03):
     """groups: [(world, [run, ...]), ...]. Runs with the same directory name pool across worlds (A-en/bm25,
     C-ar/bm25 ...). The reference (framepi's run by default) is compared with every other agent run, question by
     question, as `compare` does. Returns markdown."""
@@ -370,7 +394,7 @@ def table(groups, ref=None, noise=0.02):
         ra = {w['seed'] + w['lang']: its for w, its in runs[l]['worlds']}
         pairs = [(w, ra[w['seed'] + w['lang']], its) for w, its in runs[ref]['worlds'] if w['seed'] + w['lang'] in ra]
         if pairs:
-            c = compare(pairs, noise)
+            c = compare(pairs, margin)
             c['better'] = [d for d, v in c['dims'].items() if v['diff'] > 0 and v['p_holm'] < 0.05]
             H[l] = c
 
@@ -402,21 +426,22 @@ def table(groups, ref=None, noise=0.02):
         L.append('| | frames saved per turn | ' + ' | '.join(f"{P[l]['saved']:.2f}" if P[l]['saved'] is not None else '–' for l in labels) + ' |')
         L.append('| | saves refused | ' + ' | '.join(pct(P[l]['refused']) if P[l]['refused'] is not None else '–' for l in labels) + ' |')
     if any(P[l]['capped'] for l in labels):
-        L.append('| | messages stopped at the tool-call cap (loops) | ' + ' | '.join(f"**{P[l]['capped']}**" if P[l]['capped'] else '0' for l in labels) + ' |')
+        L.append('| | messages stopped at the tool-call cap | ' + ' | '.join(f"**{P[l]['capped']}**" if P[l]['capped'] else '0' for l in labels) + ' |')
     L += ['', f'▼ / ▲: {ref} is significantly better / worse than that system on the same questions (Holm-adjusted p < 0.05).', '']
     if H:
         L += [f'**{ref} against each**', '']
         for l, c in H.items():
             diff = c['overall_b'] - c['overall_a']
-            # a verdict needs a dimension that differs beyond chance, not only a drift of the overall
-            ahead = diff > noise and c['better'] and not c['worse']
-            behind = diff < -noise and c['worse'] and not c['better']
+            # ahead or behind: the overall's interval leaves zero, and no dimension says the opposite
+            ahead = c['lo'] > 0 and not c['worse']
+            behind = c['hi'] < 0 and not c['better']
             word = 'ahead of' if ahead else 'behind' if behind else 'mixed against' if c['better'] and c['worse'] else 'level with'
             ratio = ''
             if P[ref]['q'] and P[l]['q']:
                 r = P[ref]['q'] / P[l]['q']
                 ratio = f"; {r:.1f}× the tokens per question" if r >= 1 else f"; {1 / r:.1f}× fewer tokens per question"
             L.append(f"- **{word} {l}**{'' if runs[l]['system'] == l else ' (' + runs[l]['system'] + ')'}: {100 * diff:+.0f} points overall"
+                     f" (95%: {100 * c['lo']:+.0f} … {100 * c['hi']:+.0f})"
                      + (f"; better in {', '.join(c['better'])}" if c['better'] else '')
                      + (f"; worse in {', '.join(c['worse'])}" if c['worse'] else '') + ratio + '.')
         full = next((l for l in H if runs[l]['system'] == 'full'), None)
@@ -424,5 +449,5 @@ def table(groups, ref=None, noise=0.02):
             L.append(f"- against keeping everything ({full}): {pct(P[ref]['overall'] / P[full]['overall'])} of its score"
                      + (f", with {P[full]['q'] / P[ref]['q']:.1f}× fewer tokens per question" if P[ref]['q'] and P[full]['q'] else '') + '.')
         L += ['', f'A memory earns its place when it is ahead of none and of bm25, and close to full at a fraction of its tokens. '
-              f'The noise ({100 * noise:.0f} points) is the A-against-A difference of the reference; pass the measured one as --noise.']
+              f'Ahead or behind: the overall\'s 95% interval leaves zero and no dimension says the opposite (Holm); level: it does not.']
     return '\n'.join(L) + '\n'

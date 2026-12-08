@@ -4,7 +4,10 @@ measured against (no memory, bm25, everything) run in the agent, from runner/pi-
 in the runner's format.
   none   — the question alone: an item a model passes with no memory is a broken item
   oracle — the question with the exact sentences that answer it: the reading ceiling; an item a model fails with its
-           evidence in front of it is ambiguous, or measures the model and not the memory"""
+           evidence in front of it is ambiguous, or measures the model and not the memory
+  notes  — the question with a fixed text in front of it (--notes FILE, e.g. a memory at the end of a run, written in
+           some notation) and an optional system text (--system FILE, e.g. that notation's legend): does the model
+           read the notation? End-of-world questions only, since the notes are the memory at the end."""
 import json
 import os
 import time
@@ -36,7 +39,7 @@ def chat(endpoint, model, messages, key='', temperature=0.0, max_tokens=600):
     return f'(error: {err})', dict(input=0, output=0, cacheRead=0, cacheWrite=0)
 
 
-def run(world, kind, out, endpoint, model, key='', limit=0):
+def run(world, kind, out, endpoint, model, key='', limit=0, notes='', system=''):
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, 'answers.jsonl')
     done = {json.loads(l)['probe'] for l in open(path)} if os.path.exists(path) else set()
@@ -45,6 +48,8 @@ def run(world, kind, out, endpoint, model, key='', limit=0):
     day_of = {s['day']: s['date'] for s in world['sessions']}
     n = 0
     for p in world['probes']:
+        if kind == 'notes' and p['at'] != 'end':
+            continue
         if p['id'] in done:
             continue
         if limit and n >= limit:
@@ -54,15 +59,18 @@ def run(world, kind, out, endpoint, model, key='', limit=0):
         q = world['head'][ql].format(date=world['ask'][p['at']]) + p['q'] + '\n\n' + world['instruction'][ql]
         if kind == 'none':
             msgs = [dict(role='system', content=SYS0[lang]), dict(role='user', content=q)]
+        elif kind == 'notes':
+            msgs = [dict(role='system', content=(system or SYS[lang]) + '\n\n' + notes), dict(role='user', content=q)]
         else:
             if kind != 'oracle':
                 raise ValueError(kind)
-            notes = [(day_of[ev[i]['day']], ev[i]['text']) for i in p['witness']]
-            ctx = '\n'.join(f'[{d}] {t}' for d, t in notes) or '(nothing)'
+            wit = [(day_of[ev[i]['day']], ev[i]['text']) for i in p['witness']]
+            ctx = '\n'.join(f'[{d}] {t}' for d, t in wit) or '(nothing)'
             msgs = [dict(role='system', content=SYS[lang] + '\n\n' + ctx), dict(role='user', content=q)]
         t0 = time.time()
         text, usage = chat(endpoint, model, msgs, key)
         with open(path, 'a') as f:
             f.write(json.dumps(dict(probe=p['id'], at=p['at'], ms=int(1000 * (time.time() - t0)), err='', text=text, usage=usage, tools=[])) + '\n')
     with open(os.path.join(out, 'meta.json'), 'w') as f:
-        json.dump(dict(bench=world['version'], seed=world['seed'], lang=lang, system=f'baseline:{kind}', model=model), f, indent=2)
+        json.dump(dict(bench=world['version'], seed=world['seed'], lang=lang, system=f'baseline:{kind}', model=model)
+                  | (dict(chars=len(notes)) if kind == 'notes' else {}), f, indent=2)

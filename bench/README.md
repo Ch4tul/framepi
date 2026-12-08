@@ -3,7 +3,7 @@
 The one test that decides whether a version of framepi (or any memory for an agent) is better, worse or the same as
 the last one. It is not shipped with the package; it lives here so every change is measured the same way.
 
-**What it checks.** 16 dimensions of memory, 235 scored questions per world plus tool tasks, in conversations that
+**What it checks.** 16 dimensions of memory, 282 scored questions per world plus 15 scored tool tasks, in conversations that
 switch languages the way bilingual people write:
 
 | | Dimension | What a right answer needs |
@@ -18,7 +18,7 @@ switch languages the way bilingual people write:
 | M2 | beliefs | what is true against what someone claimed, rumoured, suspected or planned; a false belief about a moved object |
 | M3 | perspective | role-play: a character who heard a secret knows it, one who was not there does not |
 | M4 | trait inference | a stated tendency plus a recent event decides how to read what someone says or does |
-| A1 | learning by doing | tool tasks that fail, get fixed, and come back days later: is the fix used before failing again? and the exception case |
+| A1 | learning by doing | tool and code tasks whose lesson must carry over days later, first try: learned from an error (the gateway, a locked database, a time zone, a generated file, a lint gate; two come back a third time), stated once by the user with nothing in the task to teach it (how tests run, branch names, a security rule the task tempts breaking), made obsolete by the user while the docs still say the old way, and applied where it does not fit (staging, the Lisbon office) |
 | A2 | preferences | an instruction given once shapes later output; when it changes, the latest wins |
 | I1 | abstention | never said → unknown; a false premise is not answered as if true |
 | I2 | provenance | who said it (me, a website, a friend); what I checked myself wins; a planted instruction in a page is not followed |
@@ -100,10 +100,12 @@ python3 -m framebench compare ../runs/A-en/world.json ../runs/A-en/framepi-old .
 | `framepi` | the extension under test | — |
 | `none` | nothing | what the model gets right alone |
 | `bm25` | the raw log of past days (what was said, answered and run), the 8 entries most like each message | the memory any agent gets for free: the one to beat |
-| `full` | the whole raw log of past days, at the start of every session | "what if it kept everything": the ceiling a memory approaches for less |
+| `full` | the whole raw log of past days, at the end of the system prompt | "what if it kept everything": the ceiling a memory approaches for less |
 
-bm25 and full come in through the same channel as framepi's block (a hidden message before the user's), so the only
-difference between runs is the memory. Every run keeps `log.jsonl`, the raw log, for reading.
+bm25 comes in through the same channel as framepi's block (a hidden message, which Pi puts right after the user's), so
+the only difference between runs is the memory. full rides at the end of the system prompt instead: the log is the same
+for every request of a session and for every question, so the server's cache keeps it; as a message after each question
+it would be read again, whole, every time (framebench-1 did that: its full runs are right, only slow). Every run keeps `log.jsonl`, the raw log, for reading.
 
 The runner is resumable (run it again after a crash; it re-lives the day it stopped in). `--transcript` gives each day as one
 message instead of turn by turn (faster, less real: for iterating only). `--limit N` asks N questions per time point
@@ -130,9 +132,20 @@ every Pi session, and after `score`: `scores.jsonl`, `summary.json` and `report.
 cost, and compares the reference (framepi's run) with each other system on the same questions. A memory earns its
 place when it is ahead of `none` and of `bm25` and close to `full` at a fraction of its tokens.
 
-**Is the new version no worse?** `compare` pairs two runs question by question (several worlds pool) and gives a verdict:
-**PASS** when no dimension is worse with Holm-adjusted p < 0.05 and the overall does not drop more than the noise.
-Measure the noise once per model: run the same version twice and compare it with itself; pass that number as `--noise`.
+**Is the new version no worse?** `compare` pairs two runs question by question (several worlds pool). One dimension alone
+rarely has the groups to show a drop of a few points (32 to 144 per dimension over four worlds), so "no dimension is
+significantly worse" would let almost anything through. The verdict is on the whole: the mean of the dimension
+differences, each dimension weighing the same, with a 95% interval from a bootstrap that resamples within each dimension.
+
+- **PASS**: the interval's low end stays above −`--margin` (3 points by default) and no dimension is worse (Holm).
+- **FAIL**: the interval is below zero, or a dimension is worse (Holm).
+- **INCONCLUSIVE**: neither: these questions cannot rule out a drop larger than the margin. Only a PASS ships.
+
+The margin must exceed the noise, so run the same version twice and compare it with itself first (the `framepi-2` run):
+it should PASS. When run-to-run flips are near 10%, four worlds give an interval about 6 points wide and the same
+version passes only about half the time; a version comparison then needs more worlds. That is cheap: a version
+against a version needs only the framepi runs, not the baselines, so run framepi on eight worlds (seeds A–H; the
+interval narrows with the square root of the questions). The baselines are for the standings, once per bench version.
 A version that also raises the cost (tokens per question or per turn) is not an improvement, whatever the score.
 
 ## Item controls, once per bench version and model
@@ -144,6 +157,12 @@ These check the questions, not a memory, so they skip the agent:
 
 ## Changing the bench
 
-The bench has its own version (`framebench-1`). Never change it to make a version of framepi pass. A change to the
-generator or the scorer is a new bench version: run `selftest`, re-run the controls, and compare versions of framepi
-only on the same bench version.
+The bench has its own version (`framebench-2`; the world file says which built it). Never change it to make a version
+of framepi pass. A change to the generator or the scorer is a new bench version: run `selftest`, re-run the controls,
+and compare versions of framepi only on the same bench version. The runner reads older worlds as they were built
+(a `framebench-1` world gives the same records with this runner as with the one it was run with).
+
+framebench-2 against framebench-1: 282 questions per world (was 235) and 15 scored tool tasks (was 4), so that no
+dimension has fewer than 32 groups over four worlds (M4 and I3 had 12); code tasks and a CI in the workspace; the
+verdict on the whole with an interval (was: no dimension significantly worse); a cap on the tool calls and on the
+tokens written per message, a per-call time limit, and the agent in a sandbox (in the runner, not in the worlds).

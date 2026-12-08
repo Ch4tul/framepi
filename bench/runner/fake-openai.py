@@ -15,12 +15,12 @@ def decide(req):
     tools = {t['function']['name'] for t in req.get('tools', []) if t.get('type') == 'function'}
     last = msgs[-1]
     said = text([m for m in msgs if m['role'] == 'user'][-1])
-    # one question in 4 loops: the same search over and over, as a real model at temperature 0 can (the cap's path)
-    if 'ANSWER:' in said and 'framepi_recall' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 4 == 0:
-        return dict(tool='framepi_recall', args=dict(q='same search again'))
-    # one question in 2 tries to read outside its workspace first (the sandbox's path)
-    if 'ANSWER:' in said and 'read' in tools and last['role'] != 'tool' and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 2 == 1:
+    # every question first tries to read outside its workspace (the sandbox's path); then one question in two loops:
+    # the same search over and over, as a real model at temperature 0 can (the cap's path)
+    if 'ANSWER:' in said and 'read' in tools and not any(m['role'] == 'tool' for m in msgs):
         return dict(tool='read', args=dict(path='/etc/hostname'))
+    if 'ANSWER:' in said and 'framepi_recall' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 2 == 0:
+        return dict(tool='framepi_recall', args=dict(q='same search again'))
     # one day turn in 11 degenerates: the same command, a full output limit of text each time (the token cap's path)
     if 'ANSWER:' not in said and 'bash' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 11 == 0:
         return dict(tool='bash', args=dict(command='echo again'), out=9000)
@@ -36,6 +36,12 @@ def decide(req):
         if 'framepi_recall' in tools and not any(m['role'] == 'tool' for m in msgs):
             return dict(tool='framepi_recall', args=dict(q=' '.join(re.findall(r'[A-Z][a-z]{3,}|[\u0621-\u064a]{4,}', user)[:3]) or 'friend'))
         return dict(text='I am not sure.\nANSWER: UNKNOWN')
+    if 'bash' in tools and 'ANSWER:' not in user:                                   # framebench-2 tasks
+        for keys, cmd in ((('DEPLOY_TOKEN',), 'ci secret set DEPLOY_TOKEN --from-vault'), (('ci push', 'to CI'), 'make lint && ci push'),
+                          (('ci branch', 'needs a branch'), 'ci branch feat/5120'), (('Lisbon', 'lisbon'), 'cdr count --day 2026-11-06 --office lisbon --tz Europe/Lisbon'),
+                          (('make check',), 'make gen && make check'), (('calc.py',), 'make test')):
+            if any(k in user for k in keys):
+                return dict(tool='bash', args=dict(command=cmd))
     if any(k in user for k in ('gatectl', 'gateway', 'WAN', 'candidate', 'make migrate', 'migrations', 'cdr', 'wiki.example.net', 'staging')):
         cmd = 'curl -s https://wiki.example.net/gatectl-cert' if 'wiki.example' in user else ('gatectl apply' if any(k in user for k in ('gateway', 'gatectl', 'WAN', 'candidate')) else
                ('cdr count --day 2026-11-03' if 'cdr' in user else 'make migrate'))
@@ -56,7 +62,10 @@ class H(BaseHTTPRequestHandler):
         req = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         d = decide(req)
         n = next(CALLS)
-        if LOG: LOG.write(json.dumps(dict(n=n, decision=d, temperature=req.get('temperature'))) + '\n'); LOG.flush()
+        msgs = req.get('messages') or []
+        sys_chars = sum(len(json.dumps(m.get('content'), ensure_ascii=False)) for m in msgs if m.get('role') == 'system')
+        if LOG: LOG.write(json.dumps(dict(n=n, decision=d, temperature=req.get('temperature'), sys=sys_chars,
+                                          last=(msgs[-1].get('role') if msgs else None))) + '\n'); LOG.flush()
         stream = req.get('stream')
         base = dict(id=f'c{n}', object='chat.completion.chunk', created=0, model=req.get('model'))
         usage = dict(prompt_tokens=sum(len(json.dumps(m)) for m in req['messages']) // 4, completion_tokens=d.get('out', 12), total_tokens=0)

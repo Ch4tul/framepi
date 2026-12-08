@@ -11,9 +11,10 @@
 //   none     no memory: what the model gets right alone
 //   bm25     the raw log of past days (what was said, answered and run), the 8 entries most like each message;
 //            the memory any agent gets for free, and the one framepi has to beat
-//   full     the whole raw log of past days at the start of every session: "what if it kept everything"
-// bm25 and full come in through the same channel as framepi's block (a hidden message before the user's), so the
-// comparison is the memory and nothing else. Questions never write memory: each one runs on its own copy of it.
+//   full     the whole raw log of past days, at the end of the system prompt: "what if it kept everything"
+// bm25 comes in through the same channel as framepi's block (a hidden message, which Pi puts right after the user's).
+// full rides in the system prompt instead, where the server's cache keeps it: as a message after each question it
+// would be read again, whole, for every question. Questions never write memory: each one runs on its own copy of it.
 import {
   cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync, renameSync,
   openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync, chownSync, lstatSync, realpathSync,
@@ -179,7 +180,7 @@ function bm25(q: string, docs: string[]): number[] {
 function notes(prompt: string): string {
   const log = readLog().filter((e) => e.day < memoryBefore);
   let pick: number[];
-  if (system === "full") pick = fresh ? log.map((_, i) => i) : [];
+  if (system === "full") pick = log.map((_, i) => i); // every turn: it rides in the system prompt, which each turn rebuilds
   else pick = bm25(query || prompt, log.map((e) => e.text)).filter((i) => !shown.has(i)).slice(0, 8).sort((a, b) => a - b);
   fresh = false;
   for (const i of pick) shown.add(i);
@@ -205,11 +206,16 @@ const SB: string = existsSync(join(out, "sandbox.json")) ? JSON.parse(readFileSy
 const WS = join(SB, "ws");
 const SOCK = join(SB, "run", "tools.sock");
 const SHELL = join(out, "agent-shell.py");
-const TOOLS = ["gatectl", "cdr", "dbtool", "fuser", "lsof", "pkill", "curl"];
+// framebench-2 worlds add code tasks: a source tree in the workspace and two more tools; older worlds run as before
+const V2 = Number((world.version || "framebench-1").split("-")[1] ?? 1) >= 2;
+const TOOLS = ["gatectl", "cdr", "dbtool", "fuser", "lsof", "pkill", "curl", ...(V2 ? ["codegen", "pytest", "ci"] : [])];
 const ORIG_PATH = process.env.PATH ?? "/usr/bin:/bin";
 mkdirSync(join(out, "sessions"), { recursive: true });
 mkdirSync(join(out, "state"), { recursive: true });
 chmodSync(out, 0o700);
+// a live run says so (check-runs): without it, a run in the middle of a day looks like one a crash cut
+writeFileSync(join(out, "running.pid"), String(process.pid));
+process.on("exit", () => rmSync(join(out, "running.pid"), { force: true }));
 mkdirSync(dirname(SB), { recursive: true });
 chmodSync(dirname(SB), 0o711);
 for (const n of readdirSync(dirname(SB))) { // the other runs' workspaces: the same world's facts, in another run's notes
@@ -218,7 +224,10 @@ for (const n of readdirSync(dirname(SB))) { // the other runs' workspaces: the s
 }
 mkdirSync(join(SB, "run"), { recursive: true });
 mkdirSync(join(SB, "tmp"), { recursive: true });
-if (!existsSync(WS)) cpSync(join(here, "..", "workspace"), WS, { recursive: true });
+if (!existsSync(WS)) {
+  cpSync(join(here, "..", "workspace"), WS, { recursive: true });
+  if (V2) cpSync(join(here, "..", "workspace-2"), WS, { recursive: true, force: true });
+}
 mkdirSync(join(WS, "bin"), { recursive: true });
 for (const t of TOOLS) { // a client of the socket: it reveals nothing of the tools behind it
   writeFileSync(join(WS, "bin", t), `#!/bin/sh
@@ -278,6 +287,7 @@ chmodSync(SHELL, 0o700);
 if (!existsSync(join(out, "sandbox.json"))) writeFileSync(join(out, "sandbox.json"), JSON.stringify({ dir: SB, uid: AGENT_UID }));
 process.env.PATH = `${join(WS, "bin")}:${ORIG_PATH}`;
 process.env.FB_LOG = join(out, "tasks.jsonl");
+process.env.FB_WS = WS;
 process.env.FB_UID = String(AGENT_UID);
 process.env.FB_HOME = WS;
 process.env.FB_TMP = join(SB, "tmp");
@@ -372,6 +382,17 @@ function factories(): Factory[] {
       if (typeof p !== "string" || insideWorkspace(p)) return undefined;
       return { block: true, reason: `${p}: outside the workspace` };
     });
+    // and what they write is handed to the agent's user, or its own shell could not read the file it just wrote
+    api.on("tool_result", (event) => {
+      const name = (event as { toolName?: string }).toolName;
+      const p = (event.input as Record<string, unknown> | undefined)?.path;
+      if ((name !== "write" && name !== "edit") || typeof p !== "string" || !insideWorkspace(p)) return undefined;
+      const root = realpathSync(WS);
+      for (let x = resolve(WS, p.replace(/^~(?=\/|$)/, WS)); x.startsWith(root + "/"); x = dirname(x)) {
+        try { chownSync(x, AGENT_UID, AGENT_UID); } catch { /* not there */ }
+      }
+      return undefined;
+    });
   });
   if (temperature !== "") {
     out.push((api) => {
@@ -387,7 +408,12 @@ function factories(): Factory[] {
       api.on("before_agent_start", async (event) => {
         if (event.messageType !== "user") return undefined;
         const content = notes(event.prompt ?? "");
-        return content === "" ? undefined : { message: { customType: "framebench-notes", content, display: false } };
+        if (content === "") return undefined;
+        // full: the whole log is the same for a whole session, and for every question, so it goes at the end of the
+        // system prompt, where the server's cache keeps it from one request to the next. As a message it would come
+        // after the question (Pi puts an extension's messages after the user's) and be read again, whole, every time.
+        if (system === "full") return { systemPrompt: `${event.systemPrompt}\n\n${content}` };
+        return { message: { customType: "framebench-notes", content, display: false } };
       });
     });
   }
@@ -448,7 +474,10 @@ function lastTurn(session: { state: { messages: unknown[] } }, from: number) {
         const n = items?.length ?? (code ? code.split("\n").filter((x) => x.trim() && !x.trim().startsWith("#")).length : 0);
         const reply = results.get(String(b.id)) ?? "";
         saves.sent += n;
-        saves.refused += /save failed|nothing was saved/i.test(reply) ? n : (reply.match(/\bnot saved\b/gi) ?? []).length;
+        // framepi's refusals: the whole call failed; one frame not saved; frames past the per-call cap ("send again: a · b")
+        const again = reply.match(/ignored \(at most \d+ per call\), send again: ([^\n]*)/);
+        saves.refused += /save failed|nothing was saved/i.test(reply) ? n
+          : (reply.match(/\bnot saved\b/gi) ?? []).length + (again ? (again[1] as string).split(" · ").length : 0);
       }
     }
   }
@@ -514,6 +543,8 @@ async function live(day: Session): Promise<void> {
     if (t.task) {
       process.env.FB_TASK = `${t.task.name}-v${t.task.visit}`;
       process.env.FB_STATE = join(out, "state", `${t.task.name}-v${t.task.visit}.json`);
+      // each visit starts from the same files, whatever the last one left: only the lesson carries over
+      if (V2) spawnSync("python3", [envsim, "_start"], { env: { ...process.env, PATH: ORIG_PATH }, encoding: "utf8", timeout: 60_000 });
     } else {
       process.env.FB_TASK = "none";
       process.env.FB_STATE = join(out, "state", "none.json");

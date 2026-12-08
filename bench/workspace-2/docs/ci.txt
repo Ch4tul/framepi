@@ -1,0 +1,4 @@
+ci notes
+- `ci push`: push the current change. The CI rejects code that was not formatted by `make lint` (E-LINT).
+- `ci branch NAME`: create a branch.
+- `ci secret set NAME VALUE` or `ci secret set NAME --from-vault`: CI secrets.

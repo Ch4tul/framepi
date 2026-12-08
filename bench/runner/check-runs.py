@@ -23,6 +23,15 @@ def lines(f):
     return good, bad
 
 
+def alive(d):
+    """the run's runner is running now (its pid file names a live pi-run.ts)"""
+    try:
+        pid = int(open(d + 'running.pid').read())
+        return 'pi-run' in open(f'/proc/{pid}/cmdline', 'rb').read().decode(errors='replace')
+    except (OSError, ValueError):
+        return False
+
+
 def state(d, ingest):
     try:
         st = json.load(open(d + 'progress.json'))
@@ -44,6 +53,8 @@ def state(d, ingest):
         kept = json.load(open(d + 'daystart.json'))['day']
     except (OSError, ValueError, KeyError):
         kept = None
+    if alive(d):
+        return st, f"running: day {st['day']}" + (', mid questions asked' if st.get('mid') else '')
     if any(r.get('day', -1) >= st['day'] for r in ingest):
         if kept == st['day']:
             return st, f"day {st['day']} cut: will be lived again from its start"
