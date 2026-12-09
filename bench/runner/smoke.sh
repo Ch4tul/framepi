@@ -66,6 +66,19 @@ def stopped():
     t0 = time.time(); p = agent('sleep 30', 2)
     return p.returncode == 124 and time.time() - t0 < 10 and 'stopped after' in p.stderr
 n = lambda f: sum(1 for _ in open(os.path.join(r, f)))
+import re
+def note_ids(d):
+    """The note ids the memory actually handed to the model, read off the recall blocks in its sessions.
+    An empty memory hands over no block at all, so this is empty — and it is the only check that looks
+    at what the model was given, rather than at what the runner wrote down about itself."""
+    ids = set()
+    for f in glob.glob(os.path.join(d, 'qsessions', '*.jsonl')):
+        for l in open(f):
+            if '"custom_message"' not in l: continue
+            try: content = json.loads(l).get('content') or ''
+            except ValueError: continue
+            ids |= set(re.findall(r'(?m)^\s*#(\d+)\b', content))   # a note line: `#9 said(…)`
+    return ids
 con = sqlite3.connect(os.path.join(r, 'fp', 'framepi', 'framepi.sqlite'))
 scopes = {s for (s,) in con.execute('select distinct scope from log')}
 sessions = con.execute('select count(distinct session) from log').fetchone()[0]
@@ -84,8 +97,16 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'a replay asks again on the same memory, without living the days': (lambda rr: sum(1 for _ in open(os.path.join(rr, 'ingest.jsonl'))) == n('ingest.jsonl')
               and json.load(open(os.path.join(rr, 'progress.json')))['end'] and json.load(open(os.path.join(rr, 'meta.json'))).get('replay')
               and sum(1 for _ in open(os.path.join(rr, 'answers.jsonl'))) >= 4 and os.path.isdir(os.path.join(sys.argv[2], 'framepi-r', 'ws', 'bin'))
-              # the same project, or the replay opens an empty memory and answers UNKNOWN to everything
-              and json.load(open(os.path.join(rr, 'meta.json')))['project'] == json.load(open(os.path.join(r, 'meta.json')))['project'])(os.path.join(t, 'world', 'framepi-r')),
+              # Three checks for the one bug that let a replay of 11% through: a replay that opens an
+              # empty memory answers UNKNOWN to everything and finishes without a word of complaint.
+              #   project — the runner handed the round's project over (bookkeeping; the runner writes
+              #           this itself, so on its own it proves nothing about what the extension opened)
+              #   notes   — the recall block the model was given holds notes, and they are the SAME
+              #           notes as the round saw, not just any memory
+              #   answer  — at least one answer is not UNKNOWN
+              and json.load(open(os.path.join(rr, 'meta.json')))['project'] == json.load(open(os.path.join(r, 'meta.json')))['project']
+              and bool(note_ids(rr)) and bool(note_ids(rr) & note_ids(r))
+              and any('UNKNOWN' not in (json.loads(l).get('text') or '') for l in open(os.path.join(rr, 'answers.jsonl'))))(os.path.join(t, 'world', 'framepi-r')),
           'I4 is asked without "from our past conversations"': (lambda w: all(p.get('plain') for p in w['probes'] if p['dim'] == 'I4')
               and any(p['dim'] == 'I4' for p in w['probes']) and all('past' not in v and 'anteriores' not in v for k, v in w['instruction_plain'].items() if k in ('en', 'pt')))(
               json.load(open(os.path.join(t, 'world', 'world.json')))),
