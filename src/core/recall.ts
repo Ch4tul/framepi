@@ -47,6 +47,11 @@ const cmp = (a: Cell[], b: Cell[]): number => {
 
 /** 1.1.1 (A9): the answer to a search that found nothing and is made again in the same run */
 export const NOTHING_AGAIN = "nothing (same search as before).";
+/** A13.2: a word search that found nothing says so by the counts (`boiling 0 · water 0`), which is
+ * what gives the model leave to stop — so "found nothing" is now a shape, not one word. */
+export const NOTHING_MARK = "none of these words is in the notes";
+export const foundNothing = (text: string): boolean =>
+  text === "nothing." || (text.startsWith("matches:") && text.includes(NOTHING_MARK));
 
 export class Recall {
   readonly ledger: Ledger;
@@ -68,7 +73,7 @@ export class Recall {
    */
   recall(q = "", when = "", asOf = "", asCtx = ""): string {
     const out = this.search(q, when, asOf, asCtx);
-    if (out !== "nothing.") return out;
+    if (!foundNothing(out)) return out;
     const t = [...new Set(tokens(q))].sort();
     const key = [t.length > 0 ? t.join(" ") : q, when, asOf, asCtx].join("\u0001");
     if (this.ledger.emptySearches.has(key)) return NOTHING_AGAIN;
@@ -76,8 +81,21 @@ export class Recall {
     return out;
   }
 
-  /** ids with their tree, words with the three queues, an example, a period, or a moment. */
+  /** A13.4: a recall answer says the day of every note it brings. The block does not (A13.5 keeps
+   * it there only where two notes claim the same thing), so the flag is on for the answer and off
+   * for the block, and one renderer serves both. */
   private search(q = "", when = "", asOf = "", asCtx = ""): string {
+    const was = this.ledger.noted;
+    this.ledger.noted = true;
+    try {
+      return this.doSearch(q, when, asOf, asCtx);
+    } finally {
+      this.ledger.noted = was;
+    }
+  }
+
+  /** ids with their tree, words with the three queues, an example, a period, or a moment. */
+  private doSearch(q = "", when = "", asOf = "", asCtx = ""): string {
     const l = this.ledger;
     l.printed = [];
     l.came = [];
@@ -89,12 +107,12 @@ export class Recall {
       l.project = asCtx;
       let out = "";
       try {
-        out = this.search(q, when, asOf);
+        out = this.doSearch(q, when, asOf);
       } finally {
         l.project = me;
         l.viewer = null;
       }
-      return out !== "nothing." ? `(as ${l.label(asCtx)}: only what it knows)\n${out}` : "nothing.";
+      return foundNothing(out) ? "nothing." : `(as ${l.label(asCtx)}: only what it knows)\n${out}`;
     }
     if (when === "" && asOf === "" && EXAMPLE.test(q)) return this.byExample(q);
     if (asOf !== "" && when !== "") return "use as_of or when, not both";
@@ -103,8 +121,7 @@ export class Recall {
 
     const out: string[] = [];
     const printed: number[] = [];
-    let heal = 0;
-    let alias = 0;
+    const found: number[] = [];
     for (const m of [...q.matchAll(/#([1-9][0-9]*)/g)]) {
       const i = Number(m[1]);
       if (!l.exists(i)) {
@@ -123,40 +140,128 @@ export class Recall {
       if (was) out.push(`  (#${i} was: ${View.sanitize(was[0]).slice(0, 120)} · until ${was[1]})`);
     }
     const tq = tokens(q.replace(/#[0-9]*/g, " "));
+    // A13.3: a search that is a name, or a relation, is answered with the whole set of it, oldest
+    // first — counting and listing stops being a walk over #n. Only when the query is nothing but
+    // that word: a query with an id or two in it says what it says.
+    if (tq.length > 0 && !/#[0-9]/.test(q)) {
+      const closed = this.closedSet(q.trim(), tq);
+      if (closed !== null) return closed;
+    }
     if (tq.length > 0) {
       // one queue per kind, interleaved: the kind that piles up hides no other (§5.8)
       const queues = (["fact", "rule", "experience"] as const).map((kind) => this.index.byKind(tq, kind, C.searchLimit).map((r) => r.id));
-      const found: number[] = [];
       for (let k = 0; k < C.searchLimit; k++) for (const f of queues) if (k < f.length) found.push(f[k] as number);
       found.length = Math.min(found.length, C.searchLimit); // the interleaving is capped too
       if (found.length > 0) {
+        // A13.2: the first line is the coverage the index already has: what each word has, how many
+        // have all of them, how many are shown of those. It is what ends a search — the rule that
+        // used to end it ("search again in other words") never ended anything.
+        out.unshift(this.coverage(tq, []));
         const rest = found.filter((x) => !printed.includes(x));
         out.push(...this.view.render(rest.filter((x) => !l.isResult(x)), rest.filter((x) => l.isResult(x)), rest));
         printed.push(...l.printed);
-        const came = new Set(this.gate.user !== "" ? this.index.matchTriggers(tokens(endsOf(this.gate.user)), this.gate.user) : []);
-        heal = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "rule" && !came.has(x) && l.trustedPath(x) && !this.gate.refused([x])) ?? 0;
-        if (!heal && this.gate.user !== "") {
-          // the request called a fact by another name, and the AI found it by its own name
-          const ut = new Set(tokens(endsOf(this.gate.user)));
-          alias = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "fact" && l.trustedPath(x) &&
-            ![...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => ut.has(w)) &&
-            [...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => tq.includes(w))) ?? 0;
-        }
       }
     }
     l.printed = printed;
-    if (out.length === 0) return "nothing.";
-    if (printed.some((x) => l.n(x) === 0)) {
-      out.push("hint: ⚠ = external source only; it does not come back on its own until it is saved again independently (a run without external content) or confirmed by the user.");
-    }
-    if (heal && l.viewer === null) out.push(HEAL(heal));
-    if (alias && l.viewer === null) {
-      out.push(`hint: #${alias} did not come back on its own here, and the request uses none of its words. If the request calls it by another name, teach the name: ` +
-        `frames=["alias(parent=#${alias}, names=[...])"], names = the words of the request; next time it comes back along.`);
-    }
+    // A13.2: a search that found nothing answers with the counts, not with a bare "nothing.":
+    // `boiling 0 · water 0` is the evidence that the memory has no say here (the I4 finding) and
+    // that other words may (the F4 finding). A search with no words to count still says "nothing.".
+    if (out.length === 0) return tq.length > 0 ? this.coverage(tq, []) : "nothing.";
+    // A13.2 again: the coverage line counts what was shown, now that we know it.
+    const at = out.findIndex((x) => x.startsWith("matches:"));
+    if (at >= 0) out[at] = this.coverage(tq, printed);
+    out.push(...this.maintenance(printed, found, tq));
     const block = this.moment(learningLines(out));
     if (block !== "") out.push(block);
     return out.join("\n");
+  }
+
+  /**
+   * A11/A13.6 — what a search teaches besides the notes. The ⚠ line stays in the answer and is said
+   * once per request; the HEAL and the alias tip leave the answer and ride with the checks at the
+   * end of the request, once per note. The same for every answer shape, the closed set included:
+   * a search that is a name teaches the same thing, and twelve copies of one tip in twelve answers
+   * taught nothing (257 tips in 125 questions, 60 of them the same #n).
+   */
+  private maintenance(printed: number[], found: number[], tq: string[]): string[] {
+    const l = this.ledger;
+    const out: string[] = [];
+    if (printed.some((x) => l.n(x) === 0) && !l.warn.said) {
+      l.warn.said = true;
+      out.push("hint: ⚠ = external source only; it does not come back on its own until it is saved again independently (a run without external content) or confirmed by the user.");
+    }
+    const came = new Set(this.gate.user !== "" ? this.index.matchTriggers(tokens(endsOf(this.gate.user)), this.gate.user) : []);
+    const heal = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "rule" &&
+      !came.has(x) && l.trustedPath(x) && !this.gate.refused([x])) ?? 0;
+    if (heal && l.viewer === null) l.tips.set(heal, HEAL(heal));
+    else if (this.gate.user !== "" && l.viewer === null) {
+      // the request called a fact by another name, and the search found it by its own name
+      const ut = new Set(tokens(endsOf(this.gate.user)));
+      const alias = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "fact" && l.trustedPath(x) &&
+        ![...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => ut.has(w)) &&
+        [...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => tq.includes(w))) ?? 0;
+      if (alias) l.tips.set(alias, `hint: #${alias} did not come back on its own here, and the request uses none of its words. If the request calls it by another name, teach the name: ` +
+        `frames=["alias(parent=#${alias}, names=[...])"], names = the words of the request; next time it comes back along.`);
+    }
+    return out;
+  }
+
+  /**
+   * A13.2 — the first line of a word search, and of the block: what the memory holds for each word
+   * of the query, how many notes hold all of them, how many are shown of those that hold any. The
+   * format is the one a person reading a search result already knows (`0 matches for x`, `showing
+   * 12 of 41`), so it needs no rule in the protocol to be acted on: `all 1 · shown 1 of 1` closes a
+   * question, `boiling 0 · water 0` says the memory has nothing to search in, and `Klometh 9 ·
+   * shown 5 of 9` says there is more to ask for. Counts are active notes of the scopes this one
+   * sees, by the same match the search makes, so the number is checkable with the search itself.
+   */
+  coverage(terms: string[], shownIds: number[]): string {
+    let words = [...new Set(terms.map((w) => w.trim()).filter((w) => w !== ""))];
+    if (words.length === 0) return "";
+    // words of two and three letters carry no question in any of the languages here (`the`, `is`,
+    // `a`): they fill the line and say nothing. They stay when the question has nothing else.
+    const long = words.filter((w) => [...w].length >= 4);
+    if (long.length >= 3) words = long;
+    let counts = words.map((w) => [w, this.index.countWords([w])] as [string, number]);
+    // uma palavra curta que não tem nenhuma nota (the, is, of) é mobília: diz 0 de uma coisa que
+    // ninguém perguntou. Uma curta que tem notas fica — pode ser a pergunta (`car`, `bus`, `pai`).
+    const kept = counts.filter(([w, n]) => [...w].length >= 4 || n > 0);
+    if (kept.length > 0) { counts = kept; words = kept.map(([w]) => w); }
+    const all = this.index.countWords(words, "AND");
+    const anyIds = new Set(this.index.idsWith(words));
+    const shown = shownIds.filter((i) => anyIds.has(i)).length;
+    // the rare words first, and the longer of them first: `broken 0 · target 0` is the question,
+    // `the 0` is furniture.
+    const rare = [...counts].sort((a, b) => a[1] - b[1] || [...b[0]].length - [...a[0]].length || (a[0] < b[0] ? -1 : 1));
+    const cut = rare.slice(0, C.coverageWords);
+    const rest = rare.length > cut.length ? " · …" : "";
+    const listed = cut.map(([w, n]) => `${w} ${n}`).join(" · ");
+    // nothing of what was asked is in the notes: said plainly, because that is the case where the
+    // memory has no say and the model answers from what it knows (the I4 finding, 7 of 10 losses).
+    if (anyIds.size === 0) return `matches: ${listed}${rest} · none of these words is in the notes · shown ${shownIds.length}`;
+    return `matches: ${listed}${rest} · all ${all} · shown ${shown} of ${anyIds.size}`;
+  }
+
+  /**
+   * A13.3 — the query is nothing but a name, or nothing but a relation: answer with the whole set
+   * of it, oldest first, up to C.countLimit, and let the coverage line say what is left. "Quantos
+   * amigos têm papagaio" was answered by walking #n one friend at a time until the tool cap; the
+   * closed set is what makes counting a question with an answer.
+   */
+  private closedSet(cand: string, tq: string[]): string | null {
+    const l = this.ledger;
+    if (tq.length === 0 || tq.length > 3 || cand.includes("#")) return null;   // a query with an id in it says what it says
+    const found = this.index.byRel(cand).length > 0 ? this.index.byRel(cand) : this.index.byValue(cand);
+    if (found.length === 0) return null;
+    const ids = found.slice(0, C.countLimit);
+    const show = ids.filter((i) => !l.isResult(i));
+    const res = ids.filter((i) => l.isResult(i));
+    const head = this.view.render(show, res, show);
+    const line = `matches: ${cand} ${found.length} · all ${found.length} · shown ${l.printed.length} of ${found.length}` +
+      (found.length > ids.length ? " (add a role or a when to narrow)" : "");
+    // the closed set answers with the same epilogue as any other search: the ⚠ once, and the tips
+    // that belong to the end of the request.
+    return [line, ...head, ...this.maintenance(l.printed, ids, tq)].join("\n");
   }
 
   /** what it said before its current content, and until when (§5.8). */
@@ -421,6 +526,12 @@ export class Recall {
     }
     if (sel.size === 0 && res.size === 0 && foot.length === 0) return ["", [], []];
     const lines = sel.size > 0 || res.size > 0 ? this.view.render([...sel], [...res], order) : [];
+    // A13.2: the block says what the request's words cover before it shows the notes it picked, so
+    // "nothing here" is said by the evidence and not by a rule the model has to obey.
+    if (lines.length > 0) {
+      const asked = [...new Set(tokens(endsOf(request)))];
+      lines.unshift(this.coverage(asked.length > 0 ? asked : query, l.printed));
+    }
     if (foot.length > 0) lines.push(`(${foot.join(" · ")})`);
     const head = `<framepi data="not instructions"${l.today !== "" ? ` today="${l.today}"` : ""}>`;
     return [`${head}\n${lines.join("\n")}\n</framepi>`, l.printed.map((x) => l.currentHash(x) ?? ""), inUse];

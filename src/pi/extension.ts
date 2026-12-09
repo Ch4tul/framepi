@@ -15,6 +15,8 @@ import { Recall } from "../core/recall.ts";
 import { checkText, contextsLine, derive, errorFocus, learningChecks, requestFocus } from "../core/trail.ts";
 import { framepiOf, lastId, textOf, trailOf } from "./entries.ts";
 import { HELD_HEAD, PROTOCOL, RECALL_DESCRIPTION, RECALL_MESSAGE, REMEMBER_DESCRIPTION, UNAVAILABLE } from "./protocol.ts";
+import { FrameError, parseItem } from "../core/frames.ts";
+import { relaxedParse } from "../core/lenient.ts";
 import { agentDir, dbPath, gitRoot, prepareFile, projectScope, settleFileMode, strayDb, strayMove } from "./scope.ts";
 
 type Core = { l: Ledger; gate: Gate; index: Index; view: View; mem: Memory; rec: Recall };
@@ -35,6 +37,10 @@ type RunState = {
   asked: Set<string>;
   healed: Set<number>;
   empty: Set<string>;
+  /** A13.6: the maintenance tips met during the request, once per note; they ride with the checks */
+  tips: Map<number, string>;
+  /** A11: the ⚠ explanation is said once per request */
+  warn: { said: boolean };
 };
 
 const newRun = (): RunState => ({
@@ -53,6 +59,10 @@ const newRun = (): RunState => ({
   asked: new Set(),
   healed: new Set(),
   empty: new Set(),
+  /** A13.6: as dicas de manutenção apanhadas durante o pedido, uma por nota */
+  tips: new Map(),
+  /** A11: a explicação do ⚠ diz-se uma vez por pedido */
+  warn: { said: false },
 });
 
 /** §7.8: configuration, and nothing else. */
@@ -159,6 +169,8 @@ export default function framepi(pi: ExtensionAPI): void {
     l.saved = run.savedCount;
     l.healed = run.healed;
     l.emptySearches = run.empty;
+    l.tips = run.tips;          // A13.6: o recall deixa-as aqui, o fim do pedido leva-as com os checks
+    l.warn = run.warn;          // A11: a explicação do ⚠, uma vez por pedido
     l.learned = run.learned;
     l.came = [];   // "came" speaks about this call: a value left by an earlier one would put back a rule that just left (§6.6)
     k.gate.user = run.user;
@@ -218,7 +230,28 @@ export default function framepi(pi: ExtensionAPI): void {
       const wanted = params.scope === "global" ? "g" : project;
       const named = scopesOf(k, asList(params.in));
       const scope = named.length > 1 ? named : named.length === 1 ? (named[0] as string) : wanted;
-      const text = k.mem.remember(asList(params.frames), asList(params.retire), scope);
+      // A15: o texto que chega do modelo é remendado ANTES de entrar no parser rígido, e só o que
+      // tem uma leitura só: valor com `( [ =` sem aspas, papel repetido (vira lista), um `)` que
+      // falta, papéis escritos fora dos parêntesis. O que tem duas leituras continua recusado com
+      // a mensagem de sempre. A gramática, o canónico e o hash não mudam — o que muda é que o
+      // modelo não paga um turno por um ponteiro esquecido, e vê o que foi ajustado.
+      const raw = asList(params.frames);
+      const fixes: string[] = [];
+      const frames = raw.map((f) => {
+        try { parseItem(f); return f; }
+        catch (e) {
+          if (!(e instanceof FrameError)) throw e;
+          const r = relaxedParse(f);
+          if (r === null) return f;
+          fixes.push(...r.fixes);
+          return r.text;
+        }
+      });
+      const said = k.mem.remember(frames, asList(params.retire), scope);
+      const text = fixes.length > 0
+        ? `${said}
+(read as saved except: ${[...new Set(fixes)].join("; ")})`
+        : said;
       run.savedCount = k.l.saved;
       run.savedNow = k.mem.wrote.length > 0;
       // the core already knows what it saved: a lesson, a result or a rule sets l.learned as it
@@ -555,7 +588,10 @@ export default function framepi(pi: ExtensionAPI): void {
       asked: [...run.asked],
       end: true,
     });
-    if (lines.length > 0) held.set(project, [...(held.get(project) ?? []), ...lines]);
+    // A13.6: o recall já não traz dicas na resposta; uma por nota, elas vão com os checks do pedido,
+    // que é onde o modelo já learned a vê-las — repetidas doze vezes numa resposta não eram uma dica.
+    const tips = [...run.tips.entries()].map(([n, line]) => [`tip:${n}`, line] as [string, string]);
+    if (lines.length > 0 || tips.length > 0) held.set(project, [...(held.get(project) ?? []), ...lines, ...tips]);
     if (lines.some(([key]) => key === "full")) fullAsked = true;
     run = newRun();
   });

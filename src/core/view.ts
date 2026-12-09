@@ -3,7 +3,8 @@
 // its tree, a result is shown as ↳ under the frame it was tried on, and the marks say whether the
 // frame can be trusted, whether it is stale and what its rule scored.
 import { C } from "./config.ts";
-import { withoutParent } from "./terms.ts";
+import { frameOf } from "./frames.ts";
+import { roles, vtext, withoutParent } from "./terms.ts";
 import { Index } from "./index.ts";
 import type { Ledger } from "./ledger.ts";
 
@@ -33,6 +34,31 @@ export class View {
     return t;
   }
 
+  /** A13.5: what a note claims — its relation and its first value. The same claim twice in one
+   * view is the old version and the new one side by side, and the model has no way to tell which
+   * is which: those two carry the day they were saved and the newer is shown first. */
+  claim(i: number): string {
+    try {
+      const fr = frameOf(this.textOf(i));
+      const rs = [...roles(fr).entries()];
+      const first = rs.find(([r, v]) => r !== "parent" && r !== null && v[0] !== "frame") ?? rs[0];
+      return `${(fr as ["frame", string, unknown])[1]} ${(first ? vtext(first[1]) : "").toLowerCase()}`;
+    } catch {
+      return "";
+    }
+  }
+
+  /** the ids among these that claim something another of them claims. */
+  disputeIds(ids: number[]): Set<number> {
+    const by = new Map<string, number[]>();
+    for (const i of ids) {
+      const k = this.claim(i);
+      if (k === "" || k.endsWith(" ")) continue;
+      by.set(k, [...(by.get(k) ?? []), i]);
+    }
+    return new Set([...by.values()].filter((g) => g.length > 1).flat());
+  }
+
   /** scope, how many times it was met, whether it is stale, what it cites that is gone, what its rule scored. */
   marks(i: number): string {
     const l = this.ledger;
@@ -48,6 +74,10 @@ export class View {
       if (u !== null && Math.floor((l.now - u) / DAY) >= C.staleDays) {
         m += ` [seen ${new Date(u).toISOString().slice(0, 7)}]`;
       }
+    }
+    if (l.noted || l.disputed.has(i)) {
+      const d = l.notedDay(i);
+      if (d !== "") m += ` [noted ${d}]`;
     }
     const dead = (l.col("SELECT dst FROM cites WHERE src=? ORDER BY dst", i) as number[])
       .map(Number)
@@ -104,6 +134,23 @@ export class View {
       const r = l.path(x).at(-1) as number;
       if (!roots.includes(r)) roots.push(r);
     }
+    // A13.5: where two notes claim the same thing, the newer one is shown first — the model has
+    // to read the newest version of a thing, not whichever was saved first.
+    const prevDisputed = l.disputed;
+    l.disputed = this.disputeIds([...sel, ...res]);
+    if (l.disputed.size > 0) {
+      const seen = new Set<string>();
+      for (const r of roots) {
+        const k = this.claim(r);
+        if (!l.disputed.has(r) || seen.has(k)) continue;
+        seen.add(k);
+        const group = roots.filter((x) => l.disputed.has(x) && this.claim(x) === k)
+          .sort((a, b) => (l.notedDay(b) > l.notedDay(a) ? 1 : l.notedDay(b) < l.notedDay(a) ? -1 : a - b));
+        const at = roots.indexOf(group[0] as number);
+        for (const g of group) roots.splice(roots.indexOf(g as number), 1);
+        roots.splice(at, 0, ...group);
+      }
+    }
     const lines: string[] = [];
     const ids: number[] = [];
     const walk = (x: number, d: number): void => {
@@ -117,6 +164,7 @@ export class View {
       for (const c of l.children(x)) if (sel.has(c) && !l.isResult(c)) walk(c, d + 1);
     };
     for (const r of roots) walk(r, 0);
+    l.disputed = prevDisputed;
     l.printed = ids;
     return lines;
   }

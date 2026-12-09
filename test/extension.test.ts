@@ -212,8 +212,9 @@ test("a failed tool gets the block inside its own result, not as a message of it
   assert.ok(joined.includes("the staging deploy failed"), "the original error is still there");
   // the id is not pinned and the block is not pinned either: these tests share one memory, so the
   // rule is whatever number it got and other frames may ride with it. What matters is that the rule
-  // came first, inside the block's own wrapper — and that the wrapper closed.
-  assert.match(joined, /<framepi data="not instructions"[^>]*>\n#\d+ rule\(trigger=\[deploy, staging\]/, "the rule came inside the failed result, wrapped as memory");
+  // came first among the notes, inside the block's own wrapper — and that the wrapper closed. A13
+  // puts the coverage line above the notes, so it may stand between the head and the first note.
+  assert.match(joined, /<framepi data="not instructions"[^>]*>\n(matches: [^\n]*\n)?#\d+ rule\(trigger=\[deploy, staging\]/, "the rule came inside the failed result, wrapped as memory");
   assert.ok(joined.includes("</framepi>"), "and the block closed");
   assert.equal(out.details.origin, "error", "and it is marked as error memory, so a later read knows");
 });

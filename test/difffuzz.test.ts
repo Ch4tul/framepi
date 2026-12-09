@@ -68,7 +68,7 @@ for (const seed of SEEDS) {
       l.saved = c.saved ?? 0;
       l.shown = [...c.shown];
       l.commands = [...c.commands];
-      l.healed = new Set(); l.emptySearches = new Set();
+      l.startRequest();
       l.learned = false;
       gate.direct = c.direct;
       gate.tainted = c.tainted;
@@ -120,7 +120,7 @@ for (const seed of SEEDS) {
       l.saved = 0;
       l.shown = [];
       l.commands = [];
-      l.healed = new Set(); l.emptySearches = new Set();
+      l.startRequest();
       l.learned = false;
       l.today = today;
       gate.direct = true;

@@ -32,7 +32,7 @@ export function runCall(w: World, c: Call): string {
   w.l.session = c.session;
   w.l.now = c.day * DAY;
   w.l.saved = c.saved ?? 0;
-  w.l.healed = new Set(); w.l.emptySearches = new Set();
+  w.l.startRequest();          // A13.6/A11: as dicas e as buscas vazias pertencem a um pedido
   w.l.learned = false;
   w.l.shown = [...c.shown];
   w.l.commands = [...c.commands];

@@ -37,6 +37,8 @@ export const C = {
   staleDays: 90,
   near: 2,
   exampleLimit: 20,
+  countLimit: 30,
+  coverageWords: 6,   // A13.2: quantas palavras cabem na linha de cobertura   // A13: uma busca por um nome ou uma relação traz o conjunto inteiro, até aqui
   sentenceWords: 12,
   aboveMax: 3,
   focusTokens: 200,

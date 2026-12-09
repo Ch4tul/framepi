@@ -84,6 +84,14 @@ export class Ledger {
   now = 100 * DAY;
   /** true while the automatic view asks: what comes back unasked comes only from what the context SEES (§3.6) */
   auto = false;
+  /** A13.4: the day of every note shows in a recall answer; the block keeps it only where notes dispute (A13.5) */
+  noted = false;
+  /** A13.5: the ids shown together that claim the same thing — same relation, same first value */
+  disputed = new Set<number>();
+  /** A13.6: maintenance tips met during the request, once per note; the harness sends them with the checks */
+  tips = new Map<number, string>();
+  /** A13 / A11: the ⚠ explanation is said once per request, not once per recall */
+  warn = { said: false };
   private scopeCache: { key: string; scopes: string[] } | null = null;
 
   constructor(path = ":memory:") {
@@ -180,6 +188,22 @@ export class Ledger {
       .prepare("INSERT OR REPLACE INTO contexts(name, label, sees, writes, reads) VALUES (?,?,?,?,?)")
       .run(name, label, sees.join(" "), writes.join(" "), reads.join(" "));
     this.scopeCache = null;
+  }
+
+  /** what one request knows: the tips it was given, the ⚠ it was already told about, the searches
+   * that came back empty. A13.6/A11 put these on the request, so a new one starts clean; the
+   * harness (pi) keeps them on its own run object and hands them over in applyRun. */
+  startRequest(): void {
+    this.healed = new Set();
+    this.emptySearches = new Set();
+    this.tips = new Map();
+    this.warn = { said: false };
+  }
+
+  /** A13.4: the day a note got the content it has now — the log knows, the model rarely writes `when` */
+  notedDay(i: number): string {
+    const ms = this.q1("SELECT ms FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i);
+    return ms === null || ms === undefined ? "" : new Date(Number(ms)).toISOString().slice(0, 10);
   }
 
   label(sc: string): string {
@@ -515,9 +539,13 @@ export class Ledger {
    * value `candidates`; the number belongs to the gate's config table, so it is a parameter here.
    */
   loose(kind: string, rel: string, limit = 50): number[] {
+    // os scopes entram PRIMEIRO: `scope IN (?)` é o primeiro lugar-comum do SQL, e liga-lo ao
+    // `kind` deixava o `limit` por ligar — um save cujo único valor é um número (note(says=2),
+    // x(a=1)) rebentava aqui com "datatype mismatch" e a chamada inteira falhava.
+    const sc = this.scopes();
     return (this.col(
       `SELECT id FROM current WHERE scope IN ${this.inList()} AND parent=0 AND kind=? AND rel=? ORDER BY id DESC LIMIT ?`,
-      ...([kind, rel, limit] as never[])
+      ...(sc as never[]), ...([kind, rel, limit] as never[])
     ) as number[]).map(Number);
   }
 }
