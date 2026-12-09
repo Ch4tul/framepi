@@ -472,7 +472,12 @@ export default function framepi(pi: ExtensionAPI): void {
 
   // ---------------------------------------------------------------- hooks
   pi.on("session_start", async (_event, ctx) => {
-    project = projectScope(ctx.cwd);
+    // §3.6: the project is the directory the agent works in. FB_PROJECT says it otherwise, and
+    // only the bench sets it: framebench's --replay asks a finished round's questions again, in a
+    // new sandbox, on the memory the round left — and that memory lives under the p: the round's
+    // workspace hashed to. Without this, the replay opens an empty memory and answers "I have no
+    // record of X" to every question, which is the most convincing wrong answer there is.
+    project = process.env.FB_PROJECT || projectScope(ctx.cwd);
     session = ctx.sessionManager.getSessionId();
     core = null;
     cache = null;

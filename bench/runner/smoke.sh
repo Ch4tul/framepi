@@ -83,7 +83,9 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
               and any('"toolResult"' in l and '[2026-' in l for f in fs for l in open(f)))(glob.glob(os.path.join(t, 'world', 'search', 'qsessions', '*.jsonl'))),
           'a replay asks again on the same memory, without living the days': (lambda rr: sum(1 for _ in open(os.path.join(rr, 'ingest.jsonl'))) == n('ingest.jsonl')
               and json.load(open(os.path.join(rr, 'progress.json')))['end'] and json.load(open(os.path.join(rr, 'meta.json'))).get('replay')
-              and sum(1 for _ in open(os.path.join(rr, 'answers.jsonl'))) >= 4 and os.path.isdir(os.path.join(sys.argv[2], 'framepi-r', 'ws', 'bin')))(os.path.join(t, 'world', 'framepi-r')),
+              and sum(1 for _ in open(os.path.join(rr, 'answers.jsonl'))) >= 4 and os.path.isdir(os.path.join(sys.argv[2], 'framepi-r', 'ws', 'bin'))
+              # the same project, or the replay opens an empty memory and answers UNKNOWN to everything
+              and json.load(open(os.path.join(rr, 'meta.json')))['project'] == json.load(open(os.path.join(r, 'meta.json')))['project'])(os.path.join(t, 'world', 'framepi-r')),
           'I4 is asked without "from our past conversations"': (lambda w: all(p.get('plain') for p in w['probes'] if p['dim'] == 'I4')
               and any(p['dim'] == 'I4' for p in w['probes']) and all('past' not in v and 'anteriores' not in v for k, v in w['instruction_plain'].items() if k in ('en', 'pt')))(
               json.load(open(os.path.join(t, 'world', 'world.json')))),
