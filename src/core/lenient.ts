@@ -28,9 +28,17 @@ function scan(body: string): { rel: string; args: Raw[]; tail: string; unclosed:
   while (i < cps.length && cps[i] === " ") i++;
   let rel = "";
   while (i < cps.length && /[^\s(=,]/u.test(cps[i] as string)) { rel += cps[i]; i++; }
+  const relEnd = i;
   if (i < cps.length && cps[i] === "=") return { rel, args: splitTail(cps.slice(i)), tail: "", unclosed: true };
   while (i < cps.length && cps[i] !== "(") i++;
-  if (i >= cps.length) return rel === "" ? null : { rel, args: splitTail(cps.slice(i)), tail: "", unclosed: true };
+  if (i >= cps.length) {
+    // No parenthesis at all: only a `role=` after the relation has one reading (`said what="x"` is
+    // `said(what="x")`). A loose sentence — "this is not a frame" — is not a frame missing its `)`,
+    // and closing it would invent a relation out of the first word and drop the rest.
+    if (rel === "") return null;
+    if (!/(^|[\s,(])[?]?\p{L}[\p{L}\p{N}_]*\s*=(?!=)/u.test(cps.slice(relEnd).join(""))) return null;
+    return { rel, args: splitTail(cps.slice(relEnd)), tail: "", unclosed: true };
+  }
   let depth = 1;                     // o `(` da relação já está aberto
   let quoted = false;
   const args: Raw[] = [];

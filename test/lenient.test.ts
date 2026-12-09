@@ -123,3 +123,13 @@ test("A15: nenhum papel que o texto nomeia se perde no reparo", () => {
     assert.deepEqual(lost, [], `o reparo perdeu papéis (${lost.join(", ")}): ${text}\n  → ${r.text}`);
   }
 });
+
+test("A15: uma frase solta não é um frame com o ) em falta", () => {
+  // fechar uma frase numa relação inventa uma relação a partir da primeira palavra e deita o resto
+  // fora — é o pior género de reparo, porque salva qualquer coisa e ninguém dá pela perda.
+  for (const t of ["this is not a frame", "remember that Ana liked the sea", "Ana went to Lisbon"])
+    assert.equal(relaxedParse(t), null, `o A15 fechou uma frase numa relação: ${t}`);
+  // o que traz papéis tem uma leitura só, e essa continua a ser aceite
+  const r = relaxedParse('said what="the door is locked"');
+  assert.ok(r !== null && /the door is locked/.test(r.text), "said what=… tem leitura única");
+});
