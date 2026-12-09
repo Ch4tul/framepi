@@ -64,8 +64,15 @@ jobs:
       - name: The bench checks itself
         run: npm run bench:selftest
 
+      # The sandbox needs root: the agent runs as a uid of its own, its workspace lives in /srv, and the
+      # task tools answer as root behind a socket. The runner refuses to start while the agent could read
+      # the checkout, so the home above it goes private first (the VM is thrown away after the job).
       - name: The bench's plumbing
-        run: npm run bench:smoke
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          chmod 700 "$HOME"
+          sudo -E env "PATH=$PATH" bash bench/runner/smoke.sh
 
       - name: The tag says the version package.json says
         if: github.event_name == 'push'

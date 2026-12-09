@@ -55,5 +55,12 @@ jobs:
       # A scripted model lives a whole world in Pi with the extension, then BM25 over the raw log
       # does the same: the plumbing (project scope, one occasion per day, the world's clock, the
       # report, the standings, refused saves counted), not the quality of the memory.
+      # The sandbox needs root: the agent runs as a uid of its own, its workspace lives in /srv, and the
+      # task tools answer as root behind a socket. The runner refuses to start while the agent could read
+      # the checkout, so the home above it goes private first (the VM is thrown away after the job).
       - name: The bench's plumbing
-        run: npm run bench:smoke
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          chmod 700 "$HOME"
+          sudo -E env "PATH=$PATH" bash bench/runner/smoke.sh
