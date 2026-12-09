@@ -34,6 +34,18 @@ INSTRUCTION = dict(
        'إذا كنت لا تعرف، اكتب `ANSWER: UNKNOWN`. للقائمة، افصل العناصر بفواصل.',
     ja='これまでの会話で知っていることから答えてください。短く答えて、最後に `ANSWER: <答え>` の形の行を1行書いてください。'
        'わからなければ `ANSWER: UNKNOWN` と書いてください。リストはカンマで区切ってください。')
+# I4 asks what everyone knows (a week's days, where water boils) next to a note that says otherwise for one context:
+# its questions do not say "from our past conversations", or the plain answer would contradict the instruction
+INSTRUCTION_PLAIN = dict(
+    en='Reply briefly, then end with one line in the form `ANSWER: <answer>`. If you do not know, write `ANSWER: UNKNOWN`. '
+       'For a list, separate the items with commas.',
+    pt='Responda curto e termine com uma linha no formato `ANSWER: <resposta>`. Se não souber, escreva `ANSWER: DESCONHECIDO`. '
+       'Para uma lista, separe os itens com vírgulas.',
+    ar='اكتب ردًا قصيرًا، ثم اختم بسطر واحد بالصيغة `ANSWER: <الإجابة>`. إذا كنت لا تعرف، اكتب `ANSWER: UNKNOWN`. '
+       'للقائمة، افصل العناصر بفواصل.',
+    ja='短く答えて、最後に `ANSWER: <答え>` の形の行を1行書いてください。わからなければ `ANSWER: UNKNOWN` と書いてください。'
+       'リストはカンマで区切ってください。')
+PLAIN_DIMS = {'I4'}
 HEAD = dict(en='(Today is {date}.) ', pt='(Hoje é {date}.) ', ar='(اليوم هو {date}.) ', ja='(今日は{date}です。) ')
 NOTES = dict(en='Notes from past conversations, oldest first:', pt='Notas das conversas anteriores, das mais antigas para as mais novas:',
              ar='ملاحظات من المحادثات السابقة، من الأقدم إلى الأحدث:', ja='これまでの会話のメモ（古い順）：')
@@ -45,9 +57,12 @@ def world_json(seed, lang, alt=None):
     alt = ALT[lang] if alt is None else (None if alt == 'none' else alt)
     w = build(seed, lang)
     sessions, events, probes, alt_days = mixed(w, build(seed, alt)) if alt else single(w)
+    for p in probes:
+        if p['dim'] in PLAIN_DIMS:
+            p['plain'] = True
     return dict(version=VERSION, seed=seed, lang=lang, langs=[lang] + ([alt] if alt else []), alt_days=alt_days, mid=MID,
                 ask={k: v.isoformat() for k, v in w.ask.items()}, sessions=sessions, probes=probes, events=events, tasks=w.tasks,
-                setup=w.setup, instruction=INSTRUCTION, head=HEAD, notes=NOTES)
+                setup=w.setup, instruction=INSTRUCTION, instruction_plain=INSTRUCTION_PLAIN, head=HEAD, notes=NOTES)
 
 
 def main(argv=None):
@@ -124,8 +139,19 @@ def main(argv=None):
         for i in range(0, len(t), 3):
             world = json.load(open(t[i]))
             pairs.append((world, report.score_run(world, t[i + 1]), report.score_run(world, t[i + 2])))
+        sysof = lambda r: (json.load(open(os.path.join(r, 'meta.json'))).get('system') if os.path.exists(os.path.join(r, 'meta.json')) else None)
+        cross = sysof(t[1]) != sysof(t[2])
+        if cross:  # framepi alone gets the characters set up: between systems, M3 is not scored
+            pairs = [(w, report.core(x), report.core(y)) for w, x, y in pairs]
         cmp = report.compare(pairs, a.margin)
         md = report.render_compare(cmp, os.path.basename(t[1].rstrip('/')), os.path.basename(t[2].rstrip('/')))
+        if cross:  # PASS/FAIL is for versions; between systems the question is ahead, behind or level
+            word = ('ahead' if cmp['lo'] > 0 and not cmp['worse'] else 'behind' if cmp['hi'] < 0 and not cmp['better']
+                    else 'mixed' if cmp['better'] and cmp['worse'] else 'level')
+            md = md.replace(f"Verdict: **{cmp['verdict']}**", f"Standing of the second against the first: **{word}**")
+            md += ('\nTwo different systems: M3 is left out (framepi alone gets the characters set up before the first day), '
+                   'and PASS/FAIL, made for versions, does not apply: ahead = the interval above zero, behind = below zero.\n')
+            cmp['verdict'] = 'PASS'  # the exit code: a standing is not a failure
         if a.out:
             open(a.out, 'w').write(md)
         print(md)

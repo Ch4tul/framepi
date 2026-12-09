@@ -20,18 +20,23 @@ for w in $W; do
   python3 -m framebench score --world runs/$w/world.json runs/$w/*/ >/dev/null 2>>"$O/erros.txt" || err "score falhou: $w"
 done
 
-T=(); C=(); B=()
+T=(); C=(); B=(); S=()
 for w in $W; do
   [ -f runs/$w/world.json ] || continue
   T+=(runs/$w/world.json)
-  for s in framepi none bm25 full q-none q-oracle; do [ -d runs/$w/$s ] && T+=(runs/$w/$s); done
+  for s in framepi none bm25 search full q-none q-oracle; do [ -d runs/$w/$s ] && T+=(runs/$w/$s); done
   [ -d runs/$w/none ] && [ -d runs/$w/framepi ] && C+=(runs/$w/world.json runs/$w/none runs/$w/framepi)
   done_() { python3 -c "import json,sys; sys.exit(0 if json.load(open('$1/progress.json')).get('end') else 1)" 2>/dev/null; }
   done_ runs/$w/bm25 && [ -d runs/$w/framepi ] && B+=(runs/$w/world.json runs/$w/bm25 runs/$w/framepi)
+  done_ runs/$w/search && [ -d runs/$w/framepi ] && S+=(runs/$w/world.json runs/$w/search runs/$w/framepi)
 done
 python3 -m framebench table --ref framepi --out "$O/table.md" "${T[@]}" >/dev/null 2>>"$O/erros.txt" || err "table falhou"
 python3 -m framebench compare --out "$O/framepi-vs-none.md" "${C[@]}" >/dev/null 2>>"$O/erros.txt"
 [ -s "$O/framepi-vs-none.md" ] || err "compare framepi × none falhou"
+if [ ${#S[@]} -gt 0 ]; then
+  python3 -m framebench compare --out "$O/framepi-vs-search.md" "${S[@]}" >/dev/null 2>>"$O/erros.txt"
+  [ -s "$O/framepi-vs-search.md" ] || err "compare framepi × search falhou"
+fi
 if [ ${#B[@]} -gt 0 ]; then
   python3 -m framebench compare --out "$O/framepi-vs-bm25.md" "${B[@]}" >/dev/null 2>>"$O/erros.txt"
   [ -s "$O/framepi-vs-bm25.md" ] || err "compare framepi × bm25 falhou"

@@ -9,17 +9,22 @@
 // The systems differ only in memory; the agent, the model, the days and the questions are the same:
 //   framepi  the extension under test
 //   none     no memory: what the model gets right alone
-//   bm25     the raw log of past days (what was said, answered and run), the 8 entries most like each message;
-//            the memory any agent gets for free, and the one framepi has to beat
+//   bm25     the raw log of past days (what was said, answered and run), the 8 entries most like each message
+//   search   bm25, plus a tool that searches the same raw log (memory_search): the memory any agent gets for free,
+//            searched the way framepi's recall is, and the one framepi has to beat
 //   full     the whole raw log of past days, at the end of the system prompt: "what if it kept everything"
 // bm25 comes in through the same channel as framepi's block (a hidden message, which Pi puts right after the user's).
 // full rides in the system prompt instead, where the server's cache keeps it: as a message after each question it
 // would be read again, whole, for every question. Questions never write memory: each one runs on its own copy of it.
+// --replay RUN asks the questions again on the memory a finished run left (its days, its memory at the middle and at
+// the end, its workspace), with this runner's system and extension: a change that acts only when answering is
+// measured on the same memory, without living the days again and without their noise.
 import {
   cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync, renameSync,
   openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync, chownSync, lstatSync, realpathSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { Type } from "typebox";
 import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,18 +76,18 @@ const CAP = { question: Number(opt("cap-question", "24")), turn: Number(opt("cap
 const AGENT_UID = Number(opt("sandbox-uid", "64321"));
 const CALL_SECONDS = opt("call-seconds", "120");
 const SCAN_SECONDS = opt("scan-seconds", "300");
-if (!opt("world") || !opt("out") || !modelId || !["framepi", "none", "bm25", "full"].includes(system)) {
-  console.error("usage: pi-run.ts --world RUN/world.json --out DIR --model provider/id [--system framepi|none|bm25|full]");
+if (!opt("world") || !opt("out") || !modelId || !["framepi", "none", "bm25", "search", "full"].includes(system)) {
+  console.error("usage: pi-run.ts --world RUN/world.json --out DIR --model provider/id [--system framepi|none|bm25|search|full] [--replay RUN]");
   process.exit(2);
 }
 
 type Turn = { text: string; events: number[]; task: { name: string; visit: number } | null };
 type Session = { day: number; date: string; turns: Turn[] };
-type Probe = { id: string; q: string; at: "mid" | "end"; persona?: string; lang?: string };
+type Probe = { id: string; q: string; at: "mid" | "end"; persona?: string; lang?: string; plain?: boolean };
 const world = JSON.parse(readFileSync(worldFile, "utf8")) as {
   seed: string; lang: string; mid: number; ask: { mid: string; end: string }; sessions: Session[]; probes: Probe[];
   setup: { characters: string[]; people?: string[] }; instruction: Record<string, string>; head: Record<string, string>; version: string;
-  notes?: Record<string, string>;
+  notes?: Record<string, string>; instruction_plain?: Record<string, string>;
 };
 
 // ---- the raw log: one entry per lived turn (what was said, answered and run). bm25 and full remember from it;
@@ -197,6 +202,26 @@ function notes(prompt: string): string {
 // Before the first day, the runner checks it: as the agent, it must not read the world, the run, Pi's directory or the
 // repository, nor find this world's names in any file it can read.
 const FP = join(out, "fp");
+const REPLAY = opt("replay");
+if (REPLAY && !existsSync(join(out, "progress.json"))) {
+  const src = resolve(REPLAY);
+  const sp = existsSync(join(src, "progress.json")) ? JSON.parse(readFileSync(join(src, "progress.json"), "utf8")) : {};
+  if (!(sp.day >= world.sessions.length) || !existsSync(join(src, "sandbox.json"))) {
+    console.error(`${src}: not a run whose days are over, so there is no memory to ask again`);
+    process.exit(3);
+  }
+  mkdirSync(out, { recursive: true });
+  // the memory and what the days left: the questions' answers stay behind, to be asked again
+  for (const n of ["fp", "state", "memory-mid", "sessions", "ingest.jsonl", "log.jsonl", "tasks.jsonl", "setup.done"]) {
+    if (existsSync(join(src, n))) cpSync(join(src, n), join(out, n), { recursive: true });
+  }
+  const sb = resolve(opt("sandbox", join("/srv/framebench", `${basename(dirname(out))}-${basename(out)}`)));
+  rmSync(join(sb, "ws"), { recursive: true, force: true });
+  mkdirSync(sb, { recursive: true });
+  cpSync(join(JSON.parse(readFileSync(join(src, "sandbox.json"), "utf8")).dir, "ws"), join(sb, "ws"), { recursive: true });
+  writeFileSync(join(out, "sandbox.json"), JSON.stringify({ dir: sb, uid: AGENT_UID }));
+  writeFileSync(join(out, "progress.json"), JSON.stringify({ day: world.sessions.length, mid: false, end: false }));
+}
 if ((existsSync(join(out, "ingest.jsonl")) || existsSync(join(out, "answers.jsonl"))) && !existsSync(join(out, "sandbox.json"))) {
   console.error(`${out}: made before the agent had a sandbox (it could read the run's records), so it cannot resume. Delete it and run it again.`);
   process.exit(3);
@@ -363,6 +388,7 @@ if (!model) {
 const meta = {
   bench: world.version, seed: world.seed, lang: world.lang, system, model: `${provider}/${modelId}`, thinking, temperature,
   framepi: system === "framepi" ? framepiPath : null,
+  replay: REPLAY ? resolve(REPLAY) : null,
   framepiVersion: system === "framepi" ? (() => {
     try {
       return JSON.parse(readFileSync(join(dirname(framepiPath), "..", "..", "package.json"), "utf8")).version;
@@ -403,7 +429,24 @@ function factories(): Factory[] {
       });
     });
   }
-  if (system === "bm25" || system === "full") {
+  if (system === "search") {
+    out.push((api) => {
+      api.registerTool({
+        name: "memory_search",
+        label: "search past conversations",
+        description: "Searches the log of past conversations (what was said, answered and run). q: words. "
+          + "Returns the entries that match best, oldest first, with their dates.",
+        parameters: Type.Object({ q: Type.String({ description: "words" }) }),
+        async execute(_id: string, params: { q?: string }) {
+          const log = readLog().filter((e) => e.day < memoryBefore);
+          const pick = bm25(String(params.q ?? ""), log.map((e) => e.text)).slice(0, 8).sort((a, b) => a - b);
+          const text = pick.length ? pick.map((i) => `[${log[i].date}] ${log[i].text}`).join("\n") : "no entry matches.";
+          return { content: [{ type: "text" as const, text }], details: {} };
+        },
+      });
+    });
+  }
+  if (system === "bm25" || system === "search" || system === "full") {
     out.push((api) => {
       api.on("before_agent_start", async (event) => {
         if (event.messageType !== "user") return undefined;
@@ -598,7 +641,8 @@ async function ask(at: "mid" | "end"): Promise<void> {
       const lang = p.lang ?? world.lang;            // a question can be in the world's other language
       query = p.q;
       notesLang = lang;
-      capped = await promptCapped(s, world.head[lang].replace("{date}", world.ask[at]) + p.q + "\n\n" + world.instruction[lang], CAP.question);
+      capped = await promptCapped(s, world.head[lang].replace("{date}", world.ask[at]) + p.q + "\n\n"
+        + ((p.plain && world.instruction_plain) ? world.instruction_plain : world.instruction)[lang], CAP.question);
     } catch (e) {
       err = (e as Error).message;
     }

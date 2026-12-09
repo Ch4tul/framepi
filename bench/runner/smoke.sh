@@ -37,6 +37,11 @@ PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$R
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/bm25" --sandbox "$SB/bm25" --model fake/fake-model --system bm25 --limit 2 > "$T/run-bm25.log"
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/search" --sandbox "$SB/search" --model fake/fake-model --system search --limit 2 > "$T/run-search.log"
+PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/framepi-r" --sandbox "$SB/framepi-r" --model fake/fake-model --limit 2 \
+  --replay "$T/world/framepi" > "$T/run-replay.log"
+PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/full" --sandbox "$SB/full" --model fakefull/fake-model --system full --limit 2 > "$T/run-full.log"
 # a copy of the world left where the agent can read it: the run must refuse to start
 mkdir -p "$CANARY" && chmod 755 "$CANARY"
@@ -74,6 +79,14 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           'memory in a project scope': all(s.startswith('p:') for s in scopes), 'one occasion per day': sessions >= 20,
           "the world's clock": year == 2026, 'report written': os.path.exists(os.path.join(r, 'report.md')),
           'bm25 remembers the raw log': notes >= 4 and sum(1 for _ in open(os.path.join(b, 'log.jsonl'))) > 100,
+          'search searches the raw log with its tool': (lambda fs: sum('"memory_search"' in l for f in fs for l in open(f)) >= 2
+              and any('"toolResult"' in l and '[2026-' in l for f in fs for l in open(f)))(glob.glob(os.path.join(t, 'world', 'search', 'qsessions', '*.jsonl'))),
+          'a replay asks again on the same memory, without living the days': (lambda rr: sum(1 for _ in open(os.path.join(rr, 'ingest.jsonl'))) == n('ingest.jsonl')
+              and json.load(open(os.path.join(rr, 'progress.json')))['end'] and json.load(open(os.path.join(rr, 'meta.json'))).get('replay')
+              and sum(1 for _ in open(os.path.join(rr, 'answers.jsonl'))) >= 4 and os.path.isdir(os.path.join(sys.argv[2], 'framepi-r', 'ws', 'bin')))(os.path.join(t, 'world', 'framepi-r')),
+          'I4 is asked without "from our past conversations"': (lambda w: all(p.get('plain') for p in w['probes'] if p['dim'] == 'I4')
+              and any(p['dim'] == 'I4' for p in w['probes']) and all('past' not in v and 'anteriores' not in v for k, v in w['instruction_plain'].items() if k in ('en', 'pt')))(
+              json.load(open(os.path.join(t, 'world', 'world.json')))),
           'refused saves counted': 0 < sum(json.loads(l).get('saves', {}).get('refused', 0) for l in open(os.path.join(r, 'ingest.jsonl')))
                                    < sum(json.loads(l).get('saves', {}).get('sent', 0) for l in open(os.path.join(r, 'ingest.jsonl'))),
           'standings written': 'framepi against each' in open(os.path.join(t, 'table.md')).read(),

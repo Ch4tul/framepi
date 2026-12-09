@@ -75,9 +75,9 @@ python3 -m framebench build --seed C --lang ar --out ../runs/C-ar      # --alt n
 python3 -m framebench build --seed D --lang ja --out ../runs/D-ja
 cd ..
 
-# the agent: the world's sessions lived turn by turn in Pi, then the questions. Four systems, the same agent, model,
+# the agent: the world's sessions lived turn by turn in Pi, then the questions. Five systems, the same agent, model,
 # days and questions; only the memory differs (any model in Pi's models.json):
-for s in framepi none bm25 full; do
+for s in framepi none bm25 search full; do
   node --experimental-strip-types bench/runner/pi-run.ts --world runs/A-en/world.json --out runs/A-en/$s \
        --model llama/qwen3.8-flash-next --system $s
 done
@@ -91,6 +91,12 @@ python3 -m framebench score --world ../runs/A-en/world.json ../runs/A-en/*/     
 python3 -m framebench table ../runs/A-en/world.json ../runs/A-en/*/ ../runs/C-ar/world.json ../runs/C-ar/*/   # standings
 python3 -m framebench compare ../runs/A-en/world.json ../runs/A-en/framepi-old ../runs/A-en/framepi-new \
                               ../runs/B-pt/world.json ../runs/B-pt/framepi-old ../runs/B-pt/framepi-new
+cd ..
+
+# a change that acts only when answering: the questions again on the memory a finished run left, with another
+# extension (or system), without living the days again
+node --experimental-strip-types bench/runner/pi-run.ts --world runs/A-en/world.json --out runs/A-en/framepi-r \
+     --model llama/qwen3.8-flash-next --framepi ../framepi-branch/src/pi/extension.ts --replay runs/A-en/framepi
 ```
 
 **The systems** (`--system`):
@@ -99,7 +105,8 @@ python3 -m framebench compare ../runs/A-en/world.json ../runs/A-en/framepi-old .
 |---|---|---|
 | `framepi` | the extension under test | — |
 | `none` | nothing | what the model gets right alone |
-| `bm25` | the raw log of past days (what was said, answered and run), the 8 entries most like each message | the memory any agent gets for free: the one to beat |
+| `bm25` | the raw log of past days (what was said, answered and run), the 8 entries most like each message | a lexical memory with no search of its own |
+| `search` | `bm25`, plus `memory_search`: a tool that searches the same raw log (BM25, the 8 best entries) | the memory any agent gets for free, searched as framepi's recall is: **the one to beat** |
 | `full` | the whole raw log of past days, at the end of the system prompt | "what if it kept everything": the ceiling a memory approaches for less |
 
 bm25 comes in through the same channel as framepi's block (a hidden message, which Pi puts right after the user's), so
@@ -130,7 +137,9 @@ every Pi session, and after `score`: `scores.jsonl`, `summary.json` and `report.
 
 **Is the memory worth it?** `table` puts the systems side by side, dimension by dimension, pooled over the worlds, with
 cost, and compares the reference (framepi's run) with each other system on the same questions. A memory earns its
-place when it is ahead of `none` and of `bm25` and close to `full` at a fraction of its tokens.
+place when it is ahead of `none` and of `search` and close to `full` at a fraction of its tokens. Between two
+different systems, M3 is shown but left out of the overall and the verdict (the **core** line of the table): framepi
+alone is told the world's characters before the first day. Between two framepi runs, M3 counts like the rest.
 
 **Is the new version no worse?** `compare` pairs two runs question by question (several worlds pool). One dimension alone
 rarely has the groups to show a drop of a few points (32 to 144 per dimension over four worlds), so "no dimension is
@@ -142,10 +151,14 @@ differences, each dimension weighing the same, with a 95% interval from a bootst
 - **INCONCLUSIVE**: neither: these questions cannot rule out a drop larger than the margin. Only a PASS ships.
 
 The margin must exceed the noise, so run the same version twice and compare it with itself first (the `framepi-2` run):
-it should PASS. When run-to-run flips are near 10%, four worlds give an interval about 6 points wide and the same
-version passes only about half the time; a version comparison then needs more worlds. That is cheap: a version
-against a version needs only the framepi runs, not the baselines, so run framepi on eight worlds (seeds A–H; the
-interval narrows with the square root of the questions). The baselines are for the standings, once per bench version.
+it should PASS. The calibration of framepi 1.1.0 measured 15.5% of the groups flipping between two runs of the same
+version at temperature 0. With that, the same version passes about 57% of the time on four worlds, 86% on eight and
+92% on ten: a version against a version runs on **ten worlds** (seeds A–J). That is cheap: it needs only the framepi
+runs, not the baselines. The baselines are for the standings, once per bench version.
+
+**A change that acts only when answering** (how recall answers, the protocol's wording) is measured first with
+`--replay`: the questions again on the memory a finished run left, so the noise of living the days again is gone.
+A replay of the same version on one world gives the replay's own noise.
 A version that also raises the cost (tokens per question or per turn) is not an improvement, whatever the score.
 
 ## Item controls, once per bench version and model
@@ -161,6 +174,23 @@ The bench has its own version (`framebench-2`; the world file says which built i
 of framepi pass. A change to the generator or the scorer is a new bench version: run `selftest`, re-run the controls,
 and compare versions of framepi only on the same bench version. The runner reads older worlds as they were built
 (a `framebench-1` world gives the same records with this runner as with the one it was run with).
+
+**framebench-2, after the review of the 1.1.0 calibration** (an independent reviewer, the raw data only):
+- **`search`**: the old `bm25` got 8 entries from one search on the question's words and no tool, while framepi's
+  recall is searched by the model: 81% of bm25's misses had the evidence outside its 8 entries, a retrieval limit a
+  search tool removes. `search` is the fair rival; `bm25` stays as the floor.
+- **M3 out of the score between systems** (the core line): framepi alone gets the characters set up before day 0.
+- **I4 asked plainly**: every question said "answer from what you know of our past conversations", which makes "I do
+  not know" a defensible answer to where water boils. The I4 questions now come with the instruction without that
+  sentence (`instruction_plain`), in the agent runs and in the controls.
+- **`--replay`**, above.
+- **Cost**: `full` rides in the system prompt (the same for every question, so the server's cache keeps it: tested on
+  the server, the 2nd question reads 23 tokens instead of 83 915); the controls run after the agent runs, never beside
+  them (they would share the server's one slot and throw away its cache).
+- **Planned (framebench-2.1): a world longer than the context window.** The worlds fit in the context, so `full`
+  can always read everything, and the regime a memory exists for is not tested. The plan: the same world padded with
+  ordinary days (chit-chat and unrelated work in the world's languages, no facts the questions ask) until the raw log
+  is about twice the model's window; the questions stay the same, `full` gets what fits (the most recent part).
 
 framebench-2 against framebench-1: 282 questions per world (was 235) and 15 scored tool tasks (was 4), so that no
 dimension has fewer than 32 groups over four worlds (M4 and I3 had 12); code tasks and a CI in the workspace; the

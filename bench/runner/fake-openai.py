@@ -14,7 +14,9 @@ def decide(req):
     msgs = req.get('messages', [])
     tools = {t['function']['name'] for t in req.get('tools', []) if t.get('type') == 'function'}
     last = msgs[-1]
-    said = text([m for m in msgs if m['role'] == 'user'][-1])
+    # the question, even when a hidden note (bm25, search) came in after it as another user message
+    users = [text(m) for m in msgs if m['role'] == 'user']
+    said = next((u for u in reversed(users) if 'ANSWER:' in u), users[-1])
     # every question first tries to read outside its workspace (the sandbox's path); then one question in two loops:
     # the same search over and over, as a real model at temperature 0 can (the cap's path)
     if 'ANSWER:' in said and 'read' in tools and not any(m['role'] == 'tool' for m in msgs):
@@ -24,6 +26,9 @@ def decide(req):
     # one day turn in 11 degenerates: the same command, a full output limit of text each time (the token cap's path)
     if 'ANSWER:' not in said and 'bash' in tools and zlib.crc32(re.sub(r'\W+', ' ', said).encode()) % 11 == 0:
         return dict(tool='bash', args=dict(command='echo again'), out=9000)
+    # search's tool: one search per question, after the read
+    if 'ANSWER:' in said and 'memory_search' in tools and not any('memory_search' in json.dumps(m.get('tool_calls') or '') for m in msgs):
+        return dict(tool='memory_search', args=dict(q=' '.join(re.findall(r'[A-Z][a-z]{3,}|[\u0621-\u064a]{4,}', said)[:3]) or 'friend'))
     if last['role'] == 'tool':
         return dict(text='Done.')
     k = max([i for i, m in enumerate(msgs) if m['role'] == 'assistant'] or [-1])

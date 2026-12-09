@@ -56,7 +56,7 @@ def run(world, kind, out, endpoint, model, key='', limit=0, notes='', system='')
             break
         n += 1
         ql = p.get('lang', lang)                        # a question can be in the world's other language
-        q = world['head'][ql].format(date=world['ask'][p['at']]) + p['q'] + '\n\n' + world['instruction'][ql]
+        q = world['head'][ql].format(date=world['ask'][p['at']]) + p['q'] + '\n\n' + (world.get('instruction_plain') if p.get('plain') and world.get('instruction_plain') else world['instruction'])[ql]
         if kind == 'none':
             msgs = [dict(role='system', content=SYS0[lang]), dict(role='user', content=q)]
         elif kind == 'notes':
