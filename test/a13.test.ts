@@ -5,14 +5,18 @@
 //
 // As seis partes, cada uma com o seu teste:
 //   1 as duas frases saem do texto fixo        → test/protocol.test.ts ("A13: the two search rules are out")
-//   2 a linha de cobertura                    → aqui
-//   3 o conjunto fechado dum nome ou relação   → aqui
-//   4 o [noted AAAA-MM-DD] no recall           → aqui
-//   5 notas que disputam a mesma coisa         → aqui
+//   2 a linha de cobertura SAIU (G1d): a busca vazia volta a ser `nothing.`  → aqui
+//   3 o conjunto fechado é o casamento da própria busca                     → aqui
+//   4 o dia saiu de toda nota; fica nas versões                             → aqui
+//   5 versões: mesma relação, um valor de diferença                         → aqui
 //   6 as dicas saem do recall                  → aqui
+// O porquê de a linha de cobertura e o `byValue` terem caído está no docs/BACKLOG.md, A13
+// («Resultado do G1» e «A revisão`): `all 0` contado da pergunta inteira, e um conjunto que dizia
+// estar inteiro quando casava só o valor exacto.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
+import { NOTHING_AGAIN } from "../src/core/recall.ts";
 import { C } from "../src/core/config.ts";
 import { bareMemory } from "./support.ts";
 
@@ -30,78 +34,75 @@ const save = (w: ReturnType<typeof world>, ...frames: string[]): string => {
 };
 const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-test("A13.2: toda busca por palavras abre com o que as palavras cobrem, e o que não existe vem com 0", () => {
+test("A13.2 revista: a busca que nada acha diz nothing., e nem a resposta nem o bloco abrem com contas", () => {
   const w = world();
   save(w, "went(who=Ana, to=concert, where=Recife, when=2026-03-07)", "went(who=Bob, to=trip, where=Lagos)",
     "rule(trigger=[staging], steps=\"1) wait\")");
 
-  const line = w.rec.recall("ana concert").split("\n")[0];
-  assert.ok(line.startsWith("matches: "), `a busca não abre com a cobertura: ${JSON.stringify(line)}`);
-  assert.match(line, /\bana 1\b/, `a palavra ana não conta uma nota: ${line}`);
-  assert.match(line, /concert 1/, `a palavra concert não conta uma nota: ${line}`);
-  assert.match(line, /· all 1 · shown 1 of 1$/, `as contas de all/shown estão erradas: ${line}`);
+  const hit = w.rec.recall("ana concert recife");
+  assert.ok(hit.includes("went(who=Ana"), `a busca perdeu a nota:\n${hit}`);
+  assert.ok(!/^matches:/m.test(hit), `a resposta voltou a abrir com a linha de cobertura:\n${hit}`);
 
-  // o caso do I4: nenhuma nota tem as palavras. Não é "nothing." a uma palavra — são contas que
-  // dizem que a memória não tem nada a dizer, e é isso que dá ao modelo licença para responder do
-  // que sabe (ou de dizer que não sabe) sem ninguém lho mandar.
-  const none = w.rec.recall("water boils degrees");
-  assert.match(none, /^matches: /, `a busca vazia não dá contas: ${JSON.stringify(none)}`);
-  assert.match(none, /boils 0\b/, `a palavra que não existe não aparece com 0: ${none}`);
-  assert.match(none, /none of these words is in the notes/, `não diz que nada bate: ${none}`);
+  // o I4: nenhuma nota tem as palavras. O A9 volta a valer — "nothing." limpo e, feita a mesma
+  // busca outra vez, diz que já foi feita, que é o que parte o ciclo.
+  assert.equal(w.rec.recall("water boils degrees"), "nothing.", `a busca vazia não é um nothing. limpo`);
+  assert.equal(w.rec.recall("water boils degrees"), NOTHING_AGAIN, "a mesma busca repetida não disse que já tinha sido feita");
+  w.l.startRequest();
+  assert.equal(w.rec.recall("water boils degrees"), "nothing.", "um pedido novo recomeça com a busca limpa");
 
-  // o bloco de cada pedido diz o mesmo, antes das notas
+  // o bloco de cada pedido: a tag e as notas, sem contas no meio
   const [block] = w.rec.evoke("ana concert tonight?", [], C.facts, C.rules, "ana concert tonight?", false);
-  const head = block.split("\n");
-  assert.ok(head[0].startsWith("<framepi"), "o bloco começa na tag");
-  assert.ok(head[1].startsWith("matches: "), `a segunda linha do bloco é a cobertura: ${JSON.stringify(head[1])}`);
-  // 3 notas, e nenhuma regra pedida: nada de palavras → nada de linha de cobertura inventada
-  const bare = w.rec.evoke("", [], C.facts, C.rules, "", false)[0];
-  assert.equal(bare, "", "sem palavras não há bloco, logo não há linha de cobertura");
+  assert.ok(block.split("\n")[0].startsWith("<framepi"), "o bloco começa na tag");
+  assert.ok(!block.includes("matches: "), `o bloco voltou a abrir com contas:\n${block}`);
+  assert.equal(w.rec.evoke("", [], C.facts, C.rules, "", false)[0], "", "sem palavras não há bloco");
 });
 
-test("A13.2: as palavras raras vão primeiro e as de duas letras ficam de fora", () => {
+test("A13.3 revista: o conjunto fechado é o casamento da própria busca, e a linha diz o total dele", () => {
   const w = world();
-  save(w, "went(who=Ana, to=concert)", "went(who=Bob, to=trip)");
-  const line = w.rec.recall("is the of a concert trip").split("\n")[0];
-  const words = line.replace(/^matches: /, "").split(" · ").filter((x) => /\d/.test(x) && !/^(all|shown) /.test(x));
-  assert.ok(words.length <= C.coverageWords, `a linha tem mais de ${C.coverageWords} palavras: ${line}`);
-  assert.ok(!words.some((x) => /^(is|the|of|a) \d/.test(x)), `as palavras de duas letras ficaram na linha: ${line}`);
-  assert.ok(/concert 1/.test(line) && /trip 1/.test(line), `as palavras da pergunta não aparecem: ${line}`);
-});
-
-test("A13.3: uma busca que é só um nome, ou só uma relação, traz o conjunto todo, das mais antigas para as mais novas", () => {
-  const w = world();
-  for (let i = 0; i < 35; i++) save(w, `friend(name=Klometh, since=2026-01, note=n${i})`);
+  // o achado do G1: 26 notas dizem «Traien Bebemar»; o valor inteiro só casava 2 e dizia «all 2 ·
+  // shown 2 of 2», que é uma busca comum a mentir que estava completa
+  for (let i = 0; i < 26; i++) save(w, `friend(name=Traien Bebemar, since=2026-01, note=n${i})`);
   save(w, "friend(name=Other, since=2026-01, note=x)");
 
-  for (const [q, total] of [["Klometh", 35], ["friend", 36]] as [string, number][]) {
-    const out = w.rec.recall(q).split("\n");
-    const ids = out.filter((l) => l.startsWith("#")).map((l) => Number(l.slice(1)));
-    assert.ok(out[0].startsWith(`matches: ${q} ${total} · all ${total} · shown ${C.countLimit} of ${total}`),
-      `${q}: a cobertura do conjunto fechado está errada: ${out[0]}`);
-    assert.match(out[0], /add a role or a when to narrow/, `${q}: passando do limite não diz como apertar: ${out[0]}`);
-    assert.equal(ids.length, C.countLimit, `${q}: não mostrou ${C.countLimit} notas`);
-    assert.deepEqual(ids, [...ids].sort((a, b) => a - b), `${q}: as notas não vêm das mais antigas para as mais novas`);
-    assert.ok(!out.some((l) => l.includes("name=Other")), `${q}: trouxe uma nota de fora do conjunto`);
-  }
-  // uma pergunta com mais do que o nome continua a busca por relevância
-  const mixed = w.rec.recall("Klometh since 2026");
-  assert.ok(!mixed.startsWith("matches: Klometh 35 · all 35"), "uma pergunta com mais palavras foi tratada como nome só");
+  const out = w.rec.recall("Traien").split("\n");
+  assert.equal(out[0], "(all 26 with traien)", `a linha do conjunto fechado está errada: ${out[0]}`);
+  const ids = out.filter((l) => l.startsWith("#")).map((l) => Number(l.slice(1)));
+  assert.equal(ids.length, 26, `não trouxe as 26 notas: ${ids.length}`);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b), "as notas não vêm das mais antigas para as mais novas");
+  assert.ok(!out.some((l) => l.includes("name=Other")), "trouxe uma nota de fora do conjunto");
+
+  // mais de C.countLimit notas: volta a busca ranqueada de antes, sem cabeçalho nenhum
+  for (let i = 0; i < C.countLimit + 1; i++) save(w, `friend(name=Klometh, since=2026-01, note=k${i})`);
+  const many = w.rec.recall("Klometh").split("\n");
+  assert.ok(!many.some((l) => l.startsWith("(all ")), `um conjunto de ${C.countLimit + 1} notas fechou-se:\n${many[0]}`);
+  assert.ok(!many.some((l) => l.startsWith("matches: ")), `a busca ranqueada abriu com contas:\n${many[0]}`);
+
+  // têm de estar TODAS as palavras na mesma nota: é o casamento da busca, não a soma das palavras
+  const w2 = world();
+  save(w2, "went(who=Ana, to=concert)", "went(who=Bob, to=trip)");
+  const both = w2.rec.recall("ana trip");
+  assert.ok(!both.includes("(all "), `fechou-se um conjunto de notas que não têm as duas palavras:\n${both}`);
+
+  // mais de três palavras, ou um #n na pergunta, não fecham nada
+  const w3 = world();
+  for (let i = 0; i < 5; i++) save(w3, `friend(name=Klometh, since=2026-01, note=n${i})`);
+  assert.ok(!w3.rec.recall("Klometh since 2026 note").includes("(all "), "uma busca de quatro palavras fechou-se");
+  assert.ok(!w3.rec.recall("#1 Klometh").includes("(all "), "uma busca com um id fechou-se");
 });
 
-test("A13.4: cada nota dum resultado de recall diz o dia em que foi salva; o bloco não", () => {
+test("A13.4 revista: o dia não vem em toda nota do recall; só nas versões", () => {
   const w = world();
   w.l.now = 100 * DAY;
   save(w, "went(who=Ana, to=concert, where=Recife)");
-  const day = dayOf(w.l.now);
   const hit = w.rec.recall("concert");
-  assert.ok(hit.includes(`[noted ${day}]`), `o recall não diz o dia: ${hit}`);
+  assert.ok(hit.includes("#1 went(who=Ana"), `o recall perdeu a nota:\n${hit}`);
+  assert.ok(!hit.includes("[noted "), `o recall voltou a dar o dia a toda nota:\n${hit}`);
   const [block] = w.rec.evoke("ana concert recife?", [], C.facts, C.rules, "ana concert recife?", false);
   assert.ok(block.includes("#1 went(who=Ana"), `o bloco perdeu a nota: ${block}`);
-  assert.ok(!block.includes("[noted "), `o bloco põe dias onde não há disputa:\n${block}`);
+  assert.ok(!block.includes("[noted "), `o bloco põe dias onde não há versões:\n${block}`);
 });
 
-test("A13.5: notas que disputam a mesma coisa levam o dia e a mais nova vem primeiro, no bloco também", () => {
+test("A13.5 revista: versões — uma relação, um valor de diferença — saem juntas com o dia, a mais nova primeiro", () => {
   const w = world();
   w.l.now = 100 * DAY;
   save(w, "lives_in(who=Ana, where=Lisbon)");
@@ -118,8 +119,21 @@ test("A13.5: notas que disputam a mesma coisa levam o dia e a mais nova vem prim
   const [block] = w.rec.evoke("where does Ana live now?", [], C.facts, C.rules, "where does Ana live now?", false);
   assert.ok(block.includes(`[noted ${newer}]`) && block.includes(`[noted ${old}]`), `o bloco não deu o dia às duas:\n${block}`);
   assert.ok(block.indexOf("Porto") < block.indexOf("Lisbon"), `o bloco mostrou primeiro a versão velha:\n${block}`);
-  // a nota que não disputa com ninguém não leva dia nenhum
-  assert.ok(/works_at\(who=Ana, org=Vasko\)(?!\s*\[noted)/.test(block), `uma nota sem disputa apanhou um dia:\n${block}`);
+  // a nota que não é versão de ninguém não leva dia nenhum
+  assert.ok(/works_at\(who=Ana, org=Vasko\)(?!\s*\[noted)/.test(block), `uma nota sem versão apanhou um dia:\n${block}`);
+});
+
+test("A13.5 revista: duas notas da mesma relação que diferem em mais um valor não são versões", () => {
+  // era isto que a regra antiga (mesma relação, mesmo primeiro valor) juntava: duas idas diferentes
+  // ao mesmo tempo, cada uma com o seu dia, como se uma fosse a versão velha da outra
+  const w = world();
+  w.l.now = 100 * DAY;
+  save(w, "went(who=Ana, to=concert, where=Recife, when=2026-03-07)");
+  w.l.now = 104 * DAY;
+  save(w, "went(who=Ana, to=trip, where=Lagos, when=2026-03-11)");
+  const hit = w.rec.recall("Ana");
+  assert.ok(hit.includes("#1 went") && hit.includes("#2 went"), `o recall perdeu uma das duas:\n${hit}`);
+  assert.ok(!hit.includes("[noted "), `duas notas que diferem em tudo apanharam o dia:\n${hit}`);
 });
 
 test("A13.6: a dica de manutenção sai da resposta do recall, uma por nota, e é o pedido que a leva", () => {

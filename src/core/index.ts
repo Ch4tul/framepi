@@ -4,7 +4,7 @@
 import { C } from "./config.ts";
 import { endsOf, norm, tokens, unspaced } from "./language.ts";
 import { canon, frameOf, type Value } from "./frames.ts";
-import { conditionWords, decodeConditions, diff, frameTokens, hasTrigger, isDoubling, kindOf, leafTokens, leaves, outcomeOf, parentId, pathName, roles, triggerWords, valueTokens, vtext, type Alt } from "./terms.ts";
+import { conditionWords, decodeConditions, diff, frameTokens, hasTrigger, isDoubling, kindOf, leafTokens, leaves, outcomeOf, parentId, pathName, roles, triggerWords, valueTokens, type Alt } from "./terms.ts";
 import { Affixes, overlap, wordHits, type Known } from "./learn.ts";
 import type { Conditions } from "./terms.ts";
 import type { Ledger } from "./ledger.ts";
@@ -81,52 +81,14 @@ export class Index {
     );
   }
 
-  /** A13.2: how many active notes of the visible scopes have some (op OR) or every (op AND) of
-   * these words — the same match the search itself makes, so the number is the one the model can
-   * check with the search it has. */
-  countWords(terms: string[], op = "OR"): number {
-    if (terms.length === 0) return 0;
-    const sc = this.ledger.scopes();
-    return Number(this.ledger.q1(
-      `SELECT count(*) FROM fts b JOIN current a ON a.id=b.rowid WHERE fts MATCH ? AND a.scope IN (${sc.map(() => "?").join(",")})`,
-      this.matchSql(terms, op), ...(sc as never[])
-    ) ?? 0);
-  }
-
-  /** A13.2: the ids of the active notes that have some of these words — the same match as the search. */
-  idsWith(terms: string[]): number[] {
+  /** A13.3: the ids of the active notes of the visible scopes that have some (OR) or every (AND) of
+   * these words — the same match the search makes. */
+  idsWith(terms: string[], op = "OR"): number[] {
     if (terms.length === 0) return [];
     const sc = this.ledger.scopes();
     return (this.ledger.db.prepare(
       `SELECT b.rowid AS id FROM fts b JOIN current a ON a.id=b.rowid WHERE fts MATCH ? AND a.scope IN (${sc.map(() => "?").join(",")}) ORDER BY b.rowid`
-    ).all(this.matchSql(terms), ...(sc as never[])) as { id: number }[]).map((r) => Number(r.id));
-  }
-
-  /** A13.3: every active note that carries this whole value (a name, a place, a list item), oldest
-   * first. Counting and listing stops being a walk over `#n` when the value itself is the question. */
-  byValue(value: string): number[] {
-    const want = norm(value).trim();
-    if (want === "" || this.countWords(tokens(want)) === 0) return [];   // o índice já sabe que nenhuma nota tem estas palavras
-    const sc = this.ledger.scopes();
-    const ids = (this.ledger.col(`SELECT id FROM current WHERE scope IN (${sc.map(() => "?").join(",")}) ORDER BY id`,
-      ...(sc as never[])) as number[]).map(Number);
-    const out: number[] = [];
-    for (const id of ids) {
-      try {
-        for (const [, v] of roles(frameOf(this.ledger.textOf(id) ?? ""))) {
-          const w = v[0] === "list" ? (v[1] as Value[]).map((x) => norm(vtext(x))) : [norm(vtext(v))];
-          if (w.some((x) => x === want)) { out.push(id); break; }
-        }
-      } catch { /* a note we cannot read is not a hit */ }
-    }
-    return out;
-  }
-
-  /** A13.3: every active note of a relation, oldest first. */
-  byRel(rel: string): number[] {
-    const sc = this.ledger.scopes();
-    return (this.ledger.col(`SELECT id FROM current WHERE rel=? AND scope IN (${sc.map(() => "?").join(",")}) ORDER BY id`,
-      norm(rel), ...(sc as never[])) as number[]).map(Number);
+    ).all(this.matchSql(terms, op), ...(sc as never[])) as { id: number }[]).map((r) => Number(r.id));
   }
 
   /**

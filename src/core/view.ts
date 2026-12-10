@@ -4,7 +4,8 @@
 // frame can be trusted, whether it is stale and what its rule scored.
 import { C } from "./config.ts";
 import { frameOf } from "./frames.ts";
-import { roles, vtext, withoutParent } from "./terms.ts";
+import { diff, withoutParent } from "./terms.ts";
+import type { Value } from "./frames.ts";
 import { Index } from "./index.ts";
 import type { Ledger } from "./ledger.ts";
 
@@ -34,29 +35,29 @@ export class View {
     return t;
   }
 
-  /** A13.5: what a note claims — its relation and its first value. The same claim twice in one
-   * view is the old version and the new one side by side, and the model has no way to tell which
-   * is which: those two carry the day they were saved and the newer is shown first. */
-  claim(i: number): string {
-    try {
-      const fr = frameOf(this.textOf(i));
-      const rs = [...roles(fr).entries()];
-      const first = rs.find(([r, v]) => r !== "parent" && r !== null && v[0] !== "frame") ?? rs[0];
-      return `${(fr as ["frame", string, unknown])[1]} ${(first ? vtext(first[1]) : "").toLowerCase()}`;
-    } catch {
-      return "";
-    }
-  }
-
-  /** the ids among these that claim something another of them claims. */
-  disputeIds(ids: number[]): Set<number> {
-    const by = new Map<string, number[]>();
+  /** A13.5: the versions among these notes — two notes of one relation that differ in a single
+   * value, the same test the save side uses to say "same as #12 but where=Lisbon" (Index.similar).
+   * Shown together, the model cannot tell the old one from the new one: they carry the day they
+   * were saved, and the newer comes first. Groups are the connected pairs. */
+  versions(ids: number[]): number[][] {
+    const fr = new Map<number, Value>();
     for (const i of ids) {
-      const k = this.claim(i);
-      if (k === "" || k.endsWith(" ")) continue;
-      by.set(k, [...(by.get(k) ?? []), i]);
+      try { fr.set(i, frameOf(this.textOf(i))); } catch { /* a note we cannot read has no versions */ }
     }
-    return new Set([...by.values()].filter((g) => g.length > 1).flat());
+    const up = new Map<number, number>(ids.map((i) => [i, i]));
+    const find = (i: number): number => (up.get(i) === i ? i : find(up.get(i) as number));
+    const xs = [...fr.keys()];
+    for (let a = 0; a < xs.length; a++) {
+      for (let b = a + 1; b < xs.length; b++) {
+        const A = fr.get(xs[a] as number) as Value;
+        const B = fr.get(xs[b] as number) as Value;
+        if (A[0] !== "frame" || B[0] !== "frame" || A[1] !== B[1]) continue;
+        if (diff(A, B).length === 1) up.set(find(xs[a] as number), find(xs[b] as number));
+      }
+    }
+    const by = new Map<number, number[]>();
+    for (const i of xs) by.set(find(i), [...(by.get(find(i)) ?? []), i]);
+    return [...by.values()].filter((g) => g.length > 1);
   }
 
   /** scope, how many times it was met, whether it is stale, what it cites that is gone, what its rule scored. */
@@ -75,7 +76,7 @@ export class View {
         m += ` [seen ${new Date(u).toISOString().slice(0, 7)}]`;
       }
     }
-    if (l.noted || l.disputed.has(i)) {
+    if (l.disputed.has(i)) {
       const d = l.notedDay(i);
       if (d !== "") m += ` [noted ${d}]`;
     }
@@ -134,22 +135,19 @@ export class View {
       const r = l.path(x).at(-1) as number;
       if (!roots.includes(r)) roots.push(r);
     }
-    // A13.5: where two notes claim the same thing, the newer one is shown first — the model has
-    // to read the newest version of a thing, not whichever was saved first.
+    // A13.5: where two notes are versions of one thing, the newer one is shown first — the model
+    // has to read the newest version of a thing, not whichever was saved first.
     const prevDisputed = l.disputed;
-    l.disputed = this.disputeIds([...sel, ...res]);
-    if (l.disputed.size > 0) {
-      const seen = new Set<string>();
-      for (const r of roots) {
-        const k = this.claim(r);
-        if (!l.disputed.has(r) || seen.has(k)) continue;
-        seen.add(k);
-        const group = roots.filter((x) => l.disputed.has(x) && this.claim(x) === k)
-          .sort((a, b) => (l.notedDay(b) > l.notedDay(a) ? 1 : l.notedDay(b) < l.notedDay(a) ? -1 : a - b));
-        const at = roots.indexOf(group[0] as number);
-        for (const g of group) roots.splice(roots.indexOf(g as number), 1);
-        roots.splice(at, 0, ...group);
-      }
+    const groups = this.versions([...sel, ...res]);
+    l.disputed = new Set(groups.flat());
+    const newest = (a: number, b: number): number =>
+      l.notedDay(b) > l.notedDay(a) ? 1 : l.notedDay(b) < l.notedDay(a) ? -1 : b - a;
+    for (const g of groups) {
+      const inRoots = roots.filter((x) => g.includes(x));
+      if (inRoots.length < 2) continue;
+      const at = roots.indexOf(inRoots[0] as number);
+      for (const x of inRoots) roots.splice(roots.indexOf(x), 1);
+      roots.splice(at, 0, ...inRoots.sort(newest));
     }
     const lines: string[] = [];
     const ids: number[] = [];

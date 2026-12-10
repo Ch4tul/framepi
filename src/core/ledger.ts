@@ -84,9 +84,7 @@ export class Ledger {
   now = 100 * DAY;
   /** true while the automatic view asks: what comes back unasked comes only from what the context SEES (§3.6) */
   auto = false;
-  /** A13.4: the day of every note shows in a recall answer; the block keeps it only where notes dispute (A13.5) */
-  noted = false;
-  /** A13.5: the ids shown together that claim the same thing — same relation, same first value */
+  /** A13.5: the ids shown together that are versions of one thing (one value differs); they carry their day */
   disputed = new Set<number>();
   /** A13.6: maintenance tips met during the request, once per note; the harness sends them with the checks */
   tips = new Map<number, string>();

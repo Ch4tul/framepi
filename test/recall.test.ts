@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
 import { C } from "../src/core/config.ts";
 import { bareMemory, builtMemory, golden } from "./support.ts";
-import { NOTHING_AGAIN, foundNothing } from "../src/core/recall.ts";
+import { NOTHING_AGAIN } from "../src/core/recall.ts";
 
 const g = golden("recall-golden.json.gz");
 
@@ -38,17 +38,22 @@ test("recall answers the same way: ids, words, an example, a period, a moment, a
     assert.ok((g.recall as { text: string }[]).some((c) => c.text.includes(probe)), `the sweep says ${what}`);
     void probe;
   }
-  // A13.2: every word search says what the words cover, in the shape a searcher already knows.
+  // A13.3, as the G1d review redrew it: a short search whose words are all in a few notes opens
+  // with the whole set of them. Nothing opens with counts any more — the counts were of the exact
+  // word form, so `barco 0` beside a note saying `barcos` taught the model to stop looking
+  // (docs/BACKLOG.md, A13: «Resultado do G1» and «A revisão»).
   const withWords = (g.recall as { args: Record<string, string>; text: string }[]).filter((c) => {
     const q = c.args.q ?? "";
     return /[a-z]/i.test(q) && !/^#/.test(q) && !/\([^)]*=/.test(q) &&
       !(c.args.when ?? "") && !(c.args.as_of ?? "") && !(c.args.as_ctx ?? "");
   });
   assert.ok(withWords.length >= 3, "the sweep asks by words");
-  for (const c of withWords) {
-    assert.ok(c.text.startsWith("matches: "), `recall(${JSON.stringify(c.args.q)}) does not open with the coverage line: ${c.text.slice(0, 60)}`);
-    assert.ok(/shown \d+ of \d+|none of these words/.test(c.text), `recall(${JSON.stringify(c.args.q)}) says nothing about what is shown`);
-  }
+  const closed = withWords.filter((c) => c.text.startsWith("(all "));
+  assert.ok(closed.length >= 1, "nenhuma busca curta se fechou no conjunto todo");
+  for (const c of closed)
+    assert.match(c.text, /^\(all \d+ with [^)]+\)\n/, `a linha do conjunto fechado está mal: ${c.text.slice(0, 60)}`);
+  const counted = (g.recall as { text: string }[]).filter((c) => c.text.includes("matches: "));
+  assert.equal(counted.length, 0, `a linha de cobertura voltou: ${counted[0]?.text.slice(0, 90)}`);
   // A13.4: the answer says the day of each note; A13.5 leaves that out of the block unless two
   // notes claim the same thing.
   assert.ok(withWords.some((c) => /\[noted \d{4}-\d{2}-\d{2}\]/.test(c.text)), "no answer says when a note was saved");
@@ -170,17 +175,18 @@ test("a search that found nothing, made again in the same run, says so; a new ru
   w.l.saved = 0;
   w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
   const r = (q: string, when = ""): string => w.rec.recall(q, when);
-  // A13.2: the empty answer by words is the counts, not a bare "nothing." — `chess 0 · venue 0`
-  // is what says the memory has nothing here, and what other words might.
+  // A9, back after the G1d review: a search that found nothing is "nothing.", and the same search
+  // made again in the same run says so — that is what breaks the loop. (A13.2 had made the empty
+  // answer a line of counts; the counts were of the exact word form, so they lied in every language
+  // but English — docs/BACKLOG.md, A13 «Resultado do G1».)
   const first = r("chess open 2027 venue");
-  assert.ok(first.startsWith("matches: ") && first.includes("chess 0") && foundNothing(first),
-    `the empty search answers with its counts, not ${JSON.stringify(first)}`);
+  assert.equal(first, "nothing.", `the empty search is not a plain nothing.: ${JSON.stringify(first)}`);
   assert.equal(r("chess open 2027 venue"), NOTHING_AGAIN, "the same search: the answer changes, so the loop breaks");
   assert.equal(r("venue 2027 CHESS open"), NOTHING_AGAIN, "the same words in any case or order are the same search");
-  assert.ok(foundNothing(r("chess tournament venue")), "other words are a search of their own");
+  assert.equal(r("chess tournament venue"), "nothing.", "other words are a search of their own");
   assert.equal(r("chess open 2027 venue", "2025"), "nothing.", "another period is another search");
   assert.ok(r("Ana").includes("Lisbon"));
   assert.ok(r("Ana").includes("Lisbon"), "a search that finds something answers as always, however often");
   w.l.startRequest();                       // what the Pi layer does at every new request
-  assert.ok(foundNothing(r("chess open 2027 venue")), "a new run starts clean");
+  assert.equal(r("chess open 2027 venue"), "nothing.", "a new run starts clean");
 });
