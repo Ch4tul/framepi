@@ -30,7 +30,7 @@ Média das dimensões, grupos estritos, 4 mundos:
 
 | item | o que é | evidência | vai para a main se |
 |---|---|---|---|
-| **A13** (novo) | **Evidência no lugar das regras de busca.** Saem do protocolo e da descrição do recall as regras "antes de dizer que não sabe, busque" e "quando só vem algo perto, busque de novo", que começam buscas e nunca terminam (resultado por palavras sempre traz algo perto) e fazem toda pergunta virar pergunta de memória. No lugar, evidência: (1) linha de cobertura em toda busca e no bloco, `matches: Klometh 9 · Natal 2 · all 1 · shown 5 of 12`, com 0 para o que não existe; (2) busca por um nome ou uma relação traz o conjunto inteiro, em ordem de tempo; (3) cada nota do recall com o dia em que foi salva, `[noted 2026-06-30]`; (4) notas que disputam a mesma coisa (mesma relação, mesmo primeiro valor) mostram a data e a mais nova vem primeiro, no bloco também; (5) as dicas de manutenção saem do recall e vão para o fim do pedido. Detalhe no backlog, A13. | achados 1, 2, 3 e 4 | G1 |
+| **A13** (revisado) | **Evidência no lugar das regras de busca.** **G1: −5,1, FAIL; revisão no `a13-rev.diff` (seção A13 do backlog): sai a linha de cobertura e a data em toda nota; o conjunto fechado passa a ser o casamento da própria busca; as versões são as do save (um valor diferente).** Saem do protocolo e da descrição do recall as regras "antes de dizer que não sabe, busque" e "quando só vem algo perto, busque de novo", que começam buscas e nunca terminam (resultado por palavras sempre traz algo perto) e fazem toda pergunta virar pergunta de memória. No lugar, evidência: (1) linha de cobertura em toda busca e no bloco, `matches: Klometh 9 · Natal 2 · all 1 · shown 5 of 12`, com 0 para o que não existe; (2) busca por um nome ou uma relação traz o conjunto inteiro, em ordem de tempo; (3) cada nota do recall com o dia em que foi salva, `[noted 2026-06-30]`; (4) notas que disputam a mesma coisa (mesma relação, mesmo primeiro valor) mostram a data e a mais nova vem primeiro, no bloco também; (5) as dicas de manutenção saem do recall e vão para o fim do pedido. Detalhe no backlog, A13. | achados 1, 2, 3 e 4 | G1 |
 | **A15** (novo) | **Save leniente.** ~95% dos 248 saves recusados são sintaxe da nossa notação: valor com `( [ =` ou aspas sem aspas em volta (65), papel repetido (63), texto depois do frame (25), nome de relação faltando (24), `)` faltando (17). Em vez de recusar, o parser aceita o que tem leitura única (põe as aspas, junta papel repetido numa lista) e diz o que fez. | 12% dos frames recusados | teste offline: reler os 248 frames recusados do `framepi-calls.jsonl` com o parser novo; entra se aceitar a maioria sem mudar o sentido de nenhum |
 | **A16** (novo) | **O save mostra a vizinhança.** No resultado do save, uma linha só quando acontece: regra ou ramo novo que dispara nas mesmas 2+ palavras de outro (`fires with #61`); ramo que não divide nenhuma palavra com o pai; nota nova com a mesma relação e o mesmo primeiro valor de uma ativa (`same as #12 but where=Lisbon`). A escolha entre editar, ramificar e criar é feita no save, e hoje o modelo só vê o que voltou naquele turno. | 10 pares de regras duplicadas, 1 ramo no pai errado, 1 em 8 saves é edição | G3 (contagens do relatório) |
 | A9 | Busca vazia repetida diz que é repetida. Já está no código; efeito pequeno (disparou 2 vezes). | achado 1 | já entra |
@@ -39,7 +39,9 @@ Média das dimensões, grupos estritos, 4 mundos:
 | B15 | Memória em Python, inteira. A leitura não ganha; só a escrita sobe (A17). | G2 | descartado |
 | B16 | Busca por padrão: 1,3% das buscas; contar e listar ficam com o conjunto fechado do A13. | achado 4 | fechado |
 | B17 | O bloco como resultado de uma busca. | — | depois da 1.1.1 |
-| **B18** | **A conversa no mesmo índice das notas.** Voltou com a revisão independente: o rival justo tem o log cru com busca, e o framepi o joga fora; com as falas no índice, o framepi tem tudo o que o `search` tem, mais as notas. | revisão | G1b, depois G3 |
+| **B18** | **A conversa no mesmo índice das notas.** Voltou com a revisão independente: o rival justo tem o log cru com busca, e o framepi o joga fora; com as falas no índice, o framepi tem tudo o que o `search` tem, mais as notas. O ponteiro é o id da entrada do Pi, que o trail já usa; os identificadores vêm do B22. Leva junto o check `full`: o que a compactação tira do contexto continua buscável. **Opcional da 1.1.1.** | revisão; pi-vcc | G1b, depois G3 |
+| **B21** | **Identificadores que ficaram de fora** (do pi-vcc), **no lugar do check `long`**: a instrução "long work and nothing saved: any decision...?" vira evidência, os átomos do B22 que o usuário e o modelo disseram ou usaram no pedido e que nenhuma nota tem (`not in memory: 1.1.1 · /srv/app/memory.py`); sem nada faltando, nada aparece. O modelo decide se salva. **Opcional da 1.1.1**, depende do B22. | pi-vcc | medida nova do framebench (identificadores plantados que estão na memória no fim), no G3; o "nunca salvo" não sobe |
+| **B22** | **Identificadores inteiros no tokenizador.** Hoje `1.1.1` e `1.1.0` somem do índice e `/srv/app/memory.py` vira `srv app memory py`. Uma regra por classe de caractere, sem idioma, guarda o trecho inteiro como mais um token. Substitui a tabela de identificadores do B18 e as réguas do pi-vcc. Muda o `ref104.py` e reconstrói o índice a partir do log. **Opcional da 1.1.1**, base do B18 e do B21. | pi-vcc; protótipo | G4 |
 | B19 | Regras casadas pelo texto inteiro. | — | adiado |
 | B4 | Poda. Quase tudo é usado; o candidato é o `branch` (8 usos em 4 mundos). Decide na spec. | achado 6 | na spec |
 
@@ -55,9 +57,13 @@ Com o `--replay` do runner (framebench-2b), para cada mundo `W`:
 - No A-en e no D-ja: o replay da 1.1.0 na temperatura do uso normal (`framepi-r110t`).
 - `framebench score` e `framebench compare` (A = `framepi`, B = `framepi-r111`), os 4 mundos juntos.
 
+### G1d — O replay da revisão do A13 (~4 h, como o G1)
+
+A candidata com o `a13-rev.diff` (`framepi-r111r`), os 4 mundos, temperatura 0, `--replay runs/W/framepi`, comparada com o `framepi-r110`. **Critério:** quem decide é o `compare` r110 × r111r (os 4 mundos juntos): o intervalo de 95% passa por zero ou fica acima. Os outros números são diagnóstico, com a margem do ruído medido (o mesmo código mexe ±10 cortes por mundo): cortes ≤ 130 (r110: 112, r111: 160), `FALSE_UNKNOWN` ≤ 26 (r110: 22, r111: 36), perguntas com `when`/`as_of` perto de 146, nenhum mundo abaixo de −5. O I4 destes mundos ainda tem a instrução antiga, que puxa para "não sei" (o framebench-2 já corrige); não se desenha nada em volta dele aqui. Se o `compare` empatar, o A13 revisado entra; se perder de novo, o A13 sai da 1.1.1 inteiro e a parte 1 (tirar as regras) vai sozinha para um G1 próprio.
+
 ### G1b — O mesmo replay com o B18
 
-Depois do G1, na mesma branch: o framepi importa as falas da rodada antes das perguntas, e o recall traz os trechos onde as notas não cobrem. Compare com o `framepi-r111` (o A13 sozinho). **Critério:** F2, F3 e A2 sobem, nenhuma dimensão cai, e os tokens por pergunta não sobem mais que 10%.
+Depois do G1d, na mesma branch: o framepi importa as falas da rodada antes das perguntas, e o recall traz os trechos onde as notas não cobrem. Compare com o `framepi-r111` (o A13 sozinho). **Critério:** F2, F3 e A2 sobem, nenhuma dimensão cai, e os tokens por pergunta não sobem mais que 10%.
 
 **Critério:** cortes de 120 para no máximo 30; I1 e I4 sobem; as abstenções erradas (FALSE_UNKNOWN) não sobem e o F4 não cai; geral pelo menos +3 pontos com o intervalo de 95% acima de zero; nenhuma dimensão pior (Holm); tokens por pergunta caem. Se uma dimensão cair, as partes do A13 são separadas e testadas uma a uma.
 
@@ -70,6 +76,18 @@ Depois do G1, na mesma branch: o framepi importa as falas da rodada antes das pe
 ### G2b — A escrita do A17 (minutos, sem agente)
 
 O mesmo teste de escrita do G2, com um terceiro braço: o bloco de hoje com os ids escritos `f12`, e o protocolo de hoje com as linhas de editar e retirar trocadas por `f12 = relação(...)` e `del f12`. **Critério:** perto do braço Python (certas ≥ 60 de 80, duplicatas ≤ 5) e nenhuma saída que não parseia a mais que hoje.
+
+### G2c — O A16 antes do G3 (minutos, sem agente)
+
+O harness de escrita do G2, em duas voltas. 40 casos (20 de nota, 20 de regra; metade en, metade pt), todos com a sintaxe do A17. A memória tem uma nota ou regra que **não** aparece no bloco: uma nota que a mensagem nova atualiza, ou uma regra que já cobre a lição nova. Volta 1: o modelo salva. O framepi responde: no braço A16, com a linha de vizinhança (`same as f12 but where=Lisbon`, `fires with f61 (gateway, publish)`); no controle, só "saved". Volta 2: a próxima chamada do modelo. **Conta:** quantas duplicatas ficam ativas no fim, e quantas o modelo resolve (edita, retira, junta, vira ramo). **Critério:** o braço A16 deixa bem menos duplicatas que o controle, sem apagar o que não devia.
+
+### G4 — Morfologia, offline (minutos, sem modelo)
+
+O B3 (morfologia nos fatos e na busca; hoje só os gatilhos têm) e o árabe (−67% com outra forma da palavra, contra 0 a 17% nos outros idiomas). Para cada pergunta de "outra forma da palavra" dos 4 mundos da calibração: a nota com a resposta na memória final, e se a busca do framepi com a palavra na forma da pergunta acha essa nota (entre as 12 primeiras) hoje, e com o casamento por afixos dos gatilhos (o do A8) ligado também para os fatos. **Decide:** se o B3 entra na 1.1.1, e se o árabe precisa de algo que afixo não resolve (as formas derivam da raiz por padrões internos). **Na mesma passada, o B22:** as perguntas com um átomo no texto (versão, caminho, endereço); a nota da resposta volta entre as 12 primeiras com e sem os átomos no índice, e nenhuma pergunta sem átomo perde a dela.
+
+### G1c — B1 e B2 (depois do G1; ~4 h, replay)
+
+A dieta do protocolo e das descrições (sem repetir o protocolo nas ferramentas). Pela regra de mudar o texto fixo uma vez por release, sai junto com o A13 e o A17, então precisa de teste antes. Os textos saem da spec da 1.1.1; o teste é um replay como o G1, com a branch do A13 mais os textos novos, comparado com o `framepi-r111`. **Critério:** texto fixo menor e nenhuma dimensão pior.
 
 ### G3 — Passada de release (framebench-2, com a 1.1.1 completa)
 
