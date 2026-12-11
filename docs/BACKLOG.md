@@ -276,6 +276,8 @@ Um contador de buscas (a 8ª busca avisa) ou uma frase sobre conhecimento geral 
 
 **O problema** (calibração completa): 12% dos frames enviados foram recusados, e ~95% das 248 recusas são sintaxe da nossa notação: valor com `( [ =` ou aspas sem aspas em volta (65), papel repetido (63), texto depois do frame (25), nome de relação faltando (24), `)` faltando (17), frame com mais de 500 caracteres (13).
 
+**Porta de entrada medida (11/12, `node --experimental-strip-types tools/a15-gate.ts`, `runs/a15-refused.json`):** 281 frames recusados na calibração, 256 deles de sintaxe (os outros 25 são recusas do contexto — nome que não escreve, `#n` que não existe, já existe). O leniente aceita **154 de 256 (60%)** e o sentido não muda em **nenhum**: palavra a palavra, os valores dos 154 são os que foram enviados (as etiquetas de papel contam uma vez quando papéis iguais são juntados numa lista). **PASSA**, como pedia o `goal.md` («aceitar a maioria sem mudar o sentido de nenhum»). Ficam recusados, e é certo: `expected a relation name` (24 — sem nome não há leitura única), `frame over 500 characters` (13 — é dividir, não remendar), `unclosed quotes` (3), e 51 dos 106 «valor com `( [ =` ou aspas». O pacote tem 281 linhas e o `goal.md` fala em 248: os 25 do contexto e 8 de sobra vêm da contagem por classe; o que decide é o que está aqui.
+
 **Como fica:** o parser aceita o que tem uma leitura só (põe as aspas no valor, junta papel repetido numa lista) e diz na resposta o que ajustou; continua recusando o que é ambíguo. Se o B15 entrar, vale para a gramática nova também.
 
 **Medido por:** um teste offline, sem modelo: reler os 248 frames recusados do `framepi-calls.jsonl` com o parser novo. Entra se aceitar a maioria sem mudar o sentido de nenhum.

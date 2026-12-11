@@ -11,6 +11,15 @@ that measures them is named, so they can be checked rather than believed.
   kana after it (勉強する/勉強しました). Before, an unspaced word was found only when all its pairs of letters were
   in the request, so a conjugated verb never matched. Nothing that matched before stops matching: the fuzz replays
   are identical (`npm test`), and Chinese, Thai and the spaced scripts take the old path untouched.
+- **A save reads what it was given.** The calibration refused 12% of the frames the model sent, and nearly all of
+  those were our own notation rather than anything ambiguous: a value with `( [ =` or quotes left unquoted, a role
+  written twice, text trailing after the frame, a `)` missing. `src/core/lenient.ts` repairs the text that has exactly
+  one reading — quotes the value, folds the repeated role into a list — and says what it did (`(read as saved except:
+  …)`), while the strict grammar in `frames.ts` stays the only thing that decides, so an ambiguous frame is still
+  refused with the same message. Measured offline against the 281 frames the calibration refused
+  (`node --experimental-strip-types tools/a15-gate.ts`): 154 of the 256 syntax refusals now parse, and none of them
+  changes meaning, word for word. What has no single reading stays refused: no relation name, over 500 characters,
+  unclosed quotes.
 - **framebench: the one memory test, in `bench/`.** 16 dimensions of memory, 235 questions per world plus tool tasks,
   in conversations that switch between two languages the way bilingual people write. The answers are computed by the
   same seeded generator that rendered the conversations, so there is no answer key to get wrong and no judge; a wrong
