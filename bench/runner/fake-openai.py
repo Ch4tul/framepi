@@ -30,6 +30,13 @@ def decide(req):
     if 'ANSWER:' in said and 'memory_search' in tools and not any('memory_search' in json.dumps(m.get('tool_calls') or '') for m in msgs):
         return dict(tool='memory_search', args=dict(q=' '.join(re.findall(r'[A-Z][a-z]{3,}|[\u0621-\u064a]{4,}', said)[:3]) or 'friend'))
     if last['role'] == 'tool':
+        # A question turn answers with a note id from the memory's own block. An empty memory hands
+        # over no block, so a run that opened the wrong memory cannot do this — which is what lets
+        # the smoke tell "same memory" from "empty memory". Day turns are left as they were.
+        if 'ANSWER:' in said:
+            note = re.search(r'(?m)^\s*#(\d+)\b', ' '.join(text(m) for m in msgs))
+            if note:
+                return dict(text='It is in the notes.\nANSWER: #' + note.group(1))
         return dict(text='Done.')
     k = max([i for i, m in enumerate(msgs) if m['role'] == 'assistant'] or [-1])
     parts = []
