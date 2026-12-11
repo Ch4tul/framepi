@@ -4,7 +4,7 @@
 //
 //   node --experimental-strip-types bench/runner/pi-run.ts --world RUN/world.json --out RUN/<label> --model provider/id
 //        [--system framepi|none|bm25|full] [--framepi PATH/to/extension.ts] [--transcript] [--thinking off|low|...]
-//        [--temperature 0] [--limit N]   (N probes per time point: a smoke run)
+//        [--temperature 0] [--limit N] [--only ids]   (N probes per time point; only the ids given)
 //
 // The systems differ only in memory; the agent, the model, the days and the questions are the same:
 //   framepi  the extension under test
@@ -65,6 +65,12 @@ const modelId = rest.join("/");
 const temperature = opt("temperature", "0");
 const thinking = opt("thinking", "off");
 const limit = Number(opt("limit", "0"));
+// --only id1,id2 (or --only @file with one id per line): ask only the questions that matter. The
+// G1 replay wants the questions the previous version stopped at the cap, and reaching them at the
+// end of a whole world costs hours of GPU for evidence that fits in one screen.
+const onlyList = opt("only", "");
+const only = onlyList ? new Set((onlyList.startsWith("@")
+  ? readFileSync(onlyList.slice(1), "utf8") : onlyList).split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)) : null;
 // a cap on tool calls per message: a model caught in a loop (the same call over and over, for hours) is stopped and
 // the loop recorded as what it is, a failure of that message. Counted, not timed, so the cut falls in the same place
 // on any machine under any load. Far above what a message needs: 99% of questions take a few calls.
@@ -203,6 +209,9 @@ function notes(prompt: string): string {
 // repository, nor find this world's names in any file it can read.
 const FP = join(out, "fp");
 const REPLAY = opt("replay");
+// A replay asks again on the memory a finished round left (§3.6): the memory lives under the `p:`
+// the round's workspace hashed to, and the replay gets a sandbox of its own. See FB_PROJECT below.
+let project: string = opt("project", "");
 if (REPLAY && !existsSync(join(out, "progress.json"))) {
   const src = resolve(REPLAY);
   const sp = existsSync(join(src, "progress.json")) ? JSON.parse(readFileSync(join(src, "progress.json"), "utf8")) : {};
@@ -230,6 +239,23 @@ const SB: string = existsSync(join(out, "sandbox.json")) ? JSON.parse(readFileSy
   : resolve(opt("sandbox", join("/srv/framebench", `${basename(dirname(out))}-${basename(out)}`)));
 const WS = join(SB, "ws");
 const SOCK = join(SB, "run", "tools.sock");
+// §3.6: the memory is keyed by the workspace the agent works in, and the extension reads that off
+// its cwd. A replay has a workspace of its own, so the runner names the project instead: FB_PROJECT,
+// which the extension takes over its cwd. Without it the replay opens an empty memory and answers
+// "I have no record of X" to every question — the most convincing wrong answer there is, because it
+// looks like a memory working. Recorded in meta.json, and a resume has to keep the one it started with.
+if (system === "framepi") {
+  if (!project) {
+    const wsOf = REPLAY ? join(JSON.parse(readFileSync(join(resolve(REPLAY), "sandbox.json"), "utf8")).dir as string, "ws") : WS;
+    const scope = await import(new URL(`file://${join(dirname(framepiPath), "scope.ts")}`).href);
+    project = scope.projectScope(wsOf);
+  }
+  if (existsSync(join(out, "meta.json"))) {
+    const was = JSON.parse(readFileSync(join(out, "meta.json"), "utf8")).project;
+    if (was !== project) console.error(`${out}: was started on project ${was}, now ${project} — the answers on disk are from a different memory`), process.exit(3);
+  }
+  process.env.FB_PROJECT = project;
+}
 const SHELL = join(out, "agent-shell.py");
 // framebench-2 worlds add code tasks: a source tree in the workspace and two more tools; older worlds run as before
 const V2 = Number((world.version || "framebench-1").split("-")[1] ?? 1) >= 2;
@@ -387,7 +413,7 @@ if (!model) {
 
 const meta = {
   bench: world.version, seed: world.seed, lang: world.lang, system, model: `${provider}/${modelId}`, thinking, temperature,
-  framepi: system === "framepi" ? framepiPath : null,
+  framepi: system === "framepi" ? framepiPath : null, project: project || null,
   replay: REPLAY ? resolve(REPLAY) : null,
   framepiVersion: system === "framepi" ? (() => {
     try {
@@ -623,6 +649,7 @@ async function ask(at: "mid" | "end"): Promise<void> {
   }
   const done = new Set<string>(jsonl<{ probe: string }>(join(out, "answers.jsonl")).map((r) => r.probe));
   let probes = world.probes.filter((p) => p.at === at && !done.has(p.id));
+  if (only) probes = probes.filter((p) => only.has(p.id));
   if (limit) probes = probes.slice(0, limit);
   memoryBefore = at === "mid" ? world.mid : world.sessions.length;
   for (const p of probes) {
