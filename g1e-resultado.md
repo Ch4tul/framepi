@@ -72,23 +72,23 @@ A `111-p` **não é** a 1.1.1 completa. Em `src/`, `v1.1.0..111-p` são quatro c
 
 Não tem a máquina do A13 no recall (linha de cobertura, conjunto fechado, datas), nem o A17, A18,
 A19, A20 — esses estão na `111-rc`/`111-rc2`. **E ainda assim marca 73%, o mesmo que a candidata
-com tudo** (+0,0 contra a r111r, intervalo dentro de ±2,9). As três armas do 1.1.1 — r111 (A13
-inteiro), r111r (revisada), r111p (sem A13, com as duas regras cortadas) — estão a ±0,6 umas das
-outras e todas 4,5 a 5,4 abaixo da etiqueta 1.1.0.
+com tudo** (+0,0 contra a r111r, intervalo dentro de ±2,9). Os três braços do 1.1.1 — r111 (A13
+inteiro), r111r (revisada), r111p (sem A13, com as duas regras cortadas) — estão a ±0,6 uns dos
+outros e todos 4,5 a 5,4 abaixo da etiqueta 1.1.0.
 
-Logo: **os 4,5 pontos não são o A13 e não são as funcionalidades do 1.1.1.** São o que as três
-armas têm todas em comum — o tronco depois da etiqueta 1.1.0. Os dois candidatos com comportamento
+Logo: **os 4,5 pontos não são o A13 e não são as funcionalidades do 1.1.1.** São o que os três
+braços têm todos em comum — o tronco depois da etiqueta 1.1.0. Os dois candidatos com comportamento
 são o **A9** e o **radical japonês**:
 
 - O A9 muda o que diz uma resposta de recall vazia. É coerente com I1 −21, com o `nothing.` a subir
   465→629 e com as buscas por data a subir 146→206: o modelo rebusca mais e abstém-se de outra
   maneira.
 - O radical japonês só pode morder no C-ar e no D-ja, que são justamente os dois mundos que mais
-  perderam nesta arma (−4 e −10; o A-en, que não tem morfologia, perdeu −3).
+  perderam neste braço (−4 e −10; o A-en, que não tem morfologia, perdeu −3).
 
 ## O que proponho medir a seguir (e não é o G1b)
 
-Bissect do tronco no mesmo replay, uma arma por commit retirado:
+Bissect do tronco no mesmo replay, um braço por commit retirado:
 
 1. `111-s` = `111-p` com o A9 (`930f387`) revertido. Se o I1 e as buscas por data voltarem, o A9 é
    a causa e sai da 1.1.1 com o resto do A13.

@@ -25,6 +25,11 @@ done
 #    replay precisa — o `src` é o que se mede; os testes vão com ele
 { git diff main..111-p -- src docs; echo; git diff main..111-p --stat -- bench; } > "$O/g1e-branch.diff" || err "git diff falhou"
 [ -s "$O/g1e-branch.diff" ] || err "g1e-branch.diff saiu vazio"
+# o que o braço comparado é, de facto: da etiqueta 1.1.0 até à 111-p, em src. São quatro commits
+# (radical japonês, helpers marcados, A9, parte 1 + A15) e é isto que o -4,5 aponta.
+{ git log --oneline v1.1.0..111-p -- src; echo; git diff v1.1.0..111-p -- src; } > "$O/g1e-vs110.diff" \
+  || err "git diff v1.1.0 falhou"
+[ -s "$O/g1e-vs110.diff" ] || err "g1e-vs110.diff saiu vazio"
 
 # 3. por mundo e por ronda: o que respondeu, como foi pontuado, e o que a ronda foi. O `project` do
 #    meta.json é o que diz se a ronda abriu a memória da rodada ou uma vazia — foi isso que deixou o
