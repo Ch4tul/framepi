@@ -20,6 +20,17 @@ err() { echo "$*" | tee -a "$O/erros.txt"; }
 for f in g1e-resultado.md g1e-memoria.md g1e-vs-r111r.md g1e-numeros.tsv g1e-check-runs.txt goal.md backlog-framepi.md; do
   [ -f "$f" ] && cp "$f" "$O/" || err "sem $f"
 done
+# goal.md é o que o revisor mandou; goal-atualizado.md é o mesmo no repositório, com a linha do G1e
+# fechada. O ruído do G1 vai dentro: é a margem que o critério usa, e sem ele o pacote não se lê.
+[ -f docs/GOAL-1.1.1.md ] && cp docs/GOAL-1.1.1.md "$O/goal-atualizado.md" || err "sem docs/GOAL-1.1.1.md"
+[ -f g1-ruido.md ] && cp g1-ruido.md "$O/g1-ruido.md" || err "sem g1-ruido.md"
+# como a corrida foi feita e o que o registo diz dela — o run partido de 10/12 está lá
+for f in runs/g1e-drive.sh runs/ESTADO.md bench/runner/g1e-pack.sh bench/runner/smoke.sh bench/runner/pi-run.ts; do
+  [ -f "$f" ] && cp "$f" "$O/$(basename "$f")" || err "sem $f"
+done
+for f in g1e-smoke.txt g1e-npm-test.txt; do
+  [ -f "$f" ] && cp "$f" "$O/" || err "sem $f (corre smoke.sh / npm test antes de empacotar)"
+done
 
 # 2. a candidata em código, contra a main: o texto que sai, o A15 que fica, e o FB_PROJECT que o
 #    replay precisa — o `src` é o que se mede; os testes vão com ele
@@ -47,6 +58,39 @@ for w in $W; do
   done
 done
 
+# 2b. a aterragem da mudança, contada nas sessões das perguntas. Sem isto o pacote não deixa
+# verificar o que o resultado diz: as sessões não vão no tar (são centenas de MB), e é nelas que
+# vivem as respostas do recall — `matches:`, `(all N com …)`, `nothing.`, as datas, o A15.
+echo "world	round	sessions	matches	all_with	nothing	dated	over_16000	read_as_saved" > "$O/g1e-landing.tsv"
+for w in $W; do
+  for r in $ROUNDS; do
+    d="runs/$w/$r/qsessions"
+    [ -d "$d" ] || continue
+    python3 - "$w" "$r" "$d" >> "$O/g1e-landing.tsv" <<'EOF'
+import glob, json, re, sys
+w, r, d = sys.argv[1], sys.argv[2], sys.argv[3]
+files = glob.glob(d + '/*.jsonl')
+pats = {
+    'matches': re.compile(r'matches:'),
+    'all_with': re.compile(r'\(all '),
+    'nothing': re.compile(r'nothing\.'),
+    'dated': re.compile(r'\((on|em|في|で) \d{4}-\d{2}-\d{2}'),
+    'read_as_saved': re.compile(r'read as saved except'),
+}
+counts = {k: 0 for k in pats}
+over = 0
+for f in files:
+    with open(f, encoding='utf-8') as fh:
+        for line in fh:
+            if len(line) > 16000:
+                over += 1
+            for k, p in pats.items():
+                counts[k] += len(p.findall(line))
+print(f"{w}\t{r}\t{len(files)}\t{counts['matches']}\t{counts['all_with']}\t{counts['nothing']}\t{counts['dated']}\t{over}\t{counts['read_as_saved']}")
+EOF
+  done
+done
+
 # 4. o aviso, por escrito: um replay sem `project` no meta.json abriu uma memória vazia
 python3 - "$O" $W <<'EOF' 2>>"$O/erros.txt"
 import csv, json, os, sys
@@ -54,8 +98,8 @@ out, worlds = sys.argv[1], sys.argv[2:]
 bad = []
 for w in worlds:
     seen = {}
-    for r in os.listdir(os.path.join(out, 'runs', w)) if os.path.isdir(os.path.join(out, 'runs', w)) else []:
-        p = os.path.join(out, 'runs', w, r, 'meta.json')
+    for r in os.listdir(os.path.join(out, w)) if os.path.isdir(os.path.join(out, w)) else []:
+        p = os.path.join(out, w, r, 'meta.json')
         if not os.path.exists(p): continue
         try: m = json.load(open(p, encoding='utf-8'))
         except ValueError: continue
@@ -66,7 +110,7 @@ with open(os.path.join(out, 'g1e-projectos.tsv'), 'w', encoding='utf-8') as f:
     f.write('world\tround\tproject\n')
     for w in worlds:
         for r in ('framepi-r110', 'framepi-r111', 'framepi-r111r', 'framepi-r111p'):
-            p = os.path.join(out, 'runs', w, r, 'meta.json')
+            p = os.path.join(out, w, r, 'meta.json')
             if os.path.exists(p):
                 f.write(f"{w}\t{r}\t{json.load(open(p, encoding='utf-8')).get('project')}\n")
 if bad:
