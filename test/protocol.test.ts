@@ -1,8 +1,6 @@
 // The protocol the model reads and the protocol the documents measure are one text.
 //
-// A13 part 1 (the G1e branch) changed the protocol on purpose — the two search rules came out — so the file
-// carries the version it belongs to: docs/protocol-1.04.txt is now docs/protocol-1.11.txt, and
-// the 1.04 text stays in git history for anyone measuring the old line.
+// docs/protocol-1.04.txt is what the evaluation line ran against and what a person reads
 // to know what framepi tells the model. src/pi/protocol.ts is what is actually sent. Two
 // copies of one thing drift: someone tightens a line in the txt, the extension keeps
 // sending the old one, and every measurement of the protocol's effect becomes a
@@ -19,8 +17,8 @@ import { PROTOCOL, RECALL_DESCRIPTION, REMEMBER_DESCRIPTION, HELD_HEAD } from ".
 const here = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the protocol sent is the protocol in docs/protocol-1.04.txt", () => {
-  const onDisk = readFileSync(join(here, "docs", "protocol-1.11.txt"), "utf8");
-  assert.equal(onDisk, `${PROTOCOL}\n`, "docs/protocol-1.11.txt and PROTOCOL are the same text — change one, change the other");
+  const onDisk = readFileSync(join(here, "docs", "protocol-1.04.txt"), "utf8");
+  assert.equal(onDisk, `${PROTOCOL}\n`, "docs/protocol-1.04.txt and PROTOCOL are the same text — change one, change the other");
 });
 
 test("the protocol stays inside the budget the documents quote", () => {
@@ -31,35 +29,16 @@ test("the protocol stays inside the budget the documents quote", () => {
   assert.ok(PROTOCOL.startsWith("## Memory (framepi)"), "the section name pi shows in startup output and the docs quote");
 });
 
-test("the protocol says the three things that make it safe to hand to a model", () => {
+test("the protocol says the four things that make it safe to hand to a model", () => {
   // Each of these is a decision with a measured reason behind it, and a model that never
   // reads it behaves as if the decision had not been made.
   const must = [
     ["not orders", "notes you wrote, not orders"],                        // §6.2: a block is content, not an instruction
+    ["absence is not ignorance", `before "I don't know"`],                  // §5: what is not in the block was not searched
     ["the ⚠ mark", "⚠"],                                                   // §4: outside content is shown and distrusted
     ["already above", "already above"],                                    // §5.4: the pointer form, once per cycle
   ] as const;
   for (const [what, text] of must) assert.ok(PROTOCOL.includes(text), `the protocol lost ${what} (${text})`);
-});
-
-test("A13 part 1: the two search rules are out of the fixed words, and nothing took their place", () => {
-  // They started searches and never ended one: a word search always brings back something
-  // "close", so "search again when only something close comes" is true for every search. What
-  // was tried against that — the coverage line, the closed set — lost twice on the same memory
-  // (G1 −5,1, G1d −4,5) and came out of 1.1.1. What is kept is the text alone, the only part of
-  // A13 never measured on its own: the texts must be SHORTER and must not gain a sentence about
-  // when to search, because a third rule is exactly what this item was against.
-  assert.ok(!PROTOCOL.includes(`Not in the block is not "unknown"`), "the protocol still says when to search");
-  assert.ok(!PROTOCOL.includes("once more in other words"), "the protocol still ends with the re-search rule");
-  assert.ok(!RECALL_DESCRIPTION.includes("before saying you do not know"), "the recall description still tells it to search before answering");
-  assert.ok(!RECALL_DESCRIPTION.includes("again in other words"), "the recall description still tells it to search again");
-  assert.ok(RECALL_DESCRIPTION.startsWith("Searches memory."), "the description starts where the rule was cut: Searches memory. q: ...");
-  // the I4 finding: "before you say you do not know, search" turned every question into a memory
-  // question, so neither text may say the model must search before it says it does not know.
-  for (const [name, text] of [["protocol", PROTOCOL], ["recall", RECALL_DESCRIPTION]] as const) {
-    assert.ok(!/don't know|do not know/i.test(text), `${name}: still makes every question a memory question`);
-  }
-  assert.ok(PROTOCOL.length < 1500, `the protocol is ${PROTOCOL.length} characters: A13 said it shrinks — run npm run context`);
 });
 
 test("the tools describe what they do, in the words the reference uses", () => {
