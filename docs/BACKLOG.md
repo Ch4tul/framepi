@@ -1,8 +1,8 @@
 # framepi — backlog
 
-Base: `main` em `930f387` (A8 e A9 já no `main`, como Unreleased 1.1.1), npm `1.1.0`. Sugestão: commitar como `docs/BACKLOG.md` e manter vivo (item feito sai daqui e vai para o CHANGELOG).
+Base: `111-q` em `90ccc56` (a main + A15 + `FB_PROJECT` + a checagem da memória no runner, **com as duas regras de busca intactas**), npm `1.1.0`. Sugestão: commitar como `docs/BACKLOG.md` e manter vivo (item feito sai daqui e vai para o CHANGELOG).
 
-**Próximo passo:** os testes G1 (replay das perguntas com o A13) e G2 (portão do B15) do `goal.md`; com eles, a spec da 1.1.1.
+**Próximo passo:** o **G1f** (a base `111-q` no replay dos 4 mundos, ~3,5 h); em paralelo, só em CPU, o **G4** (B3 + B22) e o **G5a** (B21). Depois o G2b e o G2c (minutos) e o **G1c** (B1+B2), que comparam contra o `r111q`. O A13 e a parte 1 saíram da 1.1.1: medidos no G1 (−5,1), no G1d (−4,5) e no G1e (−4,5).
 
 **Calibração 1.1.0** (framebench-1, 4 mundos): framepi 71%, bm25 68%, full 78%, sem memória 12%. Ganha do sem memória por +59; empata com o bm25 (+3; 95%: −1,5 … +8) gastando 2,5× mais tokens por pergunta; perde do full por 7 (F2 e F3). A maior perda é a espiral de busca (A13): 13% das perguntas batem no teto. Detalhes no `goal.md`.
 
@@ -237,6 +237,17 @@ Não entra nenhum texto novo; só sai repetição. É o comportamento que o mode
 
 ### A13 — Evidência no lugar das regras de busca
 
+**Fora da 1.1.1, inteiro — e a causa da queda era a parte 1.** Medido três vezes no mesmo replay
+(235 perguntas × 4 mundos, a mesma memória da calibração): G1 −5,1 (−8,2 … −1,9), G1d com a revisão
+−4,5 (−7,7 … −1,1), G1e com a parte 1 sozinha −4,5 (−7,6 … −1,2). Os três braços ficam a ±0,6 uns dos
+outros, e a check do texto fixo diz porquê — `Not in the block` aparece 1 vez na 1.1.0 e na main e
+**0 vezes** na `111-rc`, na `111-rc2` e na `111-p`: as duas frases de busca saíram nos três. O resto
+do tronco não explica (o A9 disparou 4 vezes em 940; o radical japonês só age em japonês e o A-en, o
+B-pt e o C-ar também caíram). Então **a regra não começava a espiral, terminava-a**: «uma vez mais
+com outras palavras, e então «não sei»» é o que fecha a busca de uma pergunta sem resposta. Itens 2 a
+6 (cobertura, conjunto fechado, datas, dicas fora do recall) saem com o resto; o texto do item 1
+**não sai**: as duas frases ficam no PROTOCOL e na descrição do recall como na 1.1.0, e o B1+B2 não
+as pode cortar. O que se prova a seguir é a base sem elas: `111-q` (main + A15) no G1f.
 **A causa.** O protocolo tem regras que começam buscas e nenhuma que termina:
 - no PROTOCOL: `Not in the block is not "unknown": before "I don't know" or answering from a near match, framepi_recall; nothing: once more in other words.`
 - na descrição do recall: `before saying you do not know, and when a block brings only something close; found nothing: again in other words`.
@@ -248,7 +259,7 @@ Uma busca por palavras sempre devolve algo "perto" (o ranking por relevância se
 Um contador de buscas (a 8ª busca avisa) ou uma frase sobre conhecimento geral seriam uma regra em cima de outra regra. A correção é tirar as regras e mostrar a evidência que elas tentavam substituir: o que existe na memória sobre cada coisa da pergunta.
 
 **Como fica:**
-1. **Saem as regras de busca.** Do PROTOCOL sai a frase `Not in the block is not "unknown": ...`; da descrição do recall sai `— before saying you do not know, ... (synonyms, the kind of thing)`, e ela começa em `Searches memory. q: ...`. O texto fixo encolhe.
+1. ~~**Saem as regras de busca.**~~ **Fora, e foi a parte que doeu.** Medido no G1e: tirar as duas frases custa −4,5 (−7,6 … −1,2) — I1 −21, `nothing.` 465 → 629, cortadas 112 → 162. As duas frases ficam como na 1.1.0: no PROTOCOL, `Not in the block is not "unknown": … nothing: once more in other words.`, e na descrição do recall, `— before saying you do not know, … (synonyms, the kind of thing)`. O risco previsto abaixo (dizer UNKNOWN cedo demais) não é o que aconteceu: sem a frase, o modelo é que não para de buscar.
 2. **Cobertura na primeira linha** de toda busca por palavras e do bloco de cada pedido, no formato de buscador: `matches: Klometh 9 · Natal 2 · Casa Velmar 3 · all 1 · shown 5 of 12`. Cada palavra da busca (ou do pedido, no bloco) com quantas notas ativas a têm, contando as formas que o casamento já aceita; `all` = notas com todas elas; `shown K of N` = quantas aparecem abaixo, de quantas têm alguma. Palavra sem nota aparece com 0. É o A10 fechado.
 3. **Conjunto fechado:** uma busca que é só um nome conhecido (um valor de papel) ou só um nome de relação traz todas as notas ativas dele, das mais antigas para as mais novas, até 30; passando disso, a cobertura diz `shown 30 of 41` e `when`/`as_of` estreitam. Contar e listar deixa de ser enumerar com `#n`.
 4. **A data de cada nota** nos resultados do recall: `[noted 2026-06-30]`, o dia em que foi salva (o log já sabe). Hoje só sai `[seen AAAA-MM]` em nota velha. Ordem de episódios passa a ter base mesmo sem `when` escrito pelo modelo. Só no recall, não no bloco.
@@ -357,7 +368,7 @@ Rodar com o modelo local, que é o teste que importa, e com Haiku/Sonnet quando 
 
 **Resultado do G2 (portão):** a leitura em Python não ganha e custa mais; a escrita ganha de longe. A escrita sobe como A17 (`f12 = ...`, `del f12`); o resto desta seção fica como registro.
 
-**Com o A13:** o texto pronto abaixo já está sem a regra de busca ("Not in the block is not unknown ..."), que o A13 tira; a cobertura e a data do A13 viram comentários (tabela abaixo). Se o B15 entrar, ele vem depois do A13 e não traz a regra de volta.
+**Com o A13 cancelado:** o texto pronto abaixo **tem de trazer de volta** a regra de busca ("Not in the block is not unknown ...") — o G1e mediu que tirá-la custa 4,5 pontos, e o B1+B2 não a pode cortar. A cobertura e a data do A13 não existem, por isso a tabela dos comentários fica como registro.
 
 **A ideia.** De tudo o que é estruturado, código é o que o modelo escreve com mais fluência e menos erro. O CodeAct (ICML 2024) mediu isso: agentes agindo por código acertaram mais que agentes chamando ferramentas por JSON, em vários modelos. Os frames do framepi já são quase Python: `went(who=Ana, to=concert)` é uma chamada com argumentos nomeados. Então vale ir até o fim: a memória vira Python, e o modelo usa o que já sabe em vez de aprender uma notação nossa.
 
