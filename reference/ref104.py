@@ -6,7 +6,7 @@ import sqlite3, hashlib, re, unicodedata, math, datetime
 C = dict(facts=5, rules=2, perCall=8, perRun=24, frameChars=500, nesting=6, treeLevels=8,
          viewChars=900, viewLevels=3, searchChars=3000, searchLevels=6, searchLimit=12, focusTerms=30, terms=20,
          commonMin=50, commonFrac=0.1, candidates=50, editedMax=30, duplicatesMax=3, similar=0.5, triggerHits=2,
-         staleDays=90, near=2, exampleLimit=20, sentenceWords=12, aboveMax=3, focusTokens=200, endChars=600, evidence=4, specificPer=300, sameStart=4, endingsPer=1000, beginningsShare=0.5, beginningsMin=5, kanaPairs=2, relearn=1.1)
+         staleDays=90, near=2, exampleLimit=20, sentenceWords=12, aboveMax=3, focusTokens=200, endChars=600, evidence=4, specificPer=300, sameStart=4, endingsPer=1000, beginningsShare=0.5, beginningsMin=5, relearn=1.1)
 DAY = 86400000
 VERSION = 2                # 1.01b: the contexts table (a file of version 1 is migrated on open)
 
@@ -111,67 +111,26 @@ def learn_affixes(words):
         a = alphabet((x or y)[0]); bb[a] = max(bb.get(a, C['beginningsMin']), C['beginningsShare'] * n)
     for w in W: by.setdefault(alphabet(w[-1]), []).append(w[::-1])     # words that share an end share its alphabet
     for a, ws in by.items(): B.update(pair_counts(ws, bb.get(a, C['beginningsMin'])))
-    return E, eb, B, bb, learn_kana(words)
-def hira(c): return '\u3041' <= c <= '\u309f'
-def learn_kana(words):
-    """Japanese conjugates in the kana after a kanji stem (書く/書いた, 見る/見た, 飲む/飲んだ). The memory's pairs of letters already
-    hold a kanji with the kana that came after it; two kana seen after the same kanji, after C['kanaPairs'] kanji or more, are a
-    conjugation; on one, chance (生き/生ま). Counted by kanji, as endings are by stem."""
-    after, J = {}, {}
-    for w in words:
-        u = units(w)
-        if len(u) == 2 and unspaced(u[0][0]) and not hira(u[0]) and hira(u[1]): after.setdefault(u[0], set()).add(u[1])   # a unit can carry marks
-    for ks in after.values():
-        ks = sorted(ks)
-        for i, x in enumerate(ks):
-            for y in ks[i + 1:]: J[(x, y)] = J.get((x, y), 0) + 1
-    return J
-COLD = ({}, 2, {}, {}, {})                                              # a memory that has learned nothing
+    return E, eb, B, bb
+COLD = ({}, 2, {}, {})                                                  # a memory that has learned nothing
 def same_word(a, b, known=COLD):
     """the same word in another form, in any language: equal; or, with no digit, a common start of 4+ letters whose pair of endings the memory
     knows (2 fewer if the start is 2/3 of the longer word, so a new memory already links test/tests, falha/falhou, migrate/migrated); or a
     common end of 4+ letters whose pair of beginnings it knows (§3.4)."""
     if a == b: return True
     if unspaced(a[0]) or unspaced(b[0]) or has_digit(a) or has_digit(b): return False
-    E, eb, B, bb = known[:4]; n = common_start(a, b)
+    E, eb, B, bb = known; n = common_start(a, b)
     if n >= C['sameStart'] and E.get(endings(a, b), 0) >= eb - (2 if 3 * n >= 2 * max(len(a), len(b)) else 0): return True
     return common_start(a[::-1], b[::-1]) >= C['sameStart'] and B.get(endings(a[::-1], b[::-1]), 0) >= bb.get(alphabet(a[-1]), C['beginningsMin'])
-def kana_hit(g, P, after, J):
-    """Japanese: a word of kanji (or katakana) and the kana after them is found when, in each of its pieces (寿司を食べる: 寿司を, 食べる),
-    the pairs of the stem are there and its last kanji is followed by a kana that conjugates from the word's own: the same one, a pair the
-    memory learned (learn_kana), or any when the stem has two kanji or more, too specific to be another word. No list of the language."""
-    u, segs = units(g), [[]]
-    for i, c in enumerate(u):
-        if i and hira(u[i - 1]) and not hira(c): segs.append([])
-        segs[-1].append(c)
-    for seg in segs:
-        k = 0
-        while k < len(seg) and not hira(seg[k]): k += 1
-        stem, tail = seg[:k], seg[k:]
-        if not stem or not tail:                                       # all kana, or no kana: its pairs, as any unspaced word
-            if not (all(p in P for p in pairs(''.join(seg))) if len(seg) > 1 else any(seg[0] in r for r in P)): return False
-            continue
-        if len(stem) > 1 and not all(p in P for p in pairs(''.join(stem))): return False
-        if not any(h == tail[0] or len(stem) > 1 or J.get(tuple(sorted((h, tail[0]))), 0) >= C['kanaPairs'] for h in after.get(stem[-1], ())):
-            return False
-    return True
 def word_hits(G, R, known=COLD):
     """the words of G that are the same word as some word of R; a word of an unspaced script is found when all its pairs are in R (or,
-    of one letter, inside a word of R), and a Japanese one also by its stem (kana_hit). G may be large (every trigger word of the file):
-    it is bucketed by its first and last 4 letters once."""
-    R = set(R); S = C['sameStart']; start, end, out, P, after = {}, {}, set(), None, None
+    of one letter, inside a word of R). G may be large (every trigger word of the file): it is bucketed by its first and last 4 letters once."""
+    R = set(R); S = C['sameStart']; start, end, out, P = {}, {}, set(), None
     for g in G:
         if g in R: out.add(g)
         elif unspaced(g[0]):
             if P is None: P = R | {p for r in R if unspaced(r[0]) for p in pairs(r)}
             if all(p in P for p in pairs(g)) if len(units(g)) > 1 else any(g in r for r in R): out.add(g)
-            elif any(hira(c) for c in g) and any(not hira(c) for c in g):
-                if after is None:
-                    after = {}
-                    for p in P:
-                        v = units(p)
-                        if len(v) == 2 and unspaced(v[0][0]) and not hira(v[0]) and hira(v[1]): after.setdefault(v[0], set()).add(v[1])
-                if kana_hit(g, P, after, known[4]): out.add(g)
         else: start.setdefault(g[:S], []).append(g); end.setdefault(g[-S:], []).append(g)
     for r in R:
         for g in start.get(r[:S], []) + end.get(r[-S:], []):

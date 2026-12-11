@@ -30,7 +30,7 @@ const cmpCell = (x: Cell, y: Cell): number => {
   const sy = String(y);
   return sx === sy ? 0 : sx < sy ? -1 : 1;
 };
-const isKnown = (x: unknown): x is Known => Array.isArray(x) && x.length === 5 && x[0] instanceof Map;
+const isKnown = (x: unknown): x is Known => Array.isArray(x) && x.length === 4 && x[0] instanceof Map;
 
 const cmp = (a: Cell[], b: Cell[]): number => {
   for (let k = 0; k < a.length; k++) {

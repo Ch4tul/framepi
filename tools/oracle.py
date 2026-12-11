@@ -403,15 +403,6 @@ WORD_HITS = [
     {"G": ["slow", "lag"], "R": []},
 ]
 
-# Japanese conjugates in the kana after a kanji stem (§3.4): a memory that wrote these sentences learned which kana alternate
-# after the same kanji; the cases are trigger words against the tokens of a request
-JA_VOCAB = ("手紙を書いた 本を書く 話を聞いた 音楽を聞く 映画を見た 映画を見る 友達が来た 友達が来る 駅まで歩く 駅まで歩いた "
-            "ご飯を食べた 寿司を食べる 水を飲んだ 水を飲む 本を読んだ 本を読む")
-JA_HITS = [("食べる", "昨日寿司を食べた"), ("書く", "手紙を書いた"), ("見る", "映画を見た"), ("飲む", "ビールを飲んだ"),
-           ("勉強する", "日本語を勉強しました"), ("寿司を食べる", "昨日寿司を食べた"), ("書く", "書類を出した"),
-           ("生きる", "子供が生まれた"), ("食べる", "食堂に行く"), ("高い", "値段が高かった"), ("パソコンを使う", "パソコンを使った"),
-           ("この本を読む", "この本を読んだ"), ("市場価格", "一個市場価格の")]
-
 
 def index_fixture():
     m = R.Memory(":memory:")
@@ -421,7 +412,7 @@ def index_fixture():
         ledger_apply(m, st)
     m.run = R.Run(project="p:aaaa", session="S1", now=104 * R.DAY)
     kn = m.known()
-    E, eb, B, bb, J = kn
+    E, eb, B, bb = kn
     pairs = [("tests", "testing"), ("test", "tests"), ("migrate", "migrated"), ("migrate", "migration"),
              ("falha", "falhou"), ("closed", "closing"), ("close", "closed"), ("folder", "folders"),
              ("slow", "slug"), ("schema", "schemes"), ("ok", "ok"), ("a1", "a2")]
@@ -432,9 +423,6 @@ def index_fixture():
                     "eb": eb,
                     "B": [[list(k), v] for k, v in sorted(B.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[1]))],
                     "bb": [[k, v] for k, v in sorted(bb.items())]},
-        "kana": (lambda kj: {"vocab": JA_VOCAB, "J": [[list(k), v] for k, v in sorted(kj[4].items())],
-                             "hits": [{"G": g, "R": R.tokens(r), "known": sorted(R.word_hits([g], R.tokens(r), kj)),
-                                       "cold": sorted(R.word_hits([g], R.tokens(r)))} for g, r in JA_HITS]})(R.learn_affixes(R.tokens(JA_VOCAB, 500))),
         "sameWord": [[a, b, R.same_word(a, b, kn), R.same_word(a, b)] for a, b in pairs],
         "cases": [],
         "near": [],
