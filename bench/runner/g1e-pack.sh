@@ -32,7 +32,10 @@ done
 for w in $W; do
   R=(); for r in $ROUNDS; do [ -d "runs/$w/$r" ] && R+=("runs/$w/$r"); done
   [ "${#R[@]}" -gt 0 ] || continue
-  python3 -m framebench score --world "runs/$w/world.json" "${R[@]}" >/dev/null 2>>"$O/erros.txt" || err "score falhou: $w"
+  # o overall por mundo (média das dimensões, grupo-estrito) é o que o resultado cita na tabela
+  echo "# a ordem dos blocos é esta: $ROUNDS" > "$O/score-$w.txt"
+  python3 -m framebench score --world "runs/$w/world.json" "${R[@]}" >> "$O/score-$w.txt" 2>>"$O/erros.txt" \
+    || err "score falhou: $w"
   for d in "${R[@]}"; do
     mkdir -p "$O/${d#runs/}"
     for f in meta.json answers.jsonl scores.jsonl; do [ -f "$d/$f" ] && cp "$d/$f" "$O/${d#runs/}/"; done

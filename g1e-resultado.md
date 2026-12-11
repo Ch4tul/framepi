@@ -1,0 +1,101 @@
+# G1e — a parte 1 do A13 sozinha (`111-p` = `main` + `da13668` + A15)
+
+Corrida 2026-12-11, **01:34:46 → 05:33:58 UTC** (3 h 59, `runs/g1e-drive.sh`), um llama.cpp
+(`--parallel 1`), `avalon/qwen3.8-flash-next-avalon` atrás do `runs/nothink-proxy.py` (18081),
+temperatura 0. São **replays**: `--replay runs/<mundo>/framepi` refaz as 235 perguntas do meio e do
+fim sobre a memória da calibração, sem viver os dias. **940 respostas** (235 × 4 mundos).
+
+A corrida anterior (09:xx de 10/12) foi apagada e não conta: o `pi-run.ts` da main não nomeava a
+memória (`FB_PROJECT`), o replay abriu uma memória vazia e marcou −59. Verificado nesta:
+`meta.json` de cada mundo traz `project` (`p:bf3ec6c0…`, `p:41f87247…`, `p:0e253496…`,
+`p:96122a43…`), igual ao do r110. A check que apanha isto está na smoke (`1e4231e`), e o runner com
+ela foi levado para a `111-p` no `b7deddc`. `check-runs`: turnos 195/194/196/197, `cut_lines=0`,
+`sessions_with_reasoning=0/259`, nenhum `cannot resume`.
+
+## O que decide (`g1e-memoria.md`, 784 grupos, os 4 mundos juntos)
+
+> framepi-r110 → framepi-r111p: Overall 72% → 67%: **−4,5 pontos (95%: −7,6 … −1,2) → FAIL**
+
+O critério do G1e (`docs/GOAL-1.1.1.md:70`): o intervalo de 95% passa por zero ou fica acima; um
+empate basta. **Não passa** — está inteiro abaixo de zero, e é o mesmo número do G1d.
+Contra a candidata revisada (`g1e-vs-r111r.md`, r111r × r111p): **+0,0 (95% −2,9 … +2,9) → PASS**.
+
+| mundo | 1.1.0 (r110) | 1.1.1 com o A13 (r111) | 1.1.1 revisada (r111r) | **main + parte 1 + A15 (r111p)** | r110 → r111p |
+|---|--:|--:|--:|--:|--:|
+| A-en | 78% | 79% | 74% | **75%** | −3 |
+| B-pt | 72% | 65% | 69% | **70%** | −2 |
+| C-ar | 67% | 58% | 64% | **63%** | −4 |
+| D-ja | 71% | 64% | 62% | **61%** | −10 |
+
+(Percentagens do `framebench score --world`, média das dimensões, grupo-estrito — os mesmos
+números do G1 para a r110/r111/r111r. Estão no pacote em `score-<mundo>.txt`, por esta ordem.)
+
+## As dimensões (r110 → r111p)
+
+Cairam: **I1 abstenção −21** (64→43), **M4 −17**, **F3 multi-hop −13**, **F2 actualizações −11**,
+**I4 interferência −9**, A2 −8, F4 −7. Subiram: F1 +4, T2 +5, I2 +5, M3 +6. **Nenhuma dimensão é
+pior com p de Holm < 0,05** (o mais baixo é F2 com 0,06), e nenhuma sobe com p < 0,05. O veredicto
+vem todo do geral.
+
+## A aterragem da mudança — o texto saiu, o giro não
+
+`g1e-numeros.tsv` e a contagem nas sessões das perguntas (`runs/<mundo>/<ronda>/qsessions`):
+
+| | r110 | r111 | r111r | **r111p** |
+|---|--:|--:|--:|--:|
+| linhas `matches:` | 0 | 4517 | 0 | **0** |
+| respostas `(all N com …)` | 0 | 0 | 952 | **0** |
+| respostas `nothing.` | 465 | 442 | 567 | **629** |
+| perguntas que procuram com `when`/`as_of` | 146 | 231 | 193 | **206** |
+| chamadas por pergunta | 5,3 | 6,5 | 6,0 | **6,3** |
+| respostas cortadas pelo teto | 112 | 160 | 160 | **162** |
+| `FALSE_UNKNOWN` | 22 | 36 | 34 | **26** |
+
+As duas regras saíram do texto e vê-se: zero `matches:`, zero `(all `. O efeito é **mais giro**,
+não menos — chamadas por pergunta a subir face à r111r, `nothing.` +62, perguntas com data +13,
+cortadas 162. O `FALSE_UNKNOWN` aproxima-se da 1.1.0 (26 contra 22) mas as cortadas não descem.
+
+O **A15 quase não foi exercido**, como o `goal.md` dizia: `read as saved except` aparece **4 vezes
+nas 940 respostas** (0 A-en, 0 B-pt, 1 C-ar, 3 D-ja) e nenhuma mensagem passou os 16 000
+caracteres. Quem mede o A15 é o G3.
+
+## O que isto fecha — e o que abre
+
+A `111-p` **não é** a 1.1.1 completa. Em `src/`, `v1.1.0..111-p` são quatro commits:
+
+| commit | o que faz |
+|---|---|
+| `171874c` | japonês: verbo conjugado acha a regra (radical kanji + kana) — `learn.ts` +84 |
+| `dbce79b` | três helpers marcados como o que são, para os testes |
+| `930f387` | **A9**: uma busca que não achou nada, refeita, diz isso — `recall.ts` +22 |
+| `da13668` | a parte 1 (−140 caracteres no PROTOCOL, −145 na descrição do recall) + **A15** (`lenient.ts` +209) |
+
+Não tem a máquina do A13 no recall (linha de cobertura, conjunto fechado, datas), nem o A17, A18,
+A19, A20 — esses estão na `111-rc`/`111-rc2`. **E ainda assim marca 73%, o mesmo que a candidata
+com tudo** (+0,0 contra a r111r, intervalo dentro de ±2,9). As três armas do 1.1.1 — r111 (A13
+inteiro), r111r (revisada), r111p (sem A13, com as duas regras cortadas) — estão a ±0,6 umas das
+outras e todas 4,5 a 5,4 abaixo da etiqueta 1.1.0.
+
+Logo: **os 4,5 pontos não são o A13 e não são as funcionalidades do 1.1.1.** São o que as três
+armas têm todas em comum — o tronco depois da etiqueta 1.1.0. Os dois candidatos com comportamento
+são o **A9** e o **radical japonês**:
+
+- O A9 muda o que diz uma resposta de recall vazia. É coerente com I1 −21, com o `nothing.` a subir
+  465→629 e com as buscas por data a subir 146→206: o modelo rebusca mais e abstém-se de outra
+  maneira.
+- O radical japonês só pode morder no C-ar e no D-ja, que são justamente os dois mundos que mais
+  perderam nesta arma (−4 e −10; o A-en, que não tem morfologia, perdeu −3).
+
+## O que proponho medir a seguir (e não é o G1b)
+
+Bissect do tronco no mesmo replay, uma arma por commit retirado:
+
+1. `111-s` = `111-p` com o A9 (`930f387`) revertido. Se o I1 e as buscas por data voltarem, o A9 é
+   a causa e sai da 1.1.1 com o resto do A13.
+2. `111-u` = `111-p` com o radical (`171874c`) revertido. Se o D-ja voltar aos 71%, o radical é a
+   causa de parte da queda.
+
+Cada uma é ~4 h nos 4 mundos; para uma primeira passada barata dá fazer só o mundo suspeito (D-ja
+para o radical, A-en para o A9, ~1 h cada), mas isso só diz "o suspeito mexeu", não dá veredicto de
+lançamento. **Não lanzo a 1.1.1 enquanto o geral não passar por zero contra a 1.1.0**, e é isso que
+a linha 33 do `goal.md` diz do A13: ele sai, mas a queda continua por explicar.
