@@ -49,7 +49,7 @@ Média das dimensões, grupos estritos, 4 mundos:
 
 | item | tipo | teste | onde está | decide |
 |---|---|---|---|---|
-| A15 (save tolerante) | principal | já na branch; o G3 mede as recusas caindo | **implementado** (`111-rc2`; vai no `111-q`, base do G1f) | G3 |
+| A15 (save tolerante) | principal | porta offline ✓ (`tools/a15-gate.ts`): aceita 154 das 256 recusas de sintaxe da calibração (60%) sem mudar o sentido de nenhuma; as que continuam recusadas têm razão (sem relação 24, acima de 500 caracteres 13, aspas abertas 3). O G3 mede as recusas caindo | **implementado e passou na porta** (`111-q`) | G3 |
 | A13 parte 1 (tirar as 2 regras de busca) | ~~principal se empatar~~ | **G1e: −4,5, FAIL** | **fora: as duas regras ficam** | — |
 | A17 (escrever como código) | principal | G2 ✓ (escrita 42 → 65) e **G2b** | G2b com a IA | ≥ 60 de 80 certas, ≤ 5 duplicatas |
 | A16 (save mostra a vizinhança) | principal | **G2c**, depois a árvore no G3 | G2c com a IA | 2ª volta corrige mais; a árvore melhora no G3 |
@@ -57,16 +57,16 @@ Média das dimensões, grupos estritos, 4 mundos:
 | A7, A12 | engenharia | testes unitários | na implementação | — |
 | B4 (podar o `branch`) | decisão | — (8 usos em 4 mundos) | na spec | — |
 | B1+B2 (dieta) | opcional | **G1c** | **falta eu escrever os textos** | nenhuma dimensão pior |
-| B3 (morfologia) | opcional | **G4** (offline) | com a IA | a nota volta mais, nenhuma perde |
-| B22 (identificador inteiro) | opcional | **G4**, na mesma passada | com a IA | idem |
-| B21 (identificadores esquecidos) | opcional | **G5a** (offline) → G5b (1 mundo vivido) | G5a novo, prompt agora | G5a mostra espaço → G5b |
+| B3 (morfologia) | opcional | **G4** (offline) | eu preparo, ou rodo aqui (tenho as memórias finais e os mundos) | a nota volta mais, nenhuma perde |
+| B22 (identificador inteiro) | opcional | **G4**, na mesma passada | junto com o G4 | idem |
+| B21 (identificadores esquecidos) | opcional | **G5a ✓: 0 de 940 perguntas cobram identificador esquecido** | **fica opcional, para o uso real; o G5b não roda e o framebench-2 não muda** | — |
 | B18 (conversa no índice) | opcional | **G1b** (replay) | falta implementar | F2, F3 e A2 sobem; fora do ruído (≥ 4 pontos) ou o G3 decide |
 
 ## 4b. Ordem: o mínimo de tempo sem perder precisão
 
 A GPU é o gargalo, com um slot só. Então os testes que rodam sem modelo vão em paralelo com ela, e tudo o que não depende da 1.1.1 roda enquanto eu escrevo a spec e a IA implementa.
 
-1. **Agora, na GPU:** o G1f (o G1e deu FAIL; a parte 1 saiu).
+1. **Agora, na GPU:** o G1g (o r110 de novo no C-ar e no D-ja, ~2 h). O G1e e o G1f deram FAIL; a parte 1 vale ~1 ponto e fica, e a queda que sobra (−3,4) precisa do G1g para saber se é real.
 2. **Agora, só CPU, em paralelo:** o G4 (B3 + B22) e o G5a (B21), numa passada só.
 3. **Agora, eu:** os textos do B1+B2, que o G1c precisa.
 4. **Logo depois do G1e, na GPU:**
@@ -83,7 +83,6 @@ A GPU é o gargalo, com um slot só. Então os testes que rodam sem modelo vão 
    - o full em 1 mundo.
 7. **Entre essas rodadas, quando ficarem prontos:**
    - o G1b, se o B18 for implementado a tempo; senão o B18 vai para a 1.1.2;
-   - o G5b, se o G5a mostrar espaço.
 8. **Com a 1.1.1 pronta:** a 1.1.1 nos 10 mundos (~1 dia), o compare, a árvore e o release.
 
 **O que isso economiza:** os braços de base do G3 saem do caminho crítico (~1,5 dia), e os testes offline e os minutos de G2b/G2c não esperam fila. **O que não se corta:**
@@ -135,6 +134,39 @@ A main (o A9 e o radical japonês) mais o A15, com as duas regras intactas: `fra
 
 Isso substitui os dois bissects que a IA propôs (~8 h) por uma corrida de ~3,5 h, que de quebra dá a base que o G1c e o G1b precisam.
 
+**Resultado (11/12): FAIL, e a leitura do G1e estava errada.**
+- r110 → `r111q`: 72% → 68%, **−3,4 (95% −6,4 … −0,3)**.
+- r111p → r111q: **+1,1 (−2,0 … +4,3)**. As duas regras valem ~1 ponto, dentro do ruído, e não os 4,5 que eu tinha atribuído a elas. Elas ficam, mas a queda não era delas.
+- Por mundo, r110 → r111q: A-en −2, B-pt 0, **C-ar −7, D-ja −6**.
+
+O que sobra entre a 1.1.0 e a `111-q` não explica −7 no árabe:
+- o A15 quase não roda num replay (4 vezes em 940 respostas);
+- o A9 disparou 4 vezes;
+- o radical japonês só age em japonês.
+
+Há duas explicações possíveis, e um teste separa as duas:
+1. **O r110 foi uma tiragem alta.** Ele é uma rodada só, e todo replay até aqui foi comparado contra ela. O mesmo código, rodado duas vezes, já deu −2,5 no geral e −4 só no D-ja.
+2. **Algo fora do `src` mudou entre 9/12 e hoje:** o servidor reiniciado, outro build ou outras flags.
+
+### G1g — O r110 de novo, só no C-ar e no D-ja (~2 h)
+
+O mesmo código do r110 (`/root/fp-110`), o mesmo runner do G1f, a mesma memória: `framepi-r110b` no C-ar e no D-ja.
+- **Se o r110b cair para perto do r111q** (C-ar ~60, D-ja ~65): o r110 foi alto ou o ambiente mudou. A base da 1.1.1 empata, a série de replays passa a comparar contra a média de r110 e r110b, e segue o plano.
+- **Se o r110b ficar no r110** (C-ar ~67, D-ja ~71): a perda é real e mora na diferença 1.1.0 → `111-q`. Aí vem o bissect só nesses dois mundos: a `111-q` sem o radical japonês, no D-ja, e a sessão a sessão do C-ar (as perguntas que o r110 e o r110b acertam e o r111q erra).
+
+Antes de rodar, vale anotar se o servidor do llama.cpp ou o contêiner foi reiniciado ou teve flags mudadas entre 9/12 e 11/12.
+
+**Andamento (12/12):**
+- **O radical japonês está excluído.** No D-ja, a base sem o radical (`r111u`) deu +1,0 (−3,9 … +5,7): ele fica nos 65 a 66 de um jeito ou de outro.
+- **A perda inteira está nas perguntas que morrem no teto de 24 chamadas:** I1 todo `FORMAT`, 10 → 19; cortadas 112 → 141; `FALSE_UNKNOWN` 22 → 25.
+- **Rodando no C-ar** (o mundo que mais perdeu): `r111s`, a base sem o A9 (15 disparos em 940), e `r111q2`, a base outra vez, para medir o ruído do próprio código.
+- **Falta o `r110b` no C-ar.** Só ele diz se a referência de 67 foi alta; deve entrar na mesma corrida (~1 h) antes do pacote.
+- **O ambiente não mudou:** o llama-server está no ar desde 7/12, antes do r110, com o mesmo contêiner, o mesmo proxy e as mesmas flags. Do runner só mudou o `FB_PROJECT` e o `--only`. Isso derruba a hipótese 2.
+- **A fila foi trocada:** primeiro o `r111q2` e o `r110b` (C-ar e D-ja), que decidem o G1g; o `r111s` (sem o A9) vem depois, retomado de onde parou.
+- **O que o `r111s` já mostra, parcial:** sem o A9, o modelo repete a mesma busca vazia e bate no teto: 11 cortadas em 48 respostas. O A9 parece ajudar, não atrapalhar.
+
+
+
 ### G1b — O B18 no replay (~3,5 h, depois do G1e e com o B18 implementado)
 
 Sobre a branch do G1f (`111-q`): antes das perguntas, o framepi importa as falas da rodada e o recall passa a trazer os trechos que as notas não cobrem. A comparação é `framepi-r111q` contra `framepi-r111q+B18`, os 4 mundos. **Critério:** F2, F3 e A2 sobem; nenhuma dimensão cai; os tokens por pergunta não sobem mais que 10%. O resultado é diagnóstico com a régua do ruído de replay (±2,5 pontos): um ganho abaixo de uns 4 pontos não se separa do ruído e fica para o G3 decidir.
@@ -144,6 +176,17 @@ Sobre a branch do G1f (`111-q`): antes das perguntas, o framepi importa as falas
 O B21 muda o que o modelo vê no fim de um pedido em que ele não salvou, então ele só age enquanto se vivem os dias, e um replay não o testa. Por isso são dois passos.
 1. **G5a, offline:** nas sessões dos dias da calibração e na memória final de cada mundo, conta quantos átomos (regra do B22) o usuário e o modelo disseram e ficaram fora de toda nota, por mundo e por dimensão. Isso diz quanto o B21 pode render. Se der quase zero, os mundos não plantam identificadores, o B21 não se mede no bench e fica para o uso real.
 2. **G5b, vivido, só se o G5a mostrar espaço:** um mundo (A-en), com e sem o B21, vivendo os dias. **Critério:** a fração de identificadores plantados que estão na memória no fim sobe, o A1 não cai e o "nunca salvo" não sobe. A medida dos identificadores plantados precisa entrar no framebench-2 antes, e é a mesma que o G3 usa.
+
+**Resultado do G5a (12/12):** 0 de 940 perguntas cobram um identificador que ficou fora da memória.
+
+| mundo | átomos ditos | fora da memória | perguntas com átomo | com átomo fora |
+|---|--:|--:|--:|--:|
+| A-en | 137 | 62 | 7 | 0 |
+| B-pt | 146 | 70 | 12 | 0 |
+| C-ar | 109 | 42 | 9 | 0 |
+| D-ja | 139 | 52 | 10 | 0 |
+
+O motivo é estrutural: o bench gera cada pergunta a partir de um fato que a rodada guardou, então o átomo que a pergunta cobra sempre está na memória. O que fica fora é conversa sobre as coisas, e de 29 a 43 desses átomos por mundo são só datas em outro formato. **O B21 não se mede neste bench: fica opcional, para o uso real; o G5b não roda e o framebench-2 não ganha a medida.**
 
 ### G2 — Portão do B15 (feito)
 
@@ -171,6 +214,7 @@ A dieta do protocolo e das descrições, sem repetir o protocolo dentro das ferr
 
 - **Versão contra versão:** framepi 1.1.0 × 1.1.1 em **10 mundos** (sementes A a J, os 4 idiomas). Com 15,5% de grupos trocando, 10 mundos dão PASS a uma versão igual em ~92% das vezes (8 mundos: 86%). São ~20 rodadas de 1 a 3 horas.
 - **Classificação:** sem memória, bm25 e `search` em 4 mundos (o `search` é o adversário que importa: o log cru com uma ferramenta de busca); full em 1 mundo. O placar entre sistemas é o "core", sem o M3 (só o framepi recebe os personagens configurados).
+- **Pergunta cortada separada do erro de resposta:** em cada sistema, ao lado do placar, quantas respostas bateram no teto de 24 chamadas e o placar só entre as não cortadas. O veredicto continua no placar inteiro, porque o giro até o teto é custo real, mas a coluna mostra quanto de cada diferença é giro. Entra no framebench-2 antes do congelamento. Nos replays, 15% das perguntas acabaram no teto e toda a queda da 1.1.1 estava nelas.
 - **A árvore de aprendizado** (relatório de cada rodada do framepi): pares de regras duplicadas e ramos fora do pai caem, a razão edições/novas sobe, o A1 não cai (é o A16).
 - **Critério:** 1.1.1 × 1.1.0 PASS; framepi **à frente do `search`**, com o intervalo acima de zero (a meta do revisor é +5 pontos: abaixo disso, as notas não pagam o custo de escrevê-las).
 
