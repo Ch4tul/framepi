@@ -81,16 +81,26 @@ cortadas. Não é prova — é o próximo braço.
 
 ## A correr agora, e o que proponho
 
-**A correr** (`runs/g1u-drive.sh`, lançado 13:19:43): **`111-u`** = `111-q` com `171874c` revertido
-(`npm test` 113/113), **só no D-ja** — é o que o `goal.md` manda fazer quando o G1f perde. D-ja a 65%
-contra 71% da 1.1.0: se voltar perto dos 71, o radical é parte da queda e sai; se ficar nos 65, o
-radical não é nada e fica só o A9 como candidato com comportamento.
+**Corrido — o radical japonês não é** (`g1u-dja-vs110.md`, `g1u-dja-vs-q.md`; `runs/g1u-drive.sh`,
+13:19 → 14:28 UTC, 235 respostas, `project` certo):
+
+> r110 → **r111u** (D-ja, `111-q` sem o radical): 71% → 66%: **−4,2 (−9,7 … +0,9) → INCONCLUSIVE**
+> r111q → **r111u** (D-ja): 65% → 66%: **+1,0 (−3,9 … +5,7) → INCONCLUSIVE**
+
+Tirar o radical mexe **+1,0** num mundo onde ele só podia morder, e o intervalo vai do −4 ao +6. O
+D-ja fica nos 65-66 com ele dentro ou fora, e continua ~5 abaixo da 1.1.0. **Está excluído.**
+
+**A correr agora** (`runs/g1s-drive.sh`, 20:08 UTC, ~2 h, os dois no C-ar — o mundo que mais perdeu,
+−7): `framepi-r111s` (`111-q` com o **A9** `930f387` revertido, `npm test` 113/113) e
+`framepi-r111q2` (**o mesmo código da base outra vez**), que é o controlo que o próprio critério do
+framebench pede — «a margem tem de exceder o que um sistema mostra contra si mesmo». O ruído medido
+até agora (`g1-ruido.md`) é de 2 mundos e ±2,5; aqui mede-se para este mundo e este código. Saem
+`g1s-vs110.md` (r110 × r111s), `g1s-vs-q.md` (r111q × r111s) e `g1s-ruido.md` (r111q × r111q2).
 
 **Proposta (decisão do revisor, porque mexe no bench congelado):** com **15% das perguntas a acabar
 no teto**, uma parte do score está a medir o instrumento, não a memória. Um braço de controlo com o
-mesmo código e o teto a 40 chamadas, num mundo (A-en, ~45 min), diria quanto do −3,4 é teto e quanto
-é memória. Depois, se o radical não for, o braço que falta é o **A9 revertido** (`111-s`) — um item
-por braço, como sempre.
+mesmo código e o teto a 40 chamadas, num mundo (~45 min), diria quanto do −3,4 é teto e quanto é
+memória.
 
 **Não lanzo a 1.1.1 enquanto o geral não passar por zero contra a 1.1.0.** A base `111-q` continua a
 ser a base do G1c e do G1b, mas com este resultado o G1c não pode ser lançado como "texto a menos"
