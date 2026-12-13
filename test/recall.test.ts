@@ -144,3 +144,17 @@ test("a search that found nothing, made again in the same run, says so; a new ru
   w.l.emptySearches = new Set();            // what the Pi layer does at every new request
   assert.equal(r("chess open 2027 venue"), "nothing.", "a new run starts clean");
 });
+
+// §3.4, B3: the affixes the memory learned are asked of the index too, not only of the triggers.
+test("a search finds the fact that spoke another form of the word", () => {
+  const w = builtMemory();
+  w.l.project = "g";
+  w.l.session = "S1";
+  w.l.now = 110 * DAY;
+  w.l.today = "";
+  assert.deepEqual(w.index.byKind(["migrations"], "fact", 12).map((r) => r.id), [],
+    "asked with the word exactly, the fact that says `migration` does not come back — that is what B3 changes");
+  const text = w.rec.recall("migrations", "");
+  assert.match(text, /#27\b/, "the fact that says migration answers a search for migrations: " + text);
+  assert.match(text, /migration/, "and it comes with its own words, not with the words asked");
+});
