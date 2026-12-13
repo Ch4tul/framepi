@@ -53,45 +53,36 @@ Média das dimensões, grupos estritos, 4 mundos:
 | A13 parte 1 (tirar as 2 regras de busca) | ~~principal se empatar~~ | **G1e: −4,5, FAIL** | **fora: as duas regras ficam** | — |
 | A17 (escrever como código) | principal | G2 ✓ (escrita 42 → 65) e **G2b** | G2b com a IA | ≥ 60 de 80 certas, ≤ 5 duplicatas |
 | A16 (save mostra a vizinhança) | principal | **G2c**, depois a árvore no G3 | G2c com a IA | 2ª volta corrige mais; a árvore melhora no G3 |
-| A9 | já na main | — | ✓ | — |
+| **A18 (orçamento de busca com fechamento)** | **principal se passar** | **G6** | a implementar | cortadas caem pela metade e o placar sem cortadas não cai |
+| A9 | **substituído pelo A18** | r111s: sem ele, ~7 cortadas a menos no C-ar (dentro do ruído) | o fechamento do A18 ocupa o lugar dele | — |
 | A7, A12 | engenharia | testes unitários | na implementação | — |
 | B4 (podar o `branch`) | decisão | — (8 usos em 4 mundos) | na spec | — |
-| B1+B2 (dieta) | opcional | **G1c** | **falta eu escrever os textos** | nenhuma dimensão pior |
-| B3 (morfologia) | **G4 ✓ medido** | **G4 (offline): 0 → 10 de 13 notas voltam, 0 regressões** | entra na 1.1.1 | a nota volta mais, nenhuma perde — foi cumprido |
-| B22 (identificador inteiro) | **G4 ✓ medido: 0 perguntas dos 4 mundos têm identificador no texto** | **não se mede neste bench** (o mesmo motivo do G5a: o mundo sintético não escreve versões, caminhos nem IPs nas perguntas) | **fica opcional, para o uso real** | — |
+| B1+B2 (dieta) | **adiado para a 1.1.2** | ~~G1c~~ | o replay não separa efeito pequeno (ruído de ±5 a ±9 por mundo) e texto do protocolo é a mudança mais arriscada (A13) | — |
+| B3 (morfologia nos fatos) | **entra** | **G4 ✓**: a nota da pergunta de outra forma volta em 10 de 13 (hoje 0), 0 regressões; replay B-pt neutro (+0,1) | branch `b3-affix-facts` | — |
+| B22 (identificador inteiro) | opcional | **G4: 0 perguntas com identificador** | não se mede no bench; fica para o uso real (1.1.2) | — |
 | B21 (identificadores esquecidos) | opcional | **G5a ✓: 0 de 940 perguntas cobram identificador esquecido** | **fica opcional, para o uso real; o G5b não roda e o framebench-2 não muda** | — |
-| B18 (conversa no índice) | opcional | **G1b** (replay) | falta implementar | F2, F3 e A2 sobem; fora do ruído (≥ 4 pontos) ou o G3 decide |
+| B18 (conversa no índice) | **adiado para a 1.1.2** | ~~G1b~~ | não implementado; o replay não o separa do ruído | — |
 
-## 4b. Ordem: o mínimo de tempo sem perder precisão
+## 4b. Ordem (refeita em 13/12, depois do G1h)
 
-A GPU é o gargalo, com um slot só. Então os testes que rodam sem modelo vão em paralelo com ela, e tudo o que não depende da 1.1.1 roda enquanto eu escrevo a spec e a IA implementa.
+**Regra dos replays daqui em diante:**
+- duas rodadas de cada lado, com o `mean-compare.py`;
+- sempre o placar sem as perguntas cortadas ao lado;
+- e a conta de cortadas.
 
-1. **Agora, na GPU:** o G1g (o r110 de novo no C-ar e no D-ja, ~2 h). O G1e e o G1f deram FAIL; a parte 1 vale ~1 ponto e fica, e a queda que sobra (−3,4) precisa do G1g para saber se é real.
-2. **Agora, só CPU, em paralelo:** o G4 (B3 + B22) e o G5a (B21), numa passada só. **Feitos os dois (13/12): o B3 entra (0 → 10 de 13, 0 regressões); o B22 e o B21 não se medem neste bench (0 perguntas).**
-3. **Agora, eu:** os textos do B1+B2, que o G1c precisa.
-4. **Logo depois do G1e, na GPU:**
-   - o G2b e o G2c (minutos);
-   - depois o G1c (3,5 h).
+Uma rodada contra uma rodada não decide nada: o mesmo código mexeu 9 pontos no C-ar.
 
-   Com eles fecham as decisões de texto: A17, A16, parte 1 e B1+B2.
-5. **Congelar o framebench-2.**
-   - Antes do congelamento entra a medida de identificadores plantados, se o G5a disser que vale. Ela precisa estar nos mundos antes de eles serem gerados.
-   - Depois, a tag `fb-2.0` e os 10 mundos gerados, sem mexer em mais nada.
-6. **Enquanto eu escrevo a spec e a IA implementa, na GPU:** os braços do G3 que não dependem da 1.1.1. São umas 23 rodadas, ~1,5 a 2 dias, que saem do caminho crítico:
+1. **Agora, na GPU:** a base repetida no D-ja (`r111q2`), que é a segunda rodada da base para o G6. Ao mesmo tempo, a IA implementa o A18.
+2. **G6:** o A18 em duas rodadas no C-ar e duas no D-ja, contra as duas da base em cada um (~4 a 5 h; sem giro, as rodadas são mais rápidas).
+3. **Congelar o framebench-2.** A coluna das cortadas já entrou, e o G5a e o G4 não pedem medida nova. Gerar os **10** mundos (A a J) com o framebench-2; os A a D da calibração são do framebench-1 e não servem. Tag `fb-2.0`.
+4. **G3, os braços da base:**
    - a 1.1.0 nos 10 mundos;
    - sem memória, bm25 e `search` em 4 mundos;
-   - o full em 1 mundo.
-7. **Entre essas rodadas, quando ficarem prontos:**
-   - o G1b, se o B18 for implementado a tempo; senão o B18 vai para a 1.1.2;
-8. **Com a 1.1.1 pronta:** a 1.1.1 nos 10 mundos (~1 dia), o compare, a árvore e o release.
+   - full em 1 mundo.
 
-**O que isso economiza:** os braços de base do G3 saem do caminho crítico (~1,5 dia), e os testes offline e os minutos de G2b/G2c não esperam fila. **O que não se corta:**
-- 10 mundos no G3;
-- 4 mundos por replay;
-- um braço por mudança, porque juntar duas mudanças num braço só mistura os efeitos;
-- mesmo modelo, mesmo proxy, mesma temperatura e o bench congelado entre a 1.1.0 e a 1.1.1.
-
-**Total:** ~4 dias até o release, contra 5 a 6 em sequência.
+   Rodam enquanto eu escrevo a spec e a IA implementa.
+5. **Spec da 1.1.1:** A15, A17, A16, B3, A18 (se o G6 passar), A7, A12. Ficam para a 1.1.2: B1+B2, B18, B21, B22 e B23.
+6. **A 1.1.1 nos 10 mundos,** o compare com as duas colunas, a árvore e o release.
 
 ## 4. Os testes
 
@@ -163,28 +154,47 @@ Antes de rodar, vale anotar se o servidor do llama.cpp ou o contêiner foi reini
 - **Falta o `r110b` no C-ar.** Só ele diz se a referência de 67 foi alta; deve entrar na mesma corrida (~1 h) antes do pacote.
 - **O ambiente não mudou:** o llama-server está no ar desde 7/12, antes do r110, com o mesmo contêiner, o mesmo proxy e as mesmas flags. Do runner só mudou o `FB_PROJECT` e o `--only`. Isso derruba a hipótese 2.
 - **A fila foi trocada:** primeiro o `r111q2` e o `r110b` (C-ar e D-ja), que decidem o G1g; o `r111s` (sem o A9) vem depois, retomado de onde parou.
-- **O que o `r111s` já mostra, parcial:** sem o A9, o modelo repete a mesma busca vazia e bate no teto: 11 cortadas em 48 respostas. O A9 parece ajudar, não atrapalhar.
-
-**Resultado do G1h (13/12, 00:53): a queda não é real e o critério está errado.** (`g1h-resultado.md`)
-
-| mundo | 1.1.0 | 1.1.0 repetida | base | base repetida |
-|---|--:|--:|--:|--:|
-| C-ar | 67 | **69** | **60** | **69** |
-| D-ja | 71 | **71** | 65 | — |
-
-- **O mesmo código da base fez 60% e 69% no C-ar** (`r111q` × `r111q2`: +8,9, 95% +3,6 … +14,1, PASS). O `r111q` foi uma tiragem baixa; o ruído de uma repetição é de **±9 pontos** no mundo que acusou a queda.
-- O r110 repetiu quase igual (67 → 69, +2,2, INCONCLUSIVE): a referência não estava alta.
-- **Com duas rondas de cada lado** (`bench/runner/mean-compare.py`): 68% → 65%, **−3,6 (95% −7,7 … +0,7) → INCONCLUSIVE**.
-- **As perdas estáveis são duas perguntas** (`bench/runner/stable-losses.py`): `F3.035@end` e `T2.111@end`, ambas `FORMAT` com `capped: calls` — estouraram as 24 chamadas. 51 de 234 perguntas mudam entre duas rondas do mesmo código.
-- O A9, acabado (`r111s`, 235/235): `r111q` × `r111s` = **60% → 65% (+4,9, −1,5 … +11,3, PASS)**, cortadas **53 → 43**; **sem as cortadas 84% → 85%**. Não é memória, é giro: o aviso muda quem gasta as 24 chamadas. O que ele traz é o que prometia — ~7 perguntas a menos a espiralar no vazio — e não pontos. Fica dentro; o critério que o media (as perguntas paradas no teto a cair) não se cumpre nem se quebra.
-- **Consequência para o G1c:** `≥ +4,5` medido numa ronda de cada lado não é julgamento possível — o ruído duma repetição (±9 no C-ar, ±5 no D-ja) é maior que a margem de 3 pontos. Ou o critério compara **médias de duas rondas**, o que o `mean-compare.py` já faz, ou baixa-se o número e diz-se que é direcção, não medida.
-- O que se moveu de forma consistente é o **tecto de 24 chamadas**: cortadas 19→23% no C-ar, 18→22% no D-ja. É a única coisa que aparece dos dois lados repetidos, e é onde o framebench-2 ganha uma coluna.
+- **O A9 saiu da lista de suspeitos.** O `r111s` foi parado aos 188 de 235 e guardado como parcial: sem o A9, 20% cortadas e 7,87 chamadas por pergunta, contra 23% e 8,46 na base. O modelo repete buscas vazias, mas não explode.
+- **O ruído de uma rodada é grande:** 49 de 234 perguntas mudam de resultado entre duas rodadas, um quinto da mesa. Por isso a comparação passa a usar duas rodadas de cada lado (`bench/runner/mean-compare.py`), e só as perdas estáveis são lidas (`bench/runner/stable-losses.py`).
+- **Depois do G1g, replanejar os replays que faltam (G1c, G1b):** duas rodadas por lado custam o dobro de GPU. A alternativa é deixar o lado de leitura desses itens para o G3, que já tem a conta de ruído dos 10 mundos.
 
 
 
 ### G1b — O B18 no replay (~3,5 h, depois do G1e e com o B18 implementado)
 
 Sobre a branch do G1f (`111-q`): antes das perguntas, o framepi importa as falas da rodada e o recall passa a trazer os trechos que as notas não cobrem. A comparação é `framepi-r111q` contra `framepi-r111q+B18`, os 4 mundos. **Critério:** F2, F3 e A2 sobem; nenhuma dimensão cai; os tokens por pergunta não sobem mais que 10%. O resultado é diagnóstico com a régua do ruído de replay (±2,5 pontos): um ganho abaixo de uns 4 pontos não se separa do ruído e fica para o G3 decidir.
+
+### G1h — O resultado do G1g (13/12): a base empata; o que mexe é o teto
+
+| mundo | 1.1.0 | 1.1.0 repetida | base | base repetida |
+|---|--:|--:|--:|--:|
+| C-ar | 67 | 69 | 60 | **69** |
+| D-ja | 71 | 71 | 65 | — |
+
+- **O mesmo código da base mexeu +8,9 no C-ar** (60 → 69). O 60 era uma tiragem baixa.
+- **Duas rodadas de cada lado no C-ar:** −3,6 (−7,7 … +0,7), inconclusivo.
+- **Perdas estáveis: 2 em 234,** e as duas são perguntas cortadas no teto. Mudaram entre duas rodadas do mesmo código: 51.
+- **Sem as perguntas cortadas,** as diferenças ficam entre 0 e 1 ponto (C-ar 88/89 e 84/88; D-ja 90/87 e 87/88).
+- **A base corta de 3 a 4 pontos percentuais a mais** de perguntas que a 1.1.0. É o único sinal dos dois lados repetidos.
+
+**Conclusão:** a base da 1.1.1 não perde memória. O teto é ao mesmo tempo a maior perda e a maior fonte de ruído, e é isso que o A18 ataca.
+
+### G6 — O A18, orçamento com fechamento (~4 a 5 h)
+
+`111-a` = `111-q` com o A9 trocado pelo A18 (N = 10). São `framepi-r111a` e `framepi-r111a2` no C-ar e no D-ja.
+
+**O que comparar, com o `mean-compare.py`:**
+- (r111q + r111q2) × (r111a + r111a2), em cada mundo e nos dois juntos;
+- r111s × r111a no C-ar, o fechamento contra a base sem o A9.
+
+**Números de cada rodada:** placar inteiro, placar sem as cortadas, cortadas, quantos fechamentos dispararam e quantas dessas respostas saíram certas, chamadas e segundos por pergunta, `FALSE_UNKNOWN` e I1.
+
+**Critério:**
+- as cortadas caem pela metade ou mais;
+- o placar sem as cortadas não cai mais que 1 ponto, porque o fechamento não pode estragar resposta que já sairia;
+- o placar inteiro, pela média das duas rodadas, não fica abaixo da base.
+
+Se passar, o A18 entra na 1.1.1. **Leitura extra:** das perguntas em que o fechamento disparou, quantas o modelo acerta. A régua é a do bm25 (51%) e a do full (72%) nas mesmas perguntas.
 
 ### G5 — O B21, primeiro sem modelo (minutos), depois vivido (~1 mundo)
 
@@ -221,31 +231,6 @@ O harness de escrita do G2, em duas voltas. 40 casos (20 de nota, 20 de regra; m
 
 O B3 (morfologia nos fatos e na busca; hoje só os gatilhos têm) e o árabe (−67% com outra forma da palavra, contra 0 a 17% nos outros idiomas). Para cada pergunta de "outra forma da palavra" dos 4 mundos da calibração: a nota com a resposta na memória final, e se a busca do framepi com a palavra na forma da pergunta acha essa nota (entre as 12 primeiras) hoje, e com o casamento por afixos dos gatilhos (o do A8) ligado também para os fatos. **Decide:** se o B3 entra na 1.1.1, e se o árabe precisa de algo que afixo não resolve (as formas derivam da raiz por padrões internos). **Na mesma passada, o B22:** as perguntas com um átomo no texto (versão, caminho, endereço); a nota da resposta volta entre as 12 primeiras com e sem os átomos no índice, e nenhuma pergunta sem átomo perde a dela.
 
-**Resultado do G4 (13/12, `g4.md`):**
-
-| | |
-|---|--:|
-| perguntas de forma nos 4 mundos | 24 |
-| a resposta não está na memória final (o nome aceite não aparece em nenhuma nota) | 11 |
-| **medíveis** | **13** |
-| a nota volta entre as 12 primeiras **hoje**, com a pergunta de forma | **0** |
-| **com os afixos dos gatilhos ligados também para os fatos (B3)** | **10** |
-| a gémea `plain` (as palavras com que o facto foi dito), no mesmo ranking | 13 |
-| regressões | 0 |
-
-Ficam de fora 3: duas de composto inglês (*songwriter* / *construtor de retrato*) e uma árabe (معلّم رقص),
-onde as formas saem da raiz por padrões internos e o `learn.ts` aprende afixos vistos no vocabulário,
-não raízes. **O B3 entra.** Medido com o `wordHits` e o `Index.byKind` da extensão, não com um casamento
-reimplementado: `tools/g4-morph.ts`, `bench/runner/g4-atoms.py`, `bench/runner/g4-report.py`.
-
-**Implementado na branch `b3-affix-facts` (`8637a70`):** `Index.expandFacts` — os mesmos afixos, pedidos a `fts_vocab` em vez dos gatilhos, ligados nas duas passadas onde o recall pontua fatos e experiências; regras ficam como estão. 116/116 testes, `tsc --noEmit` limpo, e o G4 re-medido com a função que entra dá o mesmo: 13 medíveis, 0 hoje, 10 com ela. Falta a outra metade do critério, que é um replay: a penalidade de morfologia do F4 cair e o bloco não crescer.
-
-**O replay do B3 (13/12, B-pt, `framepi-r111b3`, `g1b3-B-pt.md` e `g1b3-f4-B-pt.md`):** overall **72% → 72% (+0,1, 95% −3,8 … +4,1, INCONCLUSIVE)**, cortadas pelo tecto **17 → 13**, e **5 das 6 perguntas de forma já estavam certas sem o B3** — a resposta tinha chegado por outro caminho. Mudou 1 de 6, para pior, o que vale 16 pontos de penalidade e é o que uma ronda se move a si mesma. **O replay não mostra o ganho do B3; mostra que ele não fez mal.** O ganho é o que a porta offline mediu (0 → 10 de 13 notas de forma alcançadas pelo índice, 0 regressões), e a razão de o replay não o ver é estrutural: responder certo não exige que a busca ache a nota.
-
-**E o B22 não se mede aqui:** 0 perguntas, nos 4 mundos, têm um identificador no texto (a regra é a do
-`atoms.py`). É o mesmo motivo do G5a — as versões, caminhos e IPs ficam na conversa, não nas perguntas —
-e o mesmo destino: **opcional, para o uso real**.
-
 ### G1c — B1 e B2, a dieta do protocolo (~3,5 h, replay)
 
 A dieta do protocolo e das descrições, sem repetir o protocolo dentro das ferramentas. Pela regra de mexer no texto fixo uma vez por release, ela sai junto com o A17, então os textos são escritos em cima dele, e as duas regras de busca ficam (G1e). É um replay como o G1e, na branch do G1f (`111-q`) com os textos novos, comparado com o `framepi-r111q`. **Critério:** texto fixo menor e nenhuma dimensão pior (Holm).
@@ -254,7 +239,7 @@ A dieta do protocolo e das descrições, sem repetir o protocolo dentro das ferr
 
 - **Versão contra versão:** framepi 1.1.0 × 1.1.1 em **10 mundos** (sementes A a J, os 4 idiomas). Com 15,5% de grupos trocando, 10 mundos dão PASS a uma versão igual em ~92% das vezes (8 mundos: 86%). São ~20 rodadas de 1 a 3 horas.
 - **Classificação:** sem memória, bm25 e `search` em 4 mundos (o `search` é o adversário que importa: o log cru com uma ferramenta de busca); full em 1 mundo. O placar entre sistemas é o "core", sem o M3 (só o framepi recebe os personagens configurados).
-- **Pergunta cortada separada do erro de resposta: ✓ feito (13/12, `bench/framebench/report.py` + check no `selftest`).** Em cada relatório, `compare` e tabela de sistemas sai o número de perguntas que bateram no teto de 24 chamadas e **o mesmo placar sem elas**; o veredicto continua no placar inteiro, porque o giro até o teto é custo real. Medido nos replays da 1.1.1: **17 a 23% das perguntas cortadas, placar sem elas 84 a 90%**, e o **−5,9 (FAIL) do D-ja entre a 1.1.0 repetida e a base passou a +1** sem as cortadas — a queda que sobra é giro, não memória. O ruído também é em parte giro: a repetição da base no C-ar cai de +8,9 para +4.
+- **Pergunta cortada separada do erro de resposta:** em cada sistema, ao lado do placar, quantas respostas bateram no teto de 24 chamadas e o placar só entre as não cortadas. O veredicto continua no placar inteiro, porque o giro até o teto é custo real, mas a coluna mostra quanto de cada diferença é giro. Entra no framebench-2 antes do congelamento. Nos replays, 15% das perguntas acabaram no teto e toda a queda da 1.1.1 estava nelas.
 - **A árvore de aprendizado** (relatório de cada rodada do framepi): pares de regras duplicadas e ramos fora do pai caem, a razão edições/novas sobe, o A1 não cai (é o A16).
 - **Critério:** 1.1.1 × 1.1.0 PASS; framepi **à frente do `search`**, com o intervalo acima de zero (a meta do revisor é +5 pontos: abaixo disso, as notas não pagam o custo de escrevê-las).
 

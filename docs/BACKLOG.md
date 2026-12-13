@@ -1,8 +1,8 @@
 # framepi — backlog
 
-Base: `111-q` em `90ccc56` (a main + A15 + `FB_PROJECT` + a checagem da memória no runner, **com as duas regras de busca intactas**), npm `1.1.0`. Sugestão: commitar como `docs/BACKLOG.md` e manter vivo (item feito sai daqui e vai para o CHANGELOG).
+Base: `main` em `930f387` (A8 e A9 já no `main`, como Unreleased 1.1.1), npm `1.1.0`. Sugestão: commitar como `docs/BACKLOG.md` e manter vivo (item feito sai daqui e vai para o CHANGELOG).
 
-**Próximo passo (13/12):** o **G1c** (B1+B2, ~3,5 h de replay), que compara contra o `r111q` — só faltam os textos novos, que são do revisor. Fechados: o **G1f** (a parte 1 vale ~+1,1, fica), o **G1u** (o radical japonês: +1,0, excluído), o **G1h** (o r110 repetido e a base repetida: o −7 do árabe era uma tiragem baixa; ruído de uma repetição ±9), o **G4** (o B3 entra: 0 → 10 de 13; o B22 não se mede aqui) e o **G5a** (0 de 940; o B21 fica opcional). O A13 e a parte 1 saíram da 1.1.1: medidos no G1 (−5,1), no G1d (−4,5) e no G1e (−4,5).
+**Próximo passo:** os testes G1 (replay das perguntas com o A13) e G2 (portão do B15) do `goal.md`; com eles, a spec da 1.1.1.
 
 **Calibração 1.1.0** (framebench-1, 4 mundos): framepi 71%, bm25 68%, full 78%, sem memória 12%. Ganha do sem memória por +59; empata com o bm25 (+3; 95%: −1,5 … +8) gastando 2,5× mais tokens por pergunta; perde do full por 7 (F2 e F3). A maior perda é a espiral de busca (A13): 13% das perguntas batem no teto. Detalhes no `goal.md`.
 
@@ -16,7 +16,6 @@ Base: `111-q` em `90ccc56` (a main + A15 + `FB_PROJECT` + a checagem da memória
 3. **Mudança de protocolo custa o cache de todo mundo uma vez.** Todas as que passarem no teste saem juntas numa release só.
 4. **Numeração estável.** Os § e os D da spec não mudam de número entre versões, porque os comentários do código citam esses números.
 5. **Sem mecanismo novo sem um caso que falha.** E todo mecanismo novo diz qual existente ele substitui.
-6. **Uma ronda não chega a uma conclusão.** A mesma extensão, na mesma memória, à temperatura 0, move **±9 pontos** num mundo (C-ar: `r111q` 60% × `r111q2` 69%) e **±5** noutro (D-ja). Uma diferença só vale se **as duas rondas de cada lado** a mostrarem (`bench/runner/stable-losses.py`: no C-ar, 51 de 234 perguntas mudam dentro do mesmo código e só 2 são perdas estáveis), ou se a **média de duas rondas de cada lado** a mostrar (`bench/runner/mean-compare.py`). O ruído que o critério chama "ruído" foi medido a 13/12: é maior que a margem de 3 pontos.
 
 ---
 
@@ -221,8 +220,6 @@ Com o teto de 24 chamadas, o bench não tem como provar o A9: o laço idêntico 
 
 **Medido por:** framebench (o G1 do `goal.md`, junto com o A13). As perguntas paradas no teto (na calibração completa: A-en 13, B-pt 16, C-ar 43, D-ja 48) devem cair; o F3 (listas), o T1 e o I1 (abstenção) devem subir; e nada pode piorar, principalmente as abstenções erradas, as que dizem UNKNOWN quando havia resposta.
 
-**Resultado (13/12, G1h): fica, mas não explica a queda.** A base sem o A9 (`r111s`, C-ar, parado aos 188/235 porque a corrida individual passou a custar 10-15 min por pergunta) teve **20% de perguntas cortadas contra 23%** da base com o A9, e **7,87 chamadas por pergunta contra 8,46**. Sem o aviso a modelo volta a repetir buscas vazias (25 sessões com 3+ buscas a devolver `nothing.`), mas não explode. O A9 continua dentro porque o caso que o pediu é real (5 095 chamadas idênticas numa pergunta na calibração), não porque o bench o defenda — e o bench não o consegue medir: o teto de 24 chamadas de hoje já corta antes da espiral de 5 095.
-
 ### A11 — As dicas do recall uma vez por pedido (era o B5)
 
 **Resolvido no A13** (item 5: as dicas saem do resultado do recall). O texto abaixo fica como registro.
@@ -240,17 +237,29 @@ Não entra nenhum texto novo; só sai repetição. É o comportamento que o mode
 
 ### A13 — Evidência no lugar das regras de busca
 
-**Fora da 1.1.1, inteiro — e a causa da queda era a parte 1.** Medido três vezes no mesmo replay
-(235 perguntas × 4 mundos, a mesma memória da calibração): G1 −5,1 (−8,2 … −1,9), G1d com a revisão
-−4,5 (−7,7 … −1,1), G1e com a parte 1 sozinha −4,5 (−7,6 … −1,2). Os três braços ficam a ±0,6 uns dos
-outros, e a check do texto fixo diz porquê — `Not in the block` aparece 1 vez na 1.1.0 e na main e
-**0 vezes** na `111-rc`, na `111-rc2` e na `111-p`: as duas frases de busca saíram nos três. O resto
-do tronco não explica (o A9 disparou 4 vezes em 940; o radical japonês só age em japonês e o A-en, o
-B-pt e o C-ar também caíram). Então **a regra não começava a espiral, terminava-a**: «uma vez mais
-com outras palavras, e então «não sei»» é o que fecha a busca de uma pergunta sem resposta. Itens 2 a
-6 (cobertura, conjunto fechado, datas, dicas fora do recall) saem com o resto; o texto do item 1
-**não sai**: as duas frases ficam no PROTOCOL e na descrição do recall como na 1.1.0, e o B1+B2 não
-as pode cortar. O que se prova a seguir é a base sem elas: `111-q` (main + A15) no G1f.
+**Resultado do G1 (candidata `5cc2942`, A13 + A15, replay na mesma memória):** −5,1 (95%: −8,2 … −1,9), FAIL. A-en +1, B-pt −7, C-ar −9, D-ja −7. Das 92 perguntas que a 1.1.0 acertou e a candidata errou, 69 bateram no teto de chamadas e 14 viraram "não sei". O A15 não mexe no responder (quase nenhum save nas perguntas). Diagnóstico pelo `g1-pack`:
+- **O conjunto fechado escondia notas (parte 3, desvio de implementação).** Casava o valor inteiro: `Traien` trazia as 2 notas cujo valor é exatamente "Traien" e dizia `all 2 · shown 2 of 2`, enquanto 26 notas têm a palavra (as de "Traien Bebemar"). Em 157 de 209 buscas por nome comparáveis o conjunto era menor que a contagem da própria palavra. A busca mais comum mentia que estava completa e contradizia a resposta anterior.
+- **A linha de cobertura no bloco (parte 2) contava a pergunta inteira,** com a instrução do bench junto. Ordenada da palavra mais rara para a mais comum, mostrava os zeros do enchimento: `conversations 0 · separate 0 · briefly 0 · answer 0 … all 0 · shown 4 of 116`. No japonês, o filtro de 4 letras tirava os pares da pergunta. O modelo leu "a memória não tem nada": 5 dos 14 "não sei" vieram sem nenhuma busca (I4 "qual o maior oceano": a 1.1.0 respondeu Pacífico, a candidata "No record… UNKNOWN").
+- **Os zeros da cobertura mentem fora do inglês.** A contagem é da forma exata: `barco 0` com `barcos` na nota, `carro 0 · cor 0` com `car(color=verde)` (os nomes de relação e de papel saem em inglês em todo mundo). Mais 4 "não sei" e 248 resultados vazios seguidos de outra busca nas 69 perguntas cortadas. Por isso o inglês não perdeu e os outros perderam.
+- **A data em toda nota do recall (parte 4) abriu a caça à data.** Perguntas com `when` ou `as_of` subiram de 146 para 231. Nas 69 cortadas, 29% das chamadas tinham data, e em 48 delas (70%) a resposta já estava na tela: em 19 no próprio bloco, na maioria até a 2ª chamada. O modelo achava e seguia conferindo se ainda valia.
+- **A lição de desenho:** número e data na tela pedem ação. "0 resultados" se resolve reformulando; "mostrando 12 de 41" se resolve pedindo mais; uma data velha faz perguntar se ainda vale. Só fecha uma pergunta a evidência que é verdadeira e completa. Um zero de forma exata não é nenhuma das duas coisas.
+
+**Resultado do G1d (a revisão abaixo):** −4,5 (95% −7,7 … −1,1), FAIL de novo. A revisão mudou o que devia mudar: nenhuma linha `matches:`, o `(all N with …)` em 952 respostas, perguntas com `when`/`as_of` de 231 para 193, chamadas por pergunta de 6,5 para 6,0. Mas as cortadas ficaram em 160 (a 1.1.0 faz 112) e os `FALSE_UNKNOWN` em 34 (22). Os defeitos que o diagnóstico achou eram reais (o conjunto fechado escondia notas, os zeros mentiam fora do inglês), mas não eram a causa da queda. **O A13 sai da 1.1.1.** Só a parte 1 volta, sozinha, no G1e.
+
+**O que fica aprendido:**
+- Em 70% das perguntas cortadas a resposta já estava na tela. O giro de conferência é do modelo, e nenhuma das evidências tentadas na tela o parou.
+- A versão definida como "difere num valor" junta coisas distintas: três `task(owner=ana, due=2026-12)` com `note=one|two|three` viravam versões de uma só.
+- A parte 6 tirava das respostas do recall as dicas de apelido (242 no r110). Elas não ajudavam a parar: depois de uma dica o modelo respondia em 7% das vezes, contra 17% depois de uma resposta sem dica.
+- O ruído de replay é de ±2,5 pontos e ±13 cortadas por mundo. Só mudanças grandes no lado de ler se medem assim.
+
+**A revisão (`a13-rev.diff`, sobre a candidata; −181 +63 linhas):**
+- **Sai** a linha de cobertura, do bloco e do recall. Busca vazia volta a ser `nothing.` (e o A9 volta a valer).
+- **Sai** a data em toda nota do recall. A data fica só nas versões da parte 5.
+- **Parte 3 refeita:** uma busca de até 3 palavras cujas palavras estão todas em no máximo 30 notas traz todas elas, a mais antiga primeiro, com uma linha `(all 26 with traien)`. É o mesmo casamento da busca (todas as palavras), então a linha não pode contradizer outra resposta. Com mais de 30 notas, volta a busca ranqueada de antes. Saem o `byValue`, o `byRel` e o `countWords`.
+- **Parte 5 refeita:** versões = duas notas da mesma relação que diferem em um valor só, o mesmo teste que o save usa (`Index.similar`, o "same as #12 but where=Lisbon" do A16). Elas saem juntas, a mais nova primeiro, com a data. Sai a regra antiga de "mesma relação e mesmo primeiro valor", que juntava toda preferência do usuário.
+- **Ficam** a parte 1 (sem as duas regras de busca), a parte 6 (dicas no fim do pedido) e o ⚠ uma vez por pedido.
+- Conferido na memória final do A-en e do B-pt: `Traien` traz 26 notas (antes 2), `Laidor` 16 (antes 2), `Banil car` traz direto o `#47` e `car color` traz as 4 de carro.
+
 **A causa.** O protocolo tem regras que começam buscas e nenhuma que termina:
 - no PROTOCOL: `Not in the block is not "unknown": before "I don't know" or answering from a near match, framepi_recall; nothing: once more in other words.`
 - na descrição do recall: `before saying you do not know, and when a block brings only something close; found nothing: again in other words`.
@@ -262,7 +271,7 @@ Uma busca por palavras sempre devolve algo "perto" (o ranking por relevância se
 Um contador de buscas (a 8ª busca avisa) ou uma frase sobre conhecimento geral seriam uma regra em cima de outra regra. A correção é tirar as regras e mostrar a evidência que elas tentavam substituir: o que existe na memória sobre cada coisa da pergunta.
 
 **Como fica:**
-1. ~~**Saem as regras de busca.**~~ **Fora, e foi a parte que doeu.** Medido no G1e: tirar as duas frases custa −4,5 (−7,6 … −1,2) — I1 −21, `nothing.` 465 → 629, cortadas 112 → 162. As duas frases ficam como na 1.1.0: no PROTOCOL, `Not in the block is not "unknown": … nothing: once more in other words.`, e na descrição do recall, `— before saying you do not know, … (synonyms, the kind of thing)`. O risco previsto abaixo (dizer UNKNOWN cedo demais) não é o que aconteceu: sem a frase, o modelo é que não para de buscar.
+1. **Saem as regras de busca.** Do PROTOCOL sai a frase `Not in the block is not "unknown": ...`; da descrição do recall sai `— before saying you do not know, ... (synonyms, the kind of thing)`, e ela começa em `Searches memory. q: ...`. O texto fixo encolhe.
 2. **Cobertura na primeira linha** de toda busca por palavras e do bloco de cada pedido, no formato de buscador: `matches: Klometh 9 · Natal 2 · Casa Velmar 3 · all 1 · shown 5 of 12`. Cada palavra da busca (ou do pedido, no bloco) com quantas notas ativas a têm, contando as formas que o casamento já aceita; `all` = notas com todas elas; `shown K of N` = quantas aparecem abaixo, de quantas têm alguma. Palavra sem nota aparece com 0. É o A10 fechado.
 3. **Conjunto fechado:** uma busca que é só um nome conhecido (um valor de papel) ou só um nome de relação traz todas as notas ativas dele, das mais antigas para as mais novas, até 30; passando disso, a cobertura diz `shown 30 of 41` e `when`/`as_of` estreitam. Contar e listar deixa de ser enumerar com `#n`.
 4. **A data de cada nota** nos resultados do recall: `[noted 2026-06-30]`, o dia em que foi salva (o log já sabe). Hoje só sai `[seen AAAA-MM]` em nota velha. Ordem de episódios passa a ter base mesmo sem `when` escrito pelo modelo. Só no recall, não no bloco.
@@ -278,8 +287,6 @@ Um contador de buscas (a 8ª busca avisa) ou uma frase sobre conhecimento geral 
 ### A15 — Save leniente
 
 **O problema** (calibração completa): 12% dos frames enviados foram recusados, e ~95% das 248 recusas são sintaxe da nossa notação: valor com `( [ =` ou aspas sem aspas em volta (65), papel repetido (63), texto depois do frame (25), nome de relação faltando (24), `)` faltando (17), frame com mais de 500 caracteres (13).
-
-**Porta de entrada medida (11/12, `node --experimental-strip-types tools/a15-gate.ts`, `runs/a15-refused.json`):** 281 frames recusados na calibração, 256 deles de sintaxe (os outros 25 são recusas do contexto — nome que não escreve, `#n` que não existe, já existe). O leniente aceita **154 de 256 (60%)** e o sentido não muda em **nenhum**: palavra a palavra, os valores dos 154 são os que foram enviados (as etiquetas de papel contam uma vez quando papéis iguais são juntados numa lista). **PASSA**, como pedia o `goal.md` («aceitar a maioria sem mudar o sentido de nenhum»). Ficam recusados, e é certo: `expected a relation name` (24 — sem nome não há leitura única), `frame over 500 characters` (13 — é dividir, não remendar), `unclosed quotes` (3), e 51 dos 106 «valor com `( [ =` ou aspas». O pacote tem 281 linhas e o `goal.md` fala em 248: os 25 do contexto e 8 de sobra vêm da contagem por classe; o que decide é o que está aqui.
 
 **Como fica:** o parser aceita o que tem uma leitura só (põe as aspas no valor, junta papel repetido numa lista) e diz na resposta o que ajustou; continua recusando o que é ambíguo. Se o B15 entrar, vale para a gramática nova também.
 
@@ -329,6 +336,31 @@ O buraco de hoje é a retratação: 1 em 20 usa o parâmetro `retire`; os outros
 
 **Medido por:** o G2b (o mesmo teste de escrita, com um terceiro braço: o bloco de hoje com ids `f12` e as operações de código) e o G3. O G2b tem que dar perto do braço Python (certas e duplicatas), e o G3, o I3 e o F2 sem cair.
 
+### A18 — Orçamento de busca com fechamento (o giro até o teto)
+
+**O problema, com os números.** Na calibração da 1.1.0, 120 perguntas do framepi bateram no teto de 24 chamadas, e o framepi acertou 0 delas. Nas mesmas 120 perguntas, o mesmo modelo **sem ferramenta** acertou 86 no full (72%) e 61 no bm25 (51%). As perguntas não são impossíveis: é a ferramenta que tira do modelo a obrigação de responder. Os números mostram isso:
+- nas perguntas cortadas, 44% das buscas não trazem nada novo (29% só notas já vistas, 15% vazias), contra 24% nas outras;
+- 77% dos pedidos de `#n` são de notas que já estavam na tela;
+- no G1, em 70% das perguntas cortadas a resposta já estava visível.
+
+O giro se concentra onde a certeza é difícil:
+- por tipo de pergunta: multi-hop (F3) 43% cortadas, conjuntos 56%, premissa falsa 38%, outra forma (F4) 19%, abstenção (I1) 18%;
+- por língua: árabe e japonês, três vezes mais que inglês e português.
+
+O G1h mostrou que o teto também é a maior fonte de ruído dos replays. A base repetida no C-ar mexeu +8,9 pontos; sem as perguntas cortadas, as diferenças ficam entre 0 e 1 ponto.
+
+**O mecanismo.** Um só, que também substitui o A9.
+- O framepi conta as chamadas de `framepi_recall` em cada pedido. Os saves não contam.
+- Depois de **N = 10** (`C.recallBudget`), a próxima busca não busca. Ela devolve o fechamento: uma linha dizendo que acabaram as buscas deste pedido e, abaixo, as notas que as buscas desse pedido trouxeram, sem repetição. Vão as 12 que mais voltaram (as que voltam por caminhos diferentes são as candidatas à resposta), com empate desfeito pela mais recente.
+- Daí em diante, no mesmo pedido, o recall responde só uma linha curta.
+- Não mexe no protocolo, não tem contador na tela, e o modelo continua decidindo a resposta. Num replay sem o aviso, o A9 cortou ~7 perguntas a menos no C-ar (dentro do ruído): é um aviso que convida a mais uma tentativa. Por isso sai, e o fechamento ocupa o lugar dele.
+
+**Por que N = 10:** as respostas certas da calibração usam mediana de 1 busca, p90 de 5, p95 de 8 e p99 de 16. Só 20 das 714 respostas certas usaram mais de 10, e mesmo essas chegam ao fechamento com o que acharam na frente.
+
+**O teto do ganho:** recuperar metade das 120 dá ~+60 acertos, ~6% das perguntas. Além disso, cada pergunta cortada custa de 10 a 15 min de GPU, e o fechamento poupa esse tempo no bench e na espera do uso real.
+
+**Medido por:** G6. **Entra na 1.1.1 se passar.**
+
 ### A12 — A referência Python congelada
 
 **O problema.** O lado Python (`reference/ref104.py`, `reference/testes104.py` e `tools/oracle.py`) soma uns 4.200 linhas e espelha os ~3.300 do TS. Todo item é feito duas vezes (o A9 foi; o B15 seria parser e renderizador em dobro), e o TS chega a imitar a ordenação de tuplas do Python para dar o mesmo resultado.
@@ -351,7 +383,7 @@ Rodar com o modelo local, que é o teste que importa, e com Haiku/Sonnet quando 
 |---|---|---|---|
 | B1 | **Dieta do protocolo.** O texto da 1.04 cresceu de 1.298 para 1.628 caracteres. Tentar voltar perto de 1.300 mantendo os ganhos da 1.04. | bateria + A2 | menor **e** empata ou ganha em toda dimensão, inclusive na qualidade dos frames; sai junto com o B2 |
 | B2 | **Dieta das descrições das ferramentas** (≈ 473 tokens, a maior parte do custo fixo) | bateria + A2 | idem; mesma release do B1 |
-| B3 | **Morfologia nos fatos e na busca** (*migration* acha *migrations*; hoje só os gatilhos têm). O descarte antigo ("stems in the specific set") foi com a lista fixa de sufixos de antes da morfologia aprendida, então reabrir é legítimo. | bateria, olhando a penalidade de morfologia do F4 (`plain` contra `forms`) nos quatro mundos; A2 (o bloco não pode crescer); falsos positivos do K | a penalidade cai, nada piora e o bloco não cresce. **Medido no G4 (13/12, offline, `tools/g4-morph.ts`): das 13 perguntas de forma que têm a nota na memória final, hoje 0 a trazem entre as 12 primeiras; com os afixos dos gatilhos ligados também para os fatos, 10; a gémea `plain`, 13; regressões 0. Sobram 3: duas de composto inglês (*songwriter*) e uma árabe (معلّم رقص), que é raiz e não afixo. Entra.** |
+| B3 | **Morfologia nos fatos e na busca** (*migration* acha *migrations*; hoje só os gatilhos têm). O descarte antigo ("stems in the specific set") foi com a lista fixa de sufixos de antes da morfologia aprendida, então reabrir é legítimo. | bateria, olhando a penalidade de morfologia do F4 (`plain` contra `forms`) nos quatro mundos; A2 (o bloco não pode crescer); falsos positivos do K | a penalidade cai, nada piora e o bloco não cresce |
 | B4 | **Podar os mecanismos "em prova"** que não se pagam no uso real: dica de gatilho, alias, review, memória de erro, checks, frames com buracos, `in=`/`as=`, gatilhos agrupados, momentos de aprendizado, deriva de relação, ramos. Cada um que sai é texto a menos nas respostas. | primeira contagem já no pacote da calibração (`framepi-calls.jsonl`: chamadas, argumentos e respostas do framepi); depois o A4 no uso real | zero na calibração → sai na 1.1.1, na mesma release da mudança de protocolo; o resto, abaixo do limiar da §11.5 |
 | B5 | **HEAL do `recall` uma vez por run** → promovido para o **A11**: a calibração mostrou a repetição (umas 10 vezes por pergunta). | — | — |
 | B6 | **Remover o rodapé "almost matches".** Com gatilho de uma palavra quase nunca dispara. | A4: contagem de disparos | ~zero disparos → sai (menos código, tokens iguais) |
@@ -366,14 +398,40 @@ Rodar com o modelo local, que é o teste que importa, e com Haiku/Sonnet quando 
 | B15 | **A memória em Python** (frames como chamadas Python; detalhe e textos prontos na seção B15). **G2: a leitura não ganha (−1,9, inconclusivo, +1,5 token por nota); a escrita ganha de longe (certas 42 → 65 de 80, duplicatas 18 → 3, retratação 1 → 16 de 20).** A parte da escrita sobe para a 1.1.1 como A17; a leitura em Python fica descartada. | G2 feito | — |
 | B16 | **Busca por padrão.** Medido: 1,3% das buscas. O uso que importava (contar e listar) fica com o conjunto fechado do A13 (parte 3); com a leitura em Python descartada, não há mudança de sintaxe. Fechado. | — | — |
 | B17 | **O bloco de cada pedido como resultado de uma busca** (seção B17 abaixo): o canal que o modelo já trata como dado. | bateria com agente, olhando as abstenções erradas | PASS, abstenções erradas sem subir, texto fixo menor |
-| B18 | **A conversa no mesmo índice das notas** (seção B18 abaixo). Voltou depois da revisão independente: o rival justo é o `search` (log cru com busca), e o framepi joga o log cru fora. Com as falas no mesmo índice, o recall traz as notas e, onde elas não cobrem, os trechos da conversa: o framepi passa a ter tudo o que o `search` tem, mais as notas. "Nunca salvo" é raro (0 a 2%), mas o modelo salva uma versão comprimida: F2, F3 e A2 ficam bem abaixo do full. | G1b (replay com as falas importadas do log da rodada) e G3 contra o `search` | à frente do `search` com o intervalo acima de zero; nenhum custo fixo além de uma frase na descrição do recall |
+| B18 | **A conversa no mesmo índice das notas** (opcional da 1.1.1; o ponteiro é o id da entrada do Pi, que o trail já usa; os identificadores vêm do B22; leva junto o check `full`) (seção B18 abaixo). Voltou depois da revisão independente: o rival justo é o `search` (log cru com busca), e o framepi joga o log cru fora. Com as falas no mesmo índice, o recall traz as notas e, onde elas não cobrem, os trechos da conversa: o framepi passa a ter tudo o que o `search` tem, mais as notas. "Nunca salvo" é raro (0 a 2%), mas o modelo salva uma versão comprimida: F2, F3 e A2 ficam bem abaixo do full. | G1b (replay com as falas importadas do log da rodada) e G3 contra o `search` | à frente do `search` com o intervalo acima de zero; nenhum custo fixo além de uma frase na descrição do recall |
+| B21 | **Identificadores que ficaram de fora** (do pi-vcc), **no lugar do check `long`**: hoje, depois de 8 chamadas sem salvar, o fim do pedido traz uma instrução ("long work and nothing saved: any decision, preference or state worth keeping?"). Vira evidência: os átomos do B22 que o usuário e o modelo disseram ou usaram no pedido (o texto dos dois e os argumentos das ferramentas; a saída de ferramenta não) e que não estão em nenhuma nota, os 5 mais novos: `not in memory: 1.1.1 · /srv/app/memory.py · fix/parse-quotes`. Sem nada faltando, a linha não aparece. "Não está em nota" é uma consulta ao mesmo índice. O modelo decide se salva. | a medida nova do framebench (dos identificadores que os mundos plantam, quantos estão na memória no fim), no G3 | a medida sobe, o A1 não cai e o "nunca salvo" não sobe (o `long` também pedia decisões e preferências). **Opcional da 1.1.1**, depende do B22 (não mais do B18) |
+| B22 | **Identificadores inteiros no tokenizador** (seção B22 abaixo): o tokenizador de hoje some com `1.1.1` e `1.1.0` (pedaços de 1 caractere caem) e quebra `/srv/app/memory.py` em `srv app memory py`. Uma regra só, por classe de caractere e sem idioma, guarda o trecho inteiro como mais um token, além dos pedaços. Substitui a tabela de identificadores que o B18 ia ter e as réguas do pi-vcc. | G4 (offline): as perguntas dos 4 mundos com um átomo no texto, com e sem o B22; depois o G3 | a nota da resposta volta mais vezes e nenhuma pergunta sem átomo perde a dela. **Opcional da 1.1.1**, base do B18 e do B21 |
 | B19 | **Regras casadas pelo texto inteiro** em vez da cadeia gatilho → dica de HEAL → alias → quase-casamento → review. Hipótese: a lista de palavras escrita por um modelo fraco falha muito (a dica de HEAL saiu umas 10 vezes por pergunta na calibração). | primeiro contar no pacote quantas regras voltaram pelo gatilho e quantas só pelo recall; se o gatilho quase não dispara, bm25 sobre gatilho + passos, com o mesmo mínimo de 2 palavras, contra hoje, olhando o A1 | o A1 sobe ou empata, sem falso positivo a mais, e sai parte da cadeia de conserto |
+
+### B23 — O catálogo de relações (a busca vira consulta)
+
+**O problema.** A consulta exata por relação (`friend(of=user, name=?)`) devolve o conjunto inteiro, não as 12 primeiras, e é o que fecha perguntas de "quais", "quantos" e "existe". Mas o modelo a usa em 1,4% das buscas (70 de 4.855 no r110), porque não sabe que relações existem.
+
+No árabe e no japonês o esquema se fragmenta:
+
+| | inglês e português | árabe e japonês |
+|---|---|---|
+| nomes de relação diferentes | 37 e 47 | 82 e 92 |
+| notas cobertas pelas 10 relações maiores | 76 a 80% | 40 a 48% |
+
+A mesma coisa fica sob vários nomes (`job` e `works_at`), e o modelo nunca sabe se achou tudo.
+
+**A ideia.** Mostrar no bloco os nomes de relação da memória, os mais usados primeiro: o esquema do banco à vista. O modelo foi muito treinado em consultar esquema. Isso traz três coisas:
+- consulta completa por relação, em vez de reformular palavras;
+- ausência com prova: não há relação para aquilo;
+- a pergunta em pt, ar ou ja mapeada uma vez para o nome em inglês.
+
+No save, ver o catálogo também empurra o modelo a reutilizar o nome que já existe, o que fragmenta menos com o tempo.
+
+**O risco** é a lição do A13: número na tela convida a ação. Por isso o catálogo mostra os nomes sem contagem, e precisa de teste próprio.
+
+**Medido por:** depois do A18, um replay com duas rodadas de cada lado, olhando cortadas, F3, conjuntos e I1. Antes disso, um replay de diagnóstico com o raciocínio do modelo ligado, em umas 60 perguntas cortadas (~1 h), mostra se o giro é dúvida de versão, de completude ou de tradução. É candidato da 1.1.2.
 
 ### B15 — A memória em Python
 
 **Resultado do G2 (portão):** a leitura em Python não ganha e custa mais; a escrita ganha de longe. A escrita sobe como A17 (`f12 = ...`, `del f12`); o resto desta seção fica como registro.
 
-**Com o A13 cancelado:** o texto pronto abaixo **tem de trazer de volta** a regra de busca ("Not in the block is not unknown ...") — o G1e mediu que tirá-la custa 4,5 pontos, e o B1+B2 não a pode cortar. A cobertura e a data do A13 não existem, por isso a tabela dos comentários fica como registro.
+**Com o A13:** o texto pronto abaixo já está sem a regra de busca ("Not in the block is not unknown ..."), que o A13 tira; a cobertura e a data do A13 viram comentários (tabela abaixo). Se o B15 entrar, ele vem depois do A13 e não traz a regra de volta.
 
 **A ideia.** De tudo o que é estruturado, código é o que o modelo escreve com mais fluência e menos erro. O CodeAct (ICML 2024) mediu isso: agentes agindo por código acertaram mais que agentes chamando ferramentas por JSON, em vários modelos. Os frames do framepi já são quase Python: `went(who=Ana, to=concert)` é uma chamada com argumentos nomeados. Então vale ir até o fim: a memória vira Python, e o modelo usa o que já sabe em vez de aprender uma notação nossa.
 
@@ -503,6 +561,11 @@ f66 = sibling(of=Ana, is_=Bruno)
 
 **Por que voltou** (revisão independente da calibração): o adversário justo do framepi é um agente com busca no log cru (o `search` do framebench-2). Esse agente tem tudo o que foi dito; o framepi só tem o que o modelo resumiu em notas, e resumiu perdendo coisa (F2 65% contra 86% do full, F3 53% contra 84%, A2 67% contra 92%). Com as falas no mesmo índice, o framepi tem por construção tudo o que o `search` tem, e as notas por cima (a vantagem dele com outras palavras, por pessoa, as regras). É a "recall memory" da Letta ao lado das notas.
 
+**O que o pi-vcc ensina aqui** (compactação do Pi sem LLM: o transcript cru nunca é apagado, o resumo é um índice com ponteiros `(#N)` e um recall que busca no que ficou para trás; lido no código da 0.4.1):
+- **Ponteiro, não cópia, e estável.** No pi-vcc o `(#N)` do resumo conta a partir do corte da compactação e o `vcc_recall` conta desde o começo da sessão: da segunda compactação em diante os dois números não batem. O framepi já faz certo: o trail usa o id da entrada do Pi e o `kept` da compactação (o `derive`). O B18 usa esse mesmo id; não há mecanismo novo.
+- **Identificadores sem tabela à parte.** O B22 guarda o identificador inteiro no próprio tokenizador, então ele entra no mesmo índice das notas e das falas, com a mesma busca.
+- **O check `full` sai com o B18.** Hoje, com o contexto a 85%, o fim do pedido pede "save now what must outlast it". Com as falas no índice, o que a compactação tira do contexto continua buscável e não há o que salvar às pressas. Sem o B18, o `full` fica.
+
 **Teste barato (G1b):** um replay em que o framepi importa as falas da rodada (o `log.jsonl` dela) antes das perguntas. Importar o histórico que já existe é também o que um usuário novo precisa no primeiro uso.
 
 **O problema.** O framepi guarda só os frames. O que o modelo não salvou se perde, e isso era 42% das perdas no LoCoMo da 1.03 (o B9).
@@ -516,6 +579,26 @@ f66 = sibling(of=Ana, is_=Bruno)
 **Tamanho:** entra só o que o usuário disse e a resposta final do modelo, nunca a saída de ferramenta (que é o grosso de uma sessão). Uma colagem longa entra pelo começo e pelo fim, como o `endsOf` já faz. Fica em 1 a 3 KB por pedido: uns 200 MB por ano num uso pesado (200 pedidos por dia), menos que as próprias sessões do Pi. Como o índice é derivado e o Pi guarda os originais, dá para podar por idade sem perder nada de vez.
 
 **Medido por:** framebench com três braços: framepi, framepi + B18 e bm25, que é exatamente o log cru sem notas. Mostra se a reserva cobre o que o framepi perde e se as notas valem mais que o log cru.
+
+### B22 — Identificadores inteiros no tokenizador
+
+**O problema.** O tokenizador corta em tudo que não é letra nem dígito e joga fora pedaços de 1 caractere. Rodado no código de hoje: `publicamos a 1.1.1 e não a 1.1.0` vira `publicamos | nao` (as duas versões somem); `https://example.com/releases/v1.1.1` vira `https | example | com | releases | v1`; `/srv/app/memory.py` vira `srv | app | memory | py`. A memória não distingue a 1.1.0 da 1.1.1, e uma pergunta com o caminho exato não acha a nota pelo caminho. É parte do "salvo e não mostrado" (1 a 11% das perdas).
+
+**A regra (uma só, sem idioma):** um átomo é um trecho de letras e dígitos de escrita com espaço, ligados por `. / _ - : # @` (pode começar com `/ ~ . # -`; o separador do fim cai), que o tokenizador partiria em 2 ou mais pedaços e que tem um dígito ou 2 separadores. O átomo entra como mais um token, depois dos pedaços. Protótipo rodado sobre o `pieces` e o `unspaced` de hoje:
+- `publicamos a 1.1.1 e não a 1.1.0` → `1.1.1`, `1.1.0`
+- `edit /srv/app/memory.py e/ou read/write` → `/srv/app/memory.py` (`e/ou` e `read/write` não)
+- `branch fix/parse-quotes commit 5c05807` → `fix/parse-quotes` (o hash já é um pedaço inteiro hoje)
+- `gateway 10.20.30.40:8443 em 10/12` → `10.20.30.40:8443`, `10/12`
+- `バージョン1.1.1を公開した` → `1.1.1`; `نشرنا الإصدار 1.1.1 في src/calc.py` → `1.1.1`, `src/calc.py`
+- `git push --force-with-lease` → `--force-with-lease`; `e.g.`, `U.S.`, `FB_PROJECT` → nada (os pedaços continuam no índice)
+
+**O que ela substitui:** as 6 réguas do pi-vcc (hash, versão, URL, branch, issue, dono/repo), o extrator de arquivos dele (caminho tirado dos argumentos das ferramentas) e o de commits (hash tirado do resultado do `git commit`). Não classifica nada, então não tem classe de falso positivo: o pi-vcc acha hash em `acabada` (só letras de a a f) e repositório em `read/write`, `10/12`, `srv/app` e `entrada/sa` (de `entrada/saída`); aqui um átomo a mais é só um termo raro no índice. Os caminhos dos argumentos das ferramentas passam pelo mesmo tokenizador que o texto. O hash do commit já vem pelo `endsOf`, que lê o começo e o fim de cada resultado de ferramenta (`[fix/parse-quotes 5c05807] 2 files changed`).
+
+**O que o pi-vcc tem e o framepi já resolve:** ponteiro estável (o id da entrada, no trail); o mais novo primeiro (o `requestFocus` lê as mensagens de trás para frente); nenhuma lista de palavras de idioma (as regras de objetivo, decisão, restrição e bloqueio do pi-vcc são só em inglês, e a de bloqueio exige maiúscula no começo da linha, então nunca dispara em árabe ou japonês).
+
+**Custos:** muda o tokenizador, então a mudança vai primeiro no `ref104.py` (ele vence) e as saídas de ouro do `test/language.test.ts` são refeitas. O `user_version` sobe e a abertura de um banco antigo reconstrói as tabelas derivadas a partir do log (hoje um banco mais antigo é recusado; como o log é a verdade, reconstruir não perde nada). A morfologia (B3) pula átomos, como já pula palavras com dígito. O átomo conta no mesmo limite de tokens do foco (200).
+
+**Medido por:** G4, offline: as perguntas dos 4 mundos que têm um átomo no texto; a nota com a resposta volta com e sem o B22, e nenhuma pergunta sem átomo perde a dela. Depois o G3, com a medida dos identificadores plantados.
 
 ### Pré-requisito dos testes de bateria — framebench
 
@@ -609,3 +692,7 @@ O ChatGPT leu snapshots do GitHub de três dias antes, e ele mesmo admite isso. 
 | Achar funções sem consumidor e fluxos meio ligados | **Útil e novo como guarda permanente.** Medido: teria pego os 12 de antes da 1.1.0. | A3 |
 | Caminhos de recuperação com filtros duplicados | **Confirmado:** `byPeriod`, `asOf` e a contagem do `evoke` | A5 |
 | Cinco motores como grupos de responsabilidade, não classes | **Bom para documentar.** A lista dele dobra a fronteira de confiança dentro de "memória", e ela merece ser tarefa própria. | A6 |
+
+## 1.1.2 — modo empresa
+
+Desenho completo em `backlog-1.1.2.md`: quatro mecanismos (M1 porteiro único, M2 escrever em casa, M3 origem marcada enquanto no contexto, M4 o humano no limite) e a política com quem escreve `g` (M5). Entra depois de a 1.1.1 fechar o G3.
