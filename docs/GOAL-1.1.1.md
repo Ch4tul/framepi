@@ -176,7 +176,7 @@ Antes de rodar, vale anotar se o servidor do llama.cpp ou o contêiner foi reini
 - O r110 repetiu quase igual (67 → 69, +2,2, INCONCLUSIVE): a referência não estava alta.
 - **Com duas rondas de cada lado** (`bench/runner/mean-compare.py`): 68% → 65%, **−3,6 (95% −7,7 … +0,7) → INCONCLUSIVE**.
 - **As perdas estáveis são duas perguntas** (`bench/runner/stable-losses.py`): `F3.035@end` e `T2.111@end`, ambas `FORMAT` com `capped: calls` — estouraram as 24 chamadas. 51 de 234 perguntas mudam entre duas rondas do mesmo código.
-- O A9 sai da lista dos suspeitos: sem ele, 20% de cortadas contra 23% da base e 7,87 chamadas por pergunta contra 8,46 (parcial, 188/235).
+- O A9, acabado (`r111s`, 235/235): `r111q` × `r111s` = **60% → 65% (+4,9, −1,5 … +11,3, PASS)**, cortadas **53 → 43**; **sem as cortadas 84% → 85%**. Não é memória, é giro: o aviso muda quem gasta as 24 chamadas. O que ele traz é o que prometia — ~7 perguntas a menos a espiralar no vazio — e não pontos. Fica dentro; o critério que o media (as perguntas paradas no teto a cair) não se cumpre nem se quebra.
 - **Consequência para o G1c:** `≥ +4,5` medido numa ronda de cada lado não é julgamento possível — o ruído duma repetição (±9 no C-ar, ±5 no D-ja) é maior que a margem de 3 pontos. Ou o critério compara **médias de duas rondas**, o que o `mean-compare.py` já faz, ou baixa-se o número e diz-se que é direcção, não medida.
 - O que se moveu de forma consistente é o **tecto de 24 chamadas**: cortadas 19→23% no C-ar, 18→22% no D-ja. É a única coisa que aparece dos dois lados repetidos, e é onde o framebench-2 ganha uma coluna.
 

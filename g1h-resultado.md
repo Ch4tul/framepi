@@ -61,6 +61,12 @@ em `bench/framebench/report.py`, com o check no `selftest`). Os quatro pares des
 | D-ja · r110 × r110b | 71 → 71 (+0,7) | **90 → 87** |
 | D-ja · r110b × r111q | 71 → 65 (**−5,9, FAIL**) | **87 → 88** |
 
+**E o A9, acabado (`g1s-vs-q.md`):** sem o aviso, `r111q` × `r111s` deu **+4,9 (−1,5 … +11,3, PASS)** e
+as cortadas caíram de 53 para 43. Mas a base repetiu-se a si mesma em +8,9 no mesmo mundo, e **sem as
+perguntas cortadas a diferença é 84% → 85%** — o A9 muda *quem* gasta as 24 chamadas, não o que a
+memória sabe. O que fica dele é o que ele sempre prometeu: ~7 perguntas a menos a espiralar no vazio
+(43 contra a média de 50 das duas rondas da base), não pontos.
+
 Duas coisas aqui, e as duas importam:
 
 1. **A queda que sobra no D-ja é o tecto.** Com as perguntas cortadas fora, o `r110b × r111q` passa de
@@ -83,7 +89,7 @@ dois lados repetidos — e é dele que trata a coluna, não do `FORMAT` escondid
 |---|---|---|
 | a parte 1 (regras fora do protocolo) | r111p → r111q (G1f) | **+1,1 (−2,0 … +4,3)** — dentro do ruído, fica |
 | o radical do japonês | r111q → r111u, só D-ja (G1u) | **+1,0 (−3,9 … +5,7)** — excluído |
-| o A9 (não repetir a mesma busca) | `r111s`, parado aos 188/235 | 20% de cortadas contra 23% da base, 7,87 chamadas por pergunta contra 8,46 — **sem o A9 a modelo repete buscas vazias (25 sessões com 3+) mas não explode**; não pontuei, o directório é `framepi-r111s-parcial` |
+| o A9 (não repetir a mesma busca) | `r111s`, completo: 235/235 | `r111q` × `r111s`: **60% → 65% (+4,9, 95% −1,5 … +11,3, PASS)**; cortadas **53 → 43**; **sem as cortadas: 84% → 85%** |
 | o A15 (save tolerante) | 9 avisos em 940 (G1f) | não morde no bench |
 | o ambiente | `g1g-ambiente.md` | o `llama-server` é o mesmo processo há 5 d 9 h; nunca reiniciou, as flags são as que serviram o r110 |
 
