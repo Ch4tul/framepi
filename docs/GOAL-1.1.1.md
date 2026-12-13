@@ -240,6 +240,8 @@ reimplementado: `tools/g4-morph.ts`, `bench/runner/g4-atoms.py`, `bench/runner/g
 
 **Implementado na branch `b3-affix-facts` (`8637a70`):** `Index.expandFacts` — os mesmos afixos, pedidos a `fts_vocab` em vez dos gatilhos, ligados nas duas passadas onde o recall pontua fatos e experiências; regras ficam como estão. 116/116 testes, `tsc --noEmit` limpo, e o G4 re-medido com a função que entra dá o mesmo: 13 medíveis, 0 hoje, 10 com ela. Falta a outra metade do critério, que é um replay: a penalidade de morfologia do F4 cair e o bloco não crescer.
 
+**O replay do B3 (13/12, B-pt, `framepi-r111b3`, `g1b3-B-pt.md` e `g1b3-f4-B-pt.md`):** overall **72% → 72% (+0,1, 95% −3,8 … +4,1, INCONCLUSIVE)**, cortadas pelo tecto **17 → 13**, e **5 das 6 perguntas de forma já estavam certas sem o B3** — a resposta tinha chegado por outro caminho. Mudou 1 de 6, para pior, o que vale 16 pontos de penalidade e é o que uma ronda se move a si mesma. **O replay não mostra o ganho do B3; mostra que ele não fez mal.** O ganho é o que a porta offline mediu (0 → 10 de 13 notas de forma alcançadas pelo índice, 0 regressões), e a razão de o replay não o ver é estrutural: responder certo não exige que a busca ache a nota.
+
 **E o B22 não se mede aqui:** 0 perguntas, nos 4 mundos, têm um identificador no texto (a regra é a do
 `atoms.py`). É o mesmo motivo do G5a — as versões, caminhos e IPs ficam na conversa, não nas perguntas —
 e o mesmo destino: **opcional, para o uso real**.
