@@ -43,6 +43,18 @@ PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$R
   --replay "$T/world/framepi" > "$T/run-replay.log"
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/full" --sandbox "$SB/full" --model fakefull/fake-model --system full --limit 2 > "$T/run-full.log"
+# `runs/PAUSE` hands the server to whoever needs the model: the runner waits before the next question and
+# picks the round back up when the file goes away, never cutting the one in the middle. Started as a replay
+# so it goes straight to the questions, with FB_PAUSE pointing at a file in the smoke's own directory.
+: > "$T/PAUSE"
+PI_CODING_AGENT_DIR="$T/agent" FB_PAUSE="$T/PAUSE" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/paused" --sandbox "$SB/paused" --model fake/fake-model --limit 2 \
+  --replay "$T/world/framepi" > "$T/run-pause.log" 2>&1 &
+PAUSE_PID=$!
+sleep 12
+{ cat "$T/world/paused/answers.jsonl" 2>/dev/null || true; } | wc -l > "$T/pause.hold"
+rm -f "$T/PAUSE"
+wait "$PAUSE_PID"
 # a copy of the world left where the agent can read it: the run must refuse to start
 mkdir -p "$CANARY" && chmod 755 "$CANARY"
 python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['setup']['people'][0])" "$T/world/world.json" > "$CANARY/copy.txt"
@@ -129,6 +141,15 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
               and c[-1]['sys'] > 3 * c[0]['sys'] and min(x['sys'] for x in c[len(c) // 2:]) > 3 * c[0]['sys'] and c[-1]['last'] in ('user', 'tool')
               and not any('framebench-notes' in l for f in glob.glob(os.path.join(t, 'world', 'full', 'qsessions', '*.jsonl')) for l in open(f)))(
               [json.loads(l) for l in open(os.path.join(t, 'calls-full.jsonl'))]),
+          # the one slot on the server belongs to the round; `runs/PAUSE` is how anyone takes it back for
+          # a moment without losing the round: nothing answered while it stood, everything after it went
+          'runs/PAUSE holds the round and hands it back': (lambda p: open(os.path.join(t, 'pause.hold')).read().strip() == '0'
+              and sum(1 for _ in open(os.path.join(p, 'answers.jsonl'))) >= 4
+              and json.load(open(os.path.join(p, 'meta.json'))).get('paused_s', 0) >= 5
+              and 'PAUSE' in open(os.path.join(t, 'run-pause.log')).read())(os.path.join(t, 'world', 'paused')),
+          'meta.json carries the seconds per answer': (lambda m: m['answers']['n'] >= 4 and m['answers']['median_s'] >= 0
+              and m['answers']['mean_s'] >= m['answers']['median_s'] and 'capped' in m['answers'])(
+              json.load(open(os.path.join(r, 'meta.json')))),
           'loops stopped at the cap': any(a.get('capped') and len(a.get('tools') or []) <= 26 for a in map(json.loads, open(os.path.join(r, 'answers.jsonl'))))
                                       and 'stopped at the tool-call cap' in open(os.path.join(r, 'report.md')).read()}
 for k, v in checks.items():

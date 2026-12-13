@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Os números de cada ronda do G6, lado a lado, num TSV.
+
+    PYTHONPATH=bench python3 -I bench/runner/g6-numbers.py --out g6-numeros.tsv C-ar D-ja
+
+Por ronda: o placar inteiro, o placar **sem as perguntas cortadas no teto** e quantas cortadas, quantos
+fechamentos do A18 dispararam e quantos deles saíram certos, chamadas por pergunta, segundos por
+pergunta (mediana, média, máximo) e os segundos passados com `runs/PAUSE` levantado, `FALSE_UNKNOWN` e
+as classes do I1.
+
+O placar é o do bench (`report.score_run` e `report.summarize`), não um parecido: é o mesmo número que
+sai em `framebench score` e nos compares. A linha do fechamento é lida de `src/core/recall.ts`, para
+este script não poder ficar para trás dela.
+
+Para o critério do G6: as cortadas têm de cair para metade ou menos, o placar sem as cortadas não pode
+cair mais de um ponto, e a média das duas rodadas não pode ficar abaixo da base.
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import statistics
+import sys
+from typing import Any
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bench"))
+from framebench import report  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# as rondas que interessam, na ordem em que fazem sentido ler
+ROUNDS = ["framepi-r110", "framepi-r110b", "framepi-r111q", "framepi-r111q2", "framepi-r111s",
+          "framepi-r111a", "framepi-r111a2"]
+
+
+def closing_line(extension=None):
+    """A linha do fechamento, lida do TS que a ronda usou — `meta.json` diz que extensão foi, e o núcleo
+    fica ao lado dela. Sem ronda dada, lê a do repo. Se o TS mudar a palavra, este script muda com ele."""
+    here = os.path.join(ROOT, "src", "core", "recall.ts")
+    tries = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(extension))), "core", "recall.ts")] if extension else []
+    tries.append(here)
+    for p in tries:
+        try:
+            m = re.search(r'export const NO_MORE = "([^"]+)"', open(p, encoding="utf-8").read())
+            if m:
+                return m.group(1)
+        except OSError:
+            continue
+    return None
+
+
+def closed_in(rundir, line):
+    """As perguntas cujo fecho levou ao fechamento. Lidas na sessão de cada pergunta, que é o que o
+    modelo viu — `answers.jsonl` só regista o texto final."""
+    out = set()
+    if not line or not os.path.exists(os.path.join(rundir, "answers.jsonl")):
+        return out
+    for l in open(os.path.join(rundir, "answers.jsonl"), encoding="utf-8"):
+        if not l.strip():
+            continue
+        r = json.loads(l)
+        f = r.get("session") or ""
+        if not f:
+            continue
+        if not os.path.exists(f):
+            f = os.path.join(rundir, os.path.basename(f))     # uma sessão movida com a ronda
+        try:
+            if line in open(f, encoding="utf-8", errors="replace").read():
+                out.add(r.get("probe"))
+        except OSError:
+            pass
+    return out
+
+
+def ms_stats(path):
+    v = [json.loads(l).get("ms", 0) / 1000 for l in open(path, encoding="utf-8") if l.strip()]
+    if not v:
+        return dict(median=0.0, mean=0.0, mx=0.0)
+    return dict(median=round(statistics.median(v), 1), mean=round(sum(v) / len(v), 1), mx=round(max(v), 1))
+
+
+HEAD = ["world", "round", "n", "overall", "no_capped", "capped", "closed", "closed_ok",
+        "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "FALSE_UNKNOWN", "I1 by class"]
+
+
+def row(world, wdir, rundir, name, line):
+    # report.py is untyped; these three carry the placar, and pyright has nothing to read there
+    meta = {}
+    if os.path.exists(os.path.join(rundir, "meta.json")):
+        meta = json.load(open(os.path.join(rundir, "meta.json"), encoding="utf-8"))
+    line = closing_line(meta.get("framepi")) or line
+    items: Any = report.score_run(world, rundir)
+    summ: Any = report.summarize(items)
+    cost: Any = (report.costs(rundir) or {}).get("question", {})
+    ok = {it["id"]: bool(it["ok"]) for it in items}
+    closed = closed_in(rundir, line)
+    answers = os.path.join(rundir, "answers.jsonl")
+    st = ms_stats(answers) if os.path.exists(answers) else dict(median=0.0, mean=0.0, mx=0.0)
+    fu = sum(1 for it in items if it["cls"] == "FALSE_UNKNOWN" and not it.get("secondary"))
+    i1 = collections.Counter(it["cls"] for it in items if it["dim"].startswith("I1") and not it.get("secondary"))
+    return [wdir, name, str(int(summ.get("n_open") or 0) + int(summ.get("capped") or 0)),
+            f"{100 * float(summ['overall']):.1f}", f"{100 * float(summ['overall_open']):.1f}", str(int(summ["capped"])),
+            str(len(closed)), str(sum(1 for c in closed if ok.get(c))),
+            f"{float(cost.get('tools') or 0.0):.2f}", str(st["median"]), str(st["mean"]), str(st["mx"]),
+            str(meta.get("paused_s", 0)), str(fu),
+            ",".join(f"{k}:{v}" for k, v in sorted(i1.items(), key=lambda x: -x[1]))]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="")
+    ap.add_argument("--rounds", default=",".join(ROUNDS), help="rondas a ler, separadas por vírgula")
+    ap.add_argument("worlds", nargs="+", help="C-ar, ou C-ar/framepi-r111a para uma só ronda")
+    a = ap.parse_args()
+    line = closing_line()
+    rows = []
+    for w in a.worlds:
+        wdir, _, want = w.partition("/")
+        rundir_names = [want] if want else a.rounds.split(",")
+        world = json.load(open(os.path.join(ROOT, "runs", wdir, "world.json"), encoding="utf-8"))
+        for name in rundir_names:
+            rd = os.path.join(ROOT, "runs", wdir, name)
+            if not os.path.exists(os.path.join(rd, "answers.jsonl")):
+                continue
+            rows.append(row(world, wdir, rd, name, line))
+    out = "\t".join(HEAD) + "\n" + "".join("\t".join(r) + "\n" for r in rows)
+    if a.out:
+        open(a.out, "w", encoding="utf-8").write(out)
+        print(f"{a.out}: {len(rows)} rondas · fechamento: {line or 'o TS não exporta NO_MORE'}")
+    else:
+        print(out, end="")
+
+
+if __name__ == "__main__":
+    main()

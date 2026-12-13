@@ -594,6 +594,26 @@ async function setup(): Promise<void> {
   writeFileSync(join(out, "setup.done"), "");
 }
 
+// ---- handing the server over --------------------------------------------------------------------------------
+// The llama-server has one slot, and the agent that drives the bench answers on that same slot: every
+// message it replies to pulls this round's prefix out of the cache, and the next call prefills the whole
+// session again. Measured on 13/12 with the agent working: 113 s per answer on average against 15 s the
+// night before, median 10 s against 5 s, tail past 1200 s. At temperature 0 a recomputed prefix and a
+// reused one also give slightly different tallies, so this is noise between rounds and not only cost.
+// `runs/PAUSE` is how the human or the agent says "I need the model": the runner waits before the next
+// question, or the next turn of a lived day, and never cuts the one in the middle. The question that was
+// mid-flight pays one prefill; the rest pay nothing.
+const PAUSE_FILE = process.env.FB_PAUSE ?? join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), "runs", "PAUSE");
+let pausedMs = 0;
+async function handOver(): Promise<void> {
+  if (!existsSync(PAUSE_FILE)) return;
+  const t0 = RealDate.now();
+  console.log(`  PAUSE: ${PAUSE_FILE} exists — waiting (${new RealDate().toISOString()})`);
+  while (existsSync(PAUSE_FILE)) await new Promise((r) => setTimeout(r, 2000));
+  pausedMs += RealDate.now() - t0;
+  console.log(`  PAUSE: lifted after ${Math.round(pausedMs / 1000)}s`);
+}
+
 // ---- living the sessions ------------------------------------------------------------------------------------
 async function live(day: Session): Promise<void> {
   // a day lived again after a crash starts over in the log too
@@ -607,6 +627,7 @@ async function live(day: Session): Promise<void> {
     ? [{ text: day.turns.map((t) => t.text).join("\n\n"), events: day.turns.flatMap((t) => t.events), task: null }]
     : day.turns;
   for (let i = 0; i < turns.length; i++) {
+    await handOver();
     const t = turns[i];
     setNow(stamp(day.date, i * 12));
     if (t.task) {
@@ -653,6 +674,7 @@ async function ask(at: "mid" | "end"): Promise<void> {
   if (limit) probes = probes.slice(0, limit);
   memoryBefore = at === "mid" ? world.mid : world.sessions.length;
   for (const p of probes) {
+    await handOver();
     const qdir = join(out, "qmem", p.id.replace(/[^\w.@-]/g, "_"));
     rmSync(qdir, { recursive: true, force: true });
     if (existsSync(snap)) cpSync(snap, qdir, { recursive: true });
@@ -768,5 +790,25 @@ if (!st.end) {
   st.end = true;
   save();
 }
-writeFileSync(join(out, "meta.json"), JSON.stringify({ ...meta, finished: new RealDate().toISOString() }, null, 2));
+// a round that ran on a contended server has to show that in the pack: seconds per answer, median and
+// mean, how many stopped at the cap, and how many seconds were handed over with `runs/PAUSE`.
+const answerStats = () => {
+  const rows = jsonl<{ ms: number; capped?: boolean }>(join(out, "answers.jsonl"));
+  if (rows.length === 0) return { n: 0 };
+  const srt = rows.map((r) => r.ms).sort((a, b) => a - b);
+  const mean = rows.reduce((x, r) => x + r.ms, 0) / rows.length;
+  return {
+    n: rows.length,
+    capped: rows.filter((r) => r.capped).length,
+    median_s: Math.round(srt[Math.floor(rows.length / 2)] / 1000),
+    mean_s: Math.round(mean / 1000),
+    max_s: Math.round((srt[srt.length - 1] as number) / 1000),
+  };
+};
+writeFileSync(join(out, "meta.json"), JSON.stringify({
+  ...meta,
+  finished: new RealDate().toISOString(),
+  answers: answerStats(),
+  paused_s: Math.round(pausedMs / 1000),
+}, null, 2));
 console.log(`done: ${out}`);

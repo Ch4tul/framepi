@@ -114,6 +114,18 @@ the only difference between runs is the memory. full rides at the end of the sys
 for every request of a session and for every question, so the server's cache keeps it; as a message after each question
 it would be read again, whole, every time (framebench-1 did that: its full runs are right, only slow). Every run keeps `log.jsonl`, the raw log, for reading.
 
+**One server slot: the round owns it.** The model server answers one request at a time, and the agent that drives
+the bench answers on the same slot. Every message it replies to pulls the round's prefix out of the cache, and the
+next call prefills the whole session again: measured 13/12, a mean of 113 s per answer against 15 s the night before,
+median 10 s against 5 s, tail past 1200 s. At temperature 0 a recomputed prefix and a reused one also give slightly
+different tallies, so a contended server is noise between rounds, not only cost. So: queue the work and leave the
+agent alone until the pack; run the long blocks (a release pass, a G-scale comparison) when nobody is working. When
+someone does need the model mid-round, `touch runs/PAUSE`: the runner waits before the next question, or the next turn
+of a lived day, and never cuts the one in the middle; `rm` the file and the round goes on with a warm cache. The path
+is `<repo>/runs/PAUSE`, or `FB_PAUSE` to point elsewhere. Each round writes what it cost into `meta.json` — `answers`:
+seconds per answer as median, mean and maximum, and how many stopped at the cap; `paused_s`: seconds handed over.
+A round that ran on a contested server shows it in the pack.
+
 The runner is resumable (run it again after a crash; it re-lives the day it stopped in). `--transcript` gives each day as one
 message instead of turn by turn (faster, less real: for iterating only). `--limit N` asks N questions per time point
 (a smoke run). Each run directory holds `answers.jsonl`, `ingest.jsonl`, `tasks.jsonl`, the memory at mid and at the end,
