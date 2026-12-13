@@ -238,6 +238,8 @@ onde as formas saem da raiz por padrões internos e o `learn.ts` aprende afixos 
 não raízes. **O B3 entra.** Medido com o `wordHits` e o `Index.byKind` da extensão, não com um casamento
 reimplementado: `tools/g4-morph.ts`, `bench/runner/g4-atoms.py`, `bench/runner/g4-report.py`.
 
+**Implementado na branch `b3-affix-facts` (`8637a70`):** `Index.expandFacts` — os mesmos afixos, pedidos a `fts_vocab` em vez dos gatilhos, ligados nas duas passadas onde o recall pontua fatos e experiências; regras ficam como estão. 116/116 testes, `tsc --noEmit` limpo, e o G4 re-medido com a função que entra dá o mesmo: 13 medíveis, 0 hoje, 10 com ela. Falta a outra metade do critério, que é um replay: a penalidade de morfologia do F4 cair e o bloco não crescer.
+
 **E o B22 não se mede aqui:** 0 perguntas, nos 4 mundos, têm um identificador no texto (a regra é a do
 `atoms.py`). É o mesmo motivo do G5a — as versões, caminhos e IPs ficam na conversa, não nas perguntas —
 e o mesmo destino: **opcional, para o uso real**.
