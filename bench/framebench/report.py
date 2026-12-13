@@ -45,11 +45,31 @@ def score_run(world, run):
         else:
             r = score(p['ans'], a.get('text', ''))
         items.append(dict(id=p['id'], base=p['base'], dim=p['dim'], at=p['at'], group=p['group'], secondary=p.get('secondary', False),
-                          type=p['ans']['type'], mode=p.get('mode'), lang=p.get('lang', world['lang']), cross=p.get('cross', False), **r))
+                          type=p['ans']['type'], mode=p.get('mode'), lang=p.get('lang', world['lang']), cross=p.get('cross', False),
+                          capped=bool((a or {}).get('capped')), **r))
     log = T.load(os.path.join(run, 'tasks.jsonl'))
     if log or os.path.exists(os.path.join(run, 'ingest.jsonl')):
         items += T.score(log, world)
     return items
+
+
+def overall_of(items):
+    """The overall the way the bench scores it: strict groups inside a dimension, dimensions weighted
+    equally. Split out so the same number can be had with the capped questions left out (§ the
+    standings column): the verdict stays on the full placar, because the turns spent reaching the cap
+    are real cost, but the second number shows how much of a difference is spinning."""
+    by = defaultdict(list)
+    for it in items:
+        if not it.get('secondary'):
+            by[it['dim']].append(it)
+    g = {}
+    for d, its in by.items():
+        groups = defaultdict(list)
+        for it in its:
+            groups[it['group']].append(bool(it['ok']))
+        g[d] = sum(all(v) for v in groups.values()) / len(groups)
+    present = [d for d in DIMS if d in g] or sorted(g)
+    return sum(g[d] for d in present) / len(present) if present else None
 
 
 def summarize(items):
@@ -91,7 +111,11 @@ def summarize(items):
     if tracked:
         extra['tracked_mid'] = sum(bool(a['ok']) for a, _ in tracked) / len(tracked)
         extra['tracked_end'] = sum(bool(b['ok']) for _, b in tracked) / len(tracked)
-    return dict(overall=overall, dims=dims, extra=extra)
+    open_ = [it for it in items if not it.get('capped')]
+    return dict(overall=overall, overall_open=overall_of(open_),
+                capped=sum(bool(it.get('capped')) for it in items if not it.get('secondary')),
+                n_open=sum(1 for it in items if not it.get('secondary') and not it.get('capped')),
+                dims=dims, extra=extra)
 
 
 def costs(run):
@@ -277,8 +301,17 @@ def compare(pairs, margin=0.03, seed=7):
     lo, hi = (boot[50], boot[1949]) if dims else (0.0, 0.0)
     worse = [d for d in dims if res[d]['diff'] < 0 and res[d]['p_holm'] < 0.05]
     better = [d for d in dims if res[d]['diff'] > 0 and res[d]['p_holm'] < 0.05]
+    # how much of this difference is spinning: the same placar with the questions that hit the
+    # tool-call cap left out. The verdict stays on the full one; this is the column beside it.
+    ia = [it for w, a, b in pairs for it in a]
+    ib = [it for w, a, b in pairs for it in b]
+    capped_a = sum(bool(it.get('capped')) for it in ia if not it.get('secondary'))
+    capped_b = sum(bool(it.get('capped')) for it in ib if not it.get('secondary'))
     verdict = 'FAIL' if worse or hi < 0 else 'PASS' if lo > -margin else 'INCONCLUSIVE'
     return dict(dims=res, overall_a=da, overall_b=db, lo=lo, hi=hi, worse=worse, better=better, margin=margin, verdict=verdict,
+                capped_a=capped_a, capped_b=capped_b,
+                open_a=overall_of([it for it in ia if not it.get('capped')]),
+                open_b=overall_of([it for it in ib if not it.get('capped')]),
                 units=sum(res[d]['n'] for d in dims))
 
 
@@ -293,6 +326,11 @@ def render(world, run, items, summ, cst, fun):
     L = [f"# framebench {world['version']} — {meta.get('system', '?')} · {meta.get('model', '?')}",
          '', f"World {world['seed']}/{'+'.join(world.get('langs', [world['lang']]))}. Overall (mean of the dimensions, group-strict): **{pct(summ['overall'])}**.", '',
          '| Dim | | items | groups | item acc | group acc | wrong answer | false "unknown" | format | main errors |', '|---|---|---|---|---|---|---|---|---|---|']
+    if summ.get('capped'):
+        L.insert(3, f"Stopped at the tool-call cap: **{summ['capped']}** of the questions in this placar, scored as answered without an answer. "
+                    f"The same placar with those left out: **{pct(summ['overall_open'])}** (against {pct(summ['overall'])} with "
+                    "them). The verdict stays the full one, because the turns spent reaching the cap are real cost; this says how "
+                    "much of the difference is spinning.")
     for d in DIMS:
         v = summ['dims'].get(d)
         if not v:
@@ -361,6 +399,10 @@ def render_compare(cmp, la='A', lb='B'):
         if v:
             L.append(f"| {d} | {NAMES[d]} | {v['n']} | {pct(v['a'])} | {pct(v['b'])} | {100 * v['diff']:+.0f} | "
                      f"{100 * v['lo']:+.0f} … {100 * v['hi']:+.0f} | {v['p_holm']:.2f} |")
+    if cmp.get('capped_a') or cmp.get('capped_b'):
+        L += ['', f"At the tool-call cap: **{cmp['capped_a']}** of the questions in {la}, **{cmp['capped_b']}** in {lb}. The same placar "
+              f"with those questions left out: **{pct(cmp['open_a'])} → {pct(cmp['open_b'])}**. The verdict stays on the full "
+              "one, because the turns spent reaching the cap are real cost; this says how much of the difference is spinning."]
     L += ['', f"PASS: the overall's 95% interval stays above −{100 * cmp['margin']:.0f} points and no dimension is worse (Holm-adjusted "
           f"p < 0.05). FAIL: the overall is below zero or a dimension is worse. INCONCLUSIVE: a drop beyond the margin cannot be "
           f"ruled out with these questions. The margin must exceed what a system shows against itself (the noise run)."]
@@ -416,6 +458,13 @@ def table(groups, ref=None, margin=0.03):
         out['wrong'] = sum((not it['ok']) and it['cls'] not in ('FALSE_UNKNOWN', 'FORMAT', 'MISSING') for it in its) / max(1, len(its))
         cr = [it for it in its if it.get('cross')]
         out['cross'] = sum(bool(it['ok']) for it in cr) / len(cr) if cr else None
+        od = {}
+        for d in DIMS:
+            v = [ok for _, xs in e['worlds'] for (dd, _g), ok in group_outcomes([it for it in xs if not it.get('capped')]).items() if dd == d]
+            if v:
+                od[d] = sum(v) / len(v)
+        odm = [od[d] for d in DIMS if d in od]
+        out['open'] = sum(odm) / len(odm) if odm else None
         out['q'] = sum(e['q']) / len(e['q']) if e['q'] else None
         out['t'] = sum(e['t']) / len(e['t']) if e['t'] else None
         sv = [c for c in e['ing'] if c.get('refused') is not None]
@@ -468,6 +517,9 @@ def table(groups, ref=None, margin=0.03):
         L.append('| | saves refused | ' + ' | '.join(pct(P[l]['refused']) if P[l]['refused'] is not None else '–' for l in labels) + ' |')
     if any(P[l]['capped'] for l in labels):
         L.append('| | messages stopped at the tool-call cap | ' + ' | '.join(f"**{P[l]['capped']}**" if P[l]['capped'] else '0' for l in labels) + ' |')
+        L.append('| **all but those** | the same placar with the capped questions left out: the verdict stays on the full one, '
+                 'the turns spent reaching the cap are real cost, this says how much of a difference is spinning | '
+                 + ' | '.join(pct(P[l].get('open')) for l in labels) + ' |')
     L += ['', f'▼ / ▲: {ref} is significantly better / worse than that system on the same questions (Holm-adjusted p < 0.05).', '']
     if H:
         L += [f'**{ref} against each**', '']

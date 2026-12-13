@@ -172,12 +172,49 @@ def scorer_checks():
     return bad
 
 
+def report_checks():
+    """The capped column: a question that hit the tool-call cap stays in the verdict and leaves the
+    placar beside it. Without that separation a difference in spinning reads as a difference in memory."""
+    from .report import compare, summarize
+    bad = []
+
+    def it(id, dim, group, ok, capped=False):
+        return dict(id=id, base=id, dim=dim, group=group, at='end', secondary=False, mode=None, lang='en',
+                    cross=False, ok=ok, cls='' if ok else 'FORMAT', capped=capped, extracted=None, type='value')
+
+    items = [it('1', 'F1', 'g1', True), it('2', 'F1', 'g1', False, capped=True), it('5', 'F1', 'g3', True, capped=True),
+             it('3', 'F2', 'g2', True), it('4', 'F2', 'g2', True)]
+    s = summarize(items)
+    if s['capped'] != 2:
+        bad.append(('capped count', s['capped'], 2))
+    if abs(float(s['overall']) - 0.75) > 1e-9:
+        bad.append(('the verdict keeps the capped in', s['overall'], 0.75))
+    if abs(float(s['overall_open']) - 1.0) > 1e-9:
+        bad.append(('the placar beside it drops them', s['overall_open'], 1.0))
+    clean = summarize([it('1', 'F1', 'g1', True), it('2', 'F2', 'g2', False)])
+    if clean['capped'] or clean['overall_open'] != clean['overall']:
+        bad.append(('nothing capped: the two placars are the same',
+                    (clean['capped'], clean['overall_open'], clean['overall']), (0, 0.5, 0.5)))
+    c = compare([(None, [it('1', 'F1', 'g1', True), it('2', 'F2', 'g2', False, capped=True)],
+                       [it('1', 'F1', 'g1', True), it('2', 'F2', 'g2', True)])])
+    if (c['capped_a'], c['capped_b']) != (1, 0):
+        bad.append(('compare counts the cap per side', (c['capped_a'], c['capped_b']), (1, 0)))
+    if not c['open_a'] or not c['open_b'] or abs(float(c['open_a']) - 1.0) > 1e-9 or abs(float(c['open_b']) - 1.0) > 1e-9:
+        bad.append(('compare shows both sides without the cap', (c['open_a'], c['open_b']), (1.0, 1.0)))
+    return bad
+
+
 def run(seeds):
     total = 0
     sc = scorer_checks()
     total += len(sc)
     print(f'scorer: {len(SCORER) + 6} cases, {len(sc)} problems')
     for b in sc:
+        print('   ', b)
+    rc = report_checks()
+    total += len(rc)
+    print(f'report: the capped column, {len(rc)} problems')
+    for b in rc:
         print('   ', b)
     for seed in seeds:
         for lang in LANGS:

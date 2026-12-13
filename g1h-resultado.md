@@ -48,16 +48,34 @@ As duas perdas estáveis são `F3.035@end` e `T2.111@end`, e as duas morrem da m
 Uma delas nem foi cortada na 1.1.0; na base foi. Não há ali uma mudança de comportamento da memória,
 há perguntas no limite do tecto.
 
-## O tecto, que é a única coisa que se moveu de forma consistente
+## O tecto: a coluna nova separa o giro da memória
 
-| mundo | cortadas 1.1.0 | cortadas 1.1.0 repetida | cortadas base | cortadas base repetida |
+O `framebench compare` e o `score` passaram a trazer, ao lado do placar, quantas perguntas bateram no
+tecto de 24 chamadas e **o mesmo placar sem elas** (a coluna pedida na linha do framebench-2; fica
+em `bench/framebench/report.py`, com o check no `selftest`). Os quatro pares desta corrida:
+
+| par | placar inteiro | **sem as cortadas** |
+|---|---|---|
+| C-ar · r110 × r110b | 67 → 69 (+2,2) | **88 → 89** |
+| C-ar · r111q × r111q2 (mesmo código) | 60 → 69 (**+8,9**) | **84 → 88** |
+| D-ja · r110 × r110b | 71 → 71 (+0,7) | **90 → 87** |
+| D-ja · r110b × r111q | 71 → 65 (**−5,9, FAIL**) | **87 → 88** |
+
+Duas coisas aqui, e as duas importam:
+
+1. **A queda que sobra no D-ja é o tecto.** Com as perguntas cortadas fora, o `r110b × r111q` passa de
+   −5,9 (FAIL) para **+1**. Não é a memória a responder pior: são perguntas que gastaram as 24 chamadas
+   e chegaram sem `ANSWER:` — o `FORMAT` que as pontua como resposta errada.
+2. **O ruído também é em parte o tecto.** A repetição da base no C-ar cai de +8,9 para +4 quando as
+   cortadas saem: metade do que parecia sinal era giro. Ainda resta ruído, mas o tecto é a maior parte.
+
+| mundo | cortadas 1.1.0 | 1.1.0 repetida | base | base repetida |
 |---|--:|--:|--:|--:|
 | C-ar | 44 (19%) | 45 (19%) | 53 (23%) | 47 (20%) |
 | D-ja | 42 (18%) | 40 (17%) | 52 (22%) | — |
 
-A base corta ~+3 pontos percentuais de perguntas no C-ar e +4 no D-ja. É pouco, é o único sinal que
-aparece dos dois lados repetidos, e é onde o framebench-2 devia pôr uma coluna própria em vez de o
-`FORMAT` esconder.
+A base corta ~+3 pontos percentuais de perguntas no C-ar e +4 no D-ja. É o único sinal que aparece dos
+dois lados repetidos — e é dele que trata a coluna, não do `FORMAT` escondido na tabela por dimensão.
 
 ## O que fica excluído, com o número ao lado
 

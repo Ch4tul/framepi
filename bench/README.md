@@ -156,8 +156,18 @@ version at temperature 0. With that, the same version passes about 57% of the ti
 92% on ten: a version against a version runs on **ten worlds** (seeds A–J). That is cheap: it needs only the framepi
 runs, not the baselines. The baselines are for the standings, once per bench version.
 
-**A change that acts only when answering** (how recall answers, the protocol's wording) is measured first with
-`--replay`: the questions again on the memory a finished run left, so the noise of living the days again is gone.
+**How much of a difference is spinning?** A question that spends its 24 tool calls and never writes `ANSWER:` is scored
+as a wrong answer — right about the cost, wrong about the memory. So every report, `compare` and standings carry, beside
+the placar, how many questions hit the cap and **the same placar with those questions left out**. The verdict stays on
+the full one, because the turns spent reaching the cap are real cost. Measured on replays of framepi 1.1.1: 17 to 23% of
+the questions hit the cap, the placar without them is 84 to 90%, and a −5,9 FAIL between a 1.1.0 round and a 1.1.1 round
+became **+1** once the capped questions were out. The separation is checked in `selftest` (the `report:` line).
+
+**The noise, measured.** The same version, the same memory, temperature 0, replayed: +2,2 in one world, +0,7 in another,
+**+8,9 in a third** — one world moved nine points against itself. One replay per side is not a judgement. Require both
+rounds of a side to show the same thing (`bench/runner/stable-losses.py`: 51 of 234 questions flip between two rounds of
+one version, 2 are stable losses), or compare the mean of two rounds per side (`bench/runner/mean-compare.py`, same
+bootstrap as `compare`).
 A replay of the same version on one world gives the replay's own noise.
 A version that also raises the cost (tokens per question or per turn) is not an improvement, whatever the score.
 
