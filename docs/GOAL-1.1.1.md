@@ -72,6 +72,8 @@ Média das dimensões, grupos estritos, 4 mundos:
 
 Uma rodada contra uma rodada não decide nada: o mesmo código mexeu 9 pontos no C-ar.
 
+**Regra de operação: o servidor fica só para o bench enquanto uma rodada roda.** O llama-server tem um slot só, e a IA que opera o bench roda nele. Cada mensagem dela apaga do cache o prefixo da rodada, que então refaz o pre-fill a cada chamada. Em 13/12, com a IA trabalhando, as respostas ficaram ~7× mais lentas (média de 113 s contra 15 s na madrugada anterior), com cauda de 300 a 1.200 s. À temperatura 0, cache e recomputação também dão contas levemente diferentes, então isso entra no ruído. Por isso: enfileirar, deixar a IA parada até o pacote e rodar os blocos longos (G6, G3) de madrugada. Não sobra memória para uma segunda instância. Quando for preciso falar com a IA no meio de uma rodada, usar o `runs/PAUSE`: o runner espera antes da próxima pergunta, e a rodada continua com o cache quente.
+
 1. **Agora, na GPU:** a base repetida no D-ja (`r111q2`), que é a segunda rodada da base para o G6. Ao mesmo tempo, a IA implementa o A18.
 2. **G6:** o A18 em duas rodadas no C-ar e duas no D-ja, contra as duas da base em cada um (~4 a 5 h; sem giro, as rodadas são mais rápidas).
 3. **Congelar o framebench-2.** A coluna das cortadas já entrou, e o G5a e o G4 não pedem medida nova. Gerar os **10** mundos (A a J) com o framebench-2; os A a D da calibração são do framebench-1 e não servem. Tag `fb-2.0`.
