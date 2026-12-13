@@ -5,6 +5,19 @@ that measures them is named, so they can be checked rather than believed.
 
 ## Unreleased (1.1.1)
 
+- **A run runs out of searches and is handed what they found.** `framepi_recall` answers a request up to
+  `C.recallBudget` (10) times; the call after that does not search — it closes, giving back the notes this
+  run's searches put on the screen, the ones that came back most often first and the newest of the ties,
+  rendered as a search renders them. Every call after the closing answers with one line. The closing only
+  names notes that still hold and are still visible to the context asking. In the calibration, 120 questions
+  spent all 24 calls and framepi got **0** of them right, while the same model with no tool answered **86 of
+  those same 120** (72%) — the tool was removing the obligation to answer; 44% of the searches inside those
+  questions brought nothing new, and in 70% the answer was already on the screen. The A9
+  (`nothing (same search as before)`) leaves with it: an invitation to try once more where this one ends the
+  asking. Measured by the G6 (`r111a`, two rounds per side against the base, with and without the questions
+  stopped at the cap); the criterion is the capped questions falling by half, the placar without them not
+  falling more than a point, and the mean of two rounds not below the base. `npm test` 118, smoke 23.
+
 - **Japanese rules come back when the verb is conjugated.** A trigger word like 書く now finds 書いた in a request:
   a kanji stem followed by a kana the memory has seen alternate with the word's own after other kanji (く/い, る/た,
   む/ん), learned from what it wrote, with no list of the language. A stem of two kanji or more matches with any
