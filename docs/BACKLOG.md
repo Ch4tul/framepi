@@ -16,6 +16,7 @@ Base: `111-q` em `90ccc56` (a main + A15 + `FB_PROJECT` + a checagem da memória
 3. **Mudança de protocolo custa o cache de todo mundo uma vez.** Todas as que passarem no teste saem juntas numa release só.
 4. **Numeração estável.** Os § e os D da spec não mudam de número entre versões, porque os comentários do código citam esses números.
 5. **Sem mecanismo novo sem um caso que falha.** E todo mecanismo novo diz qual existente ele substitui.
+6. **Uma ronda não chega a uma conclusão.** A mesma extensão, na mesma memória, à temperatura 0, move **±9 pontos** num mundo (C-ar: `r111q` 60% × `r111q2` 69%) e **±5** noutro (D-ja). Uma diferença só vale se **as duas rondas de cada lado** a mostrarem (`bench/runner/stable-losses.py`: no C-ar, 51 de 234 perguntas mudam dentro do mesmo código e só 2 são perdas estáveis), ou se a **média de duas rondas de cada lado** a mostrar (`bench/runner/mean-compare.py`). O ruído que o critério chama "ruído" foi medido a 13/12: é maior que a margem de 3 pontos.
 
 ---
 
@@ -219,6 +220,8 @@ Com o teto de 24 chamadas, o bench não tem como provar o A9: o laço idêntico 
 **Na calibração completa:** para contar ou listar, o modelo enumera com `#n`, uma busca por pessoa ("quantos amigos meus têm papagaio" foi até o teto assim).
 
 **Medido por:** framebench (o G1 do `goal.md`, junto com o A13). As perguntas paradas no teto (na calibração completa: A-en 13, B-pt 16, C-ar 43, D-ja 48) devem cair; o F3 (listas), o T1 e o I1 (abstenção) devem subir; e nada pode piorar, principalmente as abstenções erradas, as que dizem UNKNOWN quando havia resposta.
+
+**Resultado (13/12, G1h): fica, mas não explica a queda.** A base sem o A9 (`r111s`, C-ar, parado aos 188/235 porque a corrida individual passou a custar 10-15 min por pergunta) teve **20% de perguntas cortadas contra 23%** da base com o A9, e **7,87 chamadas por pergunta contra 8,46**. Sem o aviso a modelo volta a repetir buscas vazias (25 sessões com 3+ buscas a devolver `nothing.`), mas não explode. O A9 continua dentro porque o caso que o pediu é real (5 095 chamadas idênticas numa pergunta na calibração), não porque o bench o defenda — e o bench não o consegue medir: o teto de 24 chamadas de hoje já corta antes da espiral de 5 095.
 
 ### A11 — As dicas do recall uma vez por pedido (era o B5)
 

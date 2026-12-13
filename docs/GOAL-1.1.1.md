@@ -165,6 +165,21 @@ Antes de rodar, vale anotar se o servidor do llama.cpp ou o contêiner foi reini
 - **A fila foi trocada:** primeiro o `r111q2` e o `r110b` (C-ar e D-ja), que decidem o G1g; o `r111s` (sem o A9) vem depois, retomado de onde parou.
 - **O que o `r111s` já mostra, parcial:** sem o A9, o modelo repete a mesma busca vazia e bate no teto: 11 cortadas em 48 respostas. O A9 parece ajudar, não atrapalhar.
 
+**Resultado do G1h (13/12, 00:53): a queda não é real e o critério está errado.** (`g1h-resultado.md`)
+
+| mundo | 1.1.0 | 1.1.0 repetida | base | base repetida |
+|---|--:|--:|--:|--:|
+| C-ar | 67 | **69** | **60** | **69** |
+| D-ja | 71 | **71** | 65 | — |
+
+- **O mesmo código da base fez 60% e 69% no C-ar** (`r111q` × `r111q2`: +8,9, 95% +3,6 … +14,1, PASS). O `r111q` foi uma tiragem baixa; o ruído de uma repetição é de **±9 pontos** no mundo que acusou a queda.
+- O r110 repetiu quase igual (67 → 69, +2,2, INCONCLUSIVE): a referência não estava alta.
+- **Com duas rondas de cada lado** (`bench/runner/mean-compare.py`): 68% → 65%, **−3,6 (95% −7,7 … +0,7) → INCONCLUSIVE**.
+- **As perdas estáveis são duas perguntas** (`bench/runner/stable-losses.py`): `F3.035@end` e `T2.111@end`, ambas `FORMAT` com `capped: calls` — estouraram as 24 chamadas. 51 de 234 perguntas mudam entre duas rondas do mesmo código.
+- O A9 sai da lista dos suspeitos: sem ele, 20% de cortadas contra 23% da base e 7,87 chamadas por pergunta contra 8,46 (parcial, 188/235).
+- **Consequência para o G1c:** `≥ +4,5` medido numa ronda de cada lado não é julgamento possível — o ruído duma repetição (±9 no C-ar, ±5 no D-ja) é maior que a margem de 3 pontos. Ou o critério compara **médias de duas rondas**, o que o `mean-compare.py` já faz, ou baixa-se o número e diz-se que é direcção, não medida.
+- O que se moveu de forma consistente é o **tecto de 24 chamadas**: cortadas 19→23% no C-ar, 18→22% no D-ja. É a única coisa que aparece dos dois lados repetidos, e é onde o framebench-2 ganha uma coluna.
+
 
 
 ### G1b — O B18 no replay (~3,5 h, depois do G1e e com o B18 implementado)
