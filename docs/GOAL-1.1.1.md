@@ -57,8 +57,8 @@ Média das dimensões, grupos estritos, 4 mundos:
 | A7, A12 | engenharia | testes unitários | na implementação | — |
 | B4 (podar o `branch`) | decisão | — (8 usos em 4 mundos) | na spec | — |
 | B1+B2 (dieta) | opcional | **G1c** | **falta eu escrever os textos** | nenhuma dimensão pior |
-| B3 (morfologia) | opcional | **G4** (offline) | eu preparo, ou rodo aqui (tenho as memórias finais e os mundos) | a nota volta mais, nenhuma perde |
-| B22 (identificador inteiro) | opcional | **G4**, na mesma passada | junto com o G4 | idem |
+| B3 (morfologia) | **G4 ✓ medido** | **G4 (offline): 0 → 10 de 13 notas voltam, 0 regressões** | entra na 1.1.1 | a nota volta mais, nenhuma perde — foi cumprido |
+| B22 (identificador inteiro) | **G4 ✓ medido: 0 perguntas dos 4 mundos têm identificador no texto** | **não se mede neste bench** (o mesmo motivo do G5a: o mundo sintético não escreve versões, caminhos nem IPs nas perguntas) | **fica opcional, para o uso real** | — |
 | B21 (identificadores esquecidos) | opcional | **G5a ✓: 0 de 940 perguntas cobram identificador esquecido** | **fica opcional, para o uso real; o G5b não roda e o framebench-2 não muda** | — |
 | B18 (conversa no índice) | opcional | **G1b** (replay) | falta implementar | F2, F3 e A2 sobem; fora do ruído (≥ 4 pontos) ou o G3 decide |
 
@@ -67,7 +67,7 @@ Média das dimensões, grupos estritos, 4 mundos:
 A GPU é o gargalo, com um slot só. Então os testes que rodam sem modelo vão em paralelo com ela, e tudo o que não depende da 1.1.1 roda enquanto eu escrevo a spec e a IA implementa.
 
 1. **Agora, na GPU:** o G1g (o r110 de novo no C-ar e no D-ja, ~2 h). O G1e e o G1f deram FAIL; a parte 1 vale ~1 ponto e fica, e a queda que sobra (−3,4) precisa do G1g para saber se é real.
-2. **Agora, só CPU, em paralelo:** o G4 (B3 + B22) e o G5a (B21), numa passada só.
+2. **Agora, só CPU, em paralelo:** o G4 (B3 + B22) e o G5a (B21), numa passada só. **Feitos os dois (13/12): o B3 entra (0 → 10 de 13, 0 regressões); o B22 e o B21 não se medem neste bench (0 perguntas).**
 3. **Agora, eu:** os textos do B1+B2, que o G1c precisa.
 4. **Logo depois do G1e, na GPU:**
    - o G2b e o G2c (minutos);
@@ -220,6 +220,27 @@ O harness de escrita do G2, em duas voltas. 40 casos (20 de nota, 20 de regra; m
 ### G4 — Morfologia, offline (minutos, sem modelo)
 
 O B3 (morfologia nos fatos e na busca; hoje só os gatilhos têm) e o árabe (−67% com outra forma da palavra, contra 0 a 17% nos outros idiomas). Para cada pergunta de "outra forma da palavra" dos 4 mundos da calibração: a nota com a resposta na memória final, e se a busca do framepi com a palavra na forma da pergunta acha essa nota (entre as 12 primeiras) hoje, e com o casamento por afixos dos gatilhos (o do A8) ligado também para os fatos. **Decide:** se o B3 entra na 1.1.1, e se o árabe precisa de algo que afixo não resolve (as formas derivam da raiz por padrões internos). **Na mesma passada, o B22:** as perguntas com um átomo no texto (versão, caminho, endereço); a nota da resposta volta entre as 12 primeiras com e sem os átomos no índice, e nenhuma pergunta sem átomo perde a dela.
+
+**Resultado do G4 (13/12, `g4.md`):**
+
+| | |
+|---|--:|
+| perguntas de forma nos 4 mundos | 24 |
+| a resposta não está na memória final (o nome aceite não aparece em nenhuma nota) | 11 |
+| **medíveis** | **13** |
+| a nota volta entre as 12 primeiras **hoje**, com a pergunta de forma | **0** |
+| **com os afixos dos gatilhos ligados também para os fatos (B3)** | **10** |
+| a gémea `plain` (as palavras com que o facto foi dito), no mesmo ranking | 13 |
+| regressões | 0 |
+
+Ficam de fora 3: duas de composto inglês (*songwriter* / *construtor de retrato*) e uma árabe (معلّم رقص),
+onde as formas saem da raiz por padrões internos e o `learn.ts` aprende afixos vistos no vocabulário,
+não raízes. **O B3 entra.** Medido com o `wordHits` e o `Index.byKind` da extensão, não com um casamento
+reimplementado: `tools/g4-morph.ts`, `bench/runner/g4-atoms.py`, `bench/runner/g4-report.py`.
+
+**E o B22 não se mede aqui:** 0 perguntas, nos 4 mundos, têm um identificador no texto (a regra é a do
+`atoms.py`). É o mesmo motivo do G5a — as versões, caminhos e IPs ficam na conversa, não nas perguntas —
+e o mesmo destino: **opcional, para o uso real**.
 
 ### G1c — B1 e B2, a dieta do protocolo (~3,5 h, replay)
 

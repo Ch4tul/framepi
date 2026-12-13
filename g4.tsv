@@ -1,0 +1,25 @@
+world	probe	lang	notes	hoje	com_B3	plain	posicao_hoje	posicao_B3	palavras_da_forma	afixos_acrescentados
+A-en	F4.075@end	en	1	0	1	1	-1	1	is boat builder	2
+A-en	F4.077@end	en	1	0	1	1	-1	1	is stamp collector	2
+A-en	F4.079@end	en	1	0	0	1	-1	-1	is songwriter	0
+A-en	F4.081@end	en	1	0	1	1	-1	1	is crab catcher	2
+A-en	F4.083@end	en	1	0	1	1	-1	1	is dance teacher	2
+A-en	F4.085@end	pt	0	0	0	0	-1	-1	pintor de retrato	0
+B-pt	F4.075@end	pt	1	0	1	1	-1	5	construtor de barco	1
+B-pt	F4.077@end	pt	3	0	1	1	-1	1	cacador de caranguejo	1
+B-pt	F4.079@end	pt	1	0	1	1	-1	1	pintor de retrato	2
+B-pt	F4.081@end	en	1	0	1	1	-1	1	is dance teacher	2
+B-pt	F4.083@end	en	1	0	0	1	-1	-1	is songwriter	0
+B-pt	F4.085@end	en	0	0	0	0	-1	-1	is stamp collector	1
+C-ar	F4.075@end	ar	4	0	0	1	-1	-1	معلّم رقص	0
+C-ar	F4.077@end	en	0	0	0	0	-1	-1	is crab catcher	0
+C-ar	F4.079@end	en	0	0	0	0	-1	-1	is portrait painter	1
+C-ar	F4.081@end	ar	1	0	1	1	-1	1	جامع طوابع	1
+C-ar	F4.083@end	ar	0	0	0	0	-1	-1	باني قارب	1
+C-ar	F4.085@end	ar	0	0	0	0	-1	-1	كاتب أغنية	0
+D-ja	F4.075@end	ja	0	0	0	0	-1	-1	える	0
+D-ja	F4.077@end	ja	0	0	0	0	-1	-1	捕る	0
+D-ja	F4.079@end	ja	0	0	0	0	-1	-1	書く くの	2
+D-ja	F4.081@end	en	0	0	0	0	-1	-1	is boat builder	2
+D-ja	F4.083@end	en	1	0	1	1	-1	1	is stamp collector	2
+D-ja	F4.085@end	ja	0	0	0	0	-1	-1	描く くの	2
