@@ -59,6 +59,33 @@ export class Index {
     return `(${terms.map((t) => `"${t}"`).join(` ${op} `)})`;
   }
 
+  private expCache: { kn: Known | null; vocab: string[]; map: Map<string, string[]> } = { kn: null, vocab: [], map: new Map() };
+
+  /**
+   * B3 (§3.4): the affixes this memory learned, asked of the index instead of only of the rules'
+   * triggers — a search for `migrations` reaches the fact that says `migrated`. Nothing is learned
+   * here: the words come from `fts_vocab` and the link is the same `wordHits` the triggers use, so
+   * the morphology is the memory's own, not a list of suffixes. Facts and experiences; rules are
+   * matched by their triggers, which keep their words whole.
+   *
+   * Cached per learned vocabulary: one pass over the vocabulary per new word asked, not per search.
+   */
+  expandFacts(terms: string[], known?: Known): string[] {
+    const kn = known ?? this.affixes.get();
+    if (terms.length === 0 || kn[0].size === 0) return terms;
+    if (this.expCache.kn !== kn) this.expCache = { kn, vocab: this.ledger.col("SELECT term FROM fts_vocab").map(String), map: new Map() };
+    const out = [...terms];
+    for (const t of terms) {
+      let more = this.expCache.map.get(t);
+      if (more === undefined) {
+        more = [...wordHits(this.expCache.vocab, [t], kn)].filter((x) => x !== t).slice(0, C.expandedPer);
+        this.expCache.map.set(t, more);
+      }
+      for (const m of more) if (!out.includes(m)) out.push(m);
+    }
+    return out;
+  }
+
   /** [(id, hash, indexed words)] of the visible frames of a kind with some of the terms, best first. */
   byKind(terms: string[], kind: string, limit: number): { id: number; hash: string; text: string }[] {
     const sc = this.ledger.scopes();

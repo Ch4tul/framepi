@@ -104,12 +104,13 @@ function main() {
       const qWords = wordsOf(f.q);
       const notes = new Set(answerNotes(frames, f.ans.accept ?? [f.ans.gold], wordsOf(plain?.q ?? f.q)));
       const diff = plain ? qWords.filter((t) => !wordsOf(plain.q).includes(t)) : qWords;
-      const expanded = [...qWords];
+      // what B3 adds is the function that ships: `Index.expandFacts`, not a copy of it here. The
+      // words below are only the bookkeeping of which word brought which form.
+      const expanded = idx.expandFacts(qWords);
       const added: Record<string, string[]> = {};
       for (const t of diff.length ? diff : qWords) {
-        const more = [...wordHits(vocab, [t], known)].filter((x) => !expanded.includes(x)).slice(0, 6);
+        const more = [...wordHits(vocab, [t], known)].filter((x) => x !== t).slice(0, 6);
         if (more.length) added[t] = more;
-        expanded.push(...more);
       }
       out.push({
         world: w, item: "B3", probe: f.id, note: notes.size, question: f.q,

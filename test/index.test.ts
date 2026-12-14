@@ -125,3 +125,22 @@ test("what a rule scored since its content version (§4.4)", () => {
   for (const [id, v] of Object.entries(g.trusted as Record<string, boolean>)) assert.equal(l.trusted(Number(id)), v, `trusted #${id}`);
   for (const [id, v] of Object.entries(g.trustedPath as Record<string, boolean>)) assert.equal(l.trustedPath(Number(id)), v, `trusted path #${id}`);
 });
+
+// §3.4, B3: the same affixes, asked of the index instead of only of the rules' triggers.
+test("the affixes the memory learned reach the facts, and lose nothing", () => {
+  const { l: lf, i: ix2 } = memory();
+  const kn2 = new Affixes(lf).get();
+  assert.deepEqual(ix2.expandFacts(["migrations"], COLD), ["migrations"], "a memory that learned nothing asks exactly what was asked");
+  assert.deepEqual(ix2.expandFacts([], kn2), [], "nothing asked, nothing added");
+  const exp = ix2.expandFacts(["migrations"], kn2);
+  assert.ok(exp.includes("migrations"), "the word asked stays in");
+  assert.ok(exp.some((t) => ["migration", "migrated", "migrating"].includes(t)), "the forms this memory wrote come with it");
+  assert.equal(ix2.byKind(["migrations"], "fact", 12).length, 0, "without them the other form finds nothing");
+  assert.ok(ix2.byKind(exp, "fact", 50).length > 0, "with them it finds the fact that says `migrated`");
+  // the expansion only adds words, so a search that found something cannot come back with less
+  for (const q of [["tests"], ["migration"], ["closing"], ["falha"], ["ana"]]) {
+    const before = ix2.byKind(q, "fact", 50).map((r) => r.id);
+    const after = ix2.byKind(ix2.expandFacts(q, kn2), "fact", 50).map((r) => r.id);
+    for (const id of before) assert.ok(after.includes(id), `${q[0]} lost #${id} when the affixes were turned on`);
+  }
+});

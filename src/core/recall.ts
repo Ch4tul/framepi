@@ -125,7 +125,10 @@ export class Recall {
     const tq = tokens(q.replace(/#[0-9]*/g, " "));
     if (tq.length > 0) {
       // one queue per kind, interleaved: the kind that piles up hides no other (§5.8)
-      const queues = (["fact", "rule", "experience"] as const).map((kind) => this.index.byKind(tq, kind, C.searchLimit).map((r) => r.id));
+      // facts and experiences are asked with the memory's affixes too (B3, §3.4): `migrations` finds
+      // the fact that says `migrated`. Rules are not: their triggers keep their words whole.
+      const queues = (["fact", "rule", "experience"] as const).map((kind) =>
+        this.index.byKind(kind === "rule" ? tq : this.index.expandFacts(tq), kind, C.searchLimit).map((r) => r.id));
       const found: number[] = [];
       for (let k = 0; k < C.searchLimit; k++) for (const f of queues) if (k < f.length) found.push(f[k] as number);
       found.length = Math.min(found.length, C.searchLimit); // the interleaving is capped too
@@ -367,7 +370,9 @@ export class Recall {
       };
       const queue: [string, number, number, string, string][] = [];
       for (const kind of ["fact", "experience"] as const) {
-        for (const [pos, r] of this.index.byKind(query, kind, C.candidates).entries()) queue.push([kind, pos, r.id, r.hash, r.text]);
+        // the same affixes as the search above (B3, §3.4): what is around a question is found by the
+        // same words that find the question itself
+        for (const [pos, r] of this.index.byKind(this.index.expandFacts(query), kind, C.candidates).entries()) queue.push([kind, pos, r.id, r.hash, r.text]);
       }
       for (const [kind, pos, i, h, words] of queue) {
         if (sel.has(i)) continue;
