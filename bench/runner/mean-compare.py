@@ -30,10 +30,26 @@ DIMS = report.DIMS
 WD = ""  # o mundo da corrida, posto no main antes de usar
 
 
-def merged(world, runs):
-    """o resultado de cada grupo: a média das rodadas desse lado."""
-    per = [report.group_outcomes(report.score_run(world, os.path.join(ROOT, "runs", WD, r)))
+def merged(arg, runs, pool=False):
+    if isinstance(arg, str):
+        return _merged(arg, runs, pool)
+    out = {}
+    for w in arg:
+        out.update(_merged(w, runs, pool))
+    return out
+
+
+def _merged(wname, runs, pool=False):
+    """o resultado de cada grupo: a média das rodadas desse lado.
+
+    `pool=True` junta vários mundos num só compare: a chave passa a `(dimensão, mundo:grupo)`, que
+    agrupa pela mesma dimensão e não deixa dois mundos partilharem um grupo. É a pergunta do release
+    — a 1.1.0 contra a 1.1.1 — respondida com os mundos os dois a contar."""
+    world = json.load(open(os.path.join(ROOT, "runs", wname, "world.json"), encoding="utf-8"))
+    per = [report.group_outcomes(report.score_run(world, os.path.join(ROOT, "runs", wname, r)))
            for r in runs]
+    if pool:
+        per = [{(k[0], f"{wname}:{k[1]}"): v for k, v in p.items()} for p in per]
     keys = set.intersection(*[set(p) for p in per]) if per else set()
     return {k: sum(p[k] for p in per) / len(per) for k in keys}
 
@@ -43,13 +59,15 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--margin", type=float, default=0.03)
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("world")
+    ap.add_argument("world", help="o mundo, ou vários separados por vírgula (C-ar,D-ja) para contar os dois juntos")
     ap.add_argument("runs", nargs=4, help="A1 A2 B1 B2 — os dois primeiros de um lado, os outros dois do outro")
     a = ap.parse_args()
     global WD
-    wdir, runs, WD = a.world, a.runs, a.world
-    world = json.load(open(os.path.join(ROOT, "runs", wdir, "world.json"), encoding="utf-8"))
-    ga, gb = merged(world, runs[:2]), merged(world, runs[2:])
+    runs, WD, wdir = a.runs, a.world, a.world
+    worlds = a.world.split(",")
+    pool = len(worlds) > 1
+    ga, gb = merged(worlds, runs[:2], pool) if pool else merged(worlds[0], runs[:2]), \
+             merged(worlds, runs[2:], pool) if pool else merged(worlds[0], runs[2:])
 
     rows = defaultdict(list)
     for k in ga.keys() & gb.keys():
