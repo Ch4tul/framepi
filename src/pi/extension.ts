@@ -183,8 +183,14 @@ export default function framepi(pi: ExtensionAPI): void {
     return { inContext: d.inContext, tainted };
   };
 
+  /**
+   * A7: a label is matched without case. `Maria` and `maria` are the same name said twice, and the
+   * model writes labels the way it writes sentences — capitalised at the start of a line. Matching
+   * them byte for byte made a second context nobody named, and the saves landed there. The *name*
+   * (`p:…`, `g`) stays byte for byte: it is a key, not a word.
+   */
   const byLabel = (k: Core, name: string): string => {
-    const row = k.l.db.prepare("SELECT name FROM contexts WHERE label=? OR name=?").get(name, name) as { name: string } | undefined;
+    const row = k.l.db.prepare("SELECT name FROM contexts WHERE label=? COLLATE NOCASE OR name=?").get(name, name) as { name: string } | undefined;
     return row?.name ?? name;
   };
 
@@ -396,12 +402,13 @@ export default function framepi(pi: ExtensionAPI): void {
         // A word the resolver answers to before it reads the table cannot be a label. `this` and `g`
         // point at contexts, and `p:…` is the name shape §3.6 gives them: given as a label, the word
         // is what byLabel meets first, so the model's `in=["g"]` lands in whoever borrowed it.
-        if (label === "this" || label === "g" || label.startsWith("p:")) {
+        const pointed = label.toLowerCase();
+        if (pointed === "this" || pointed === "g" || pointed.startsWith("p:")) {
           say(`framepi context: label ${label} is a word that points (this, g, p:…) — pick another label`, "error");
           return;
         }
         if (label !== "") {
-          const owner = (k.l.db.prepare("SELECT name FROM contexts WHERE (label=? OR name=?) AND name<>?").get(label, label, name) as { name: string } | undefined)?.name;
+          const owner = (k.l.db.prepare("SELECT name FROM contexts WHERE (label=? COLLATE NOCASE OR name=?) AND name<>?").get(label, label, name) as { name: string } | undefined)?.name;
           if (owner !== undefined) {
             say(`framepi context: label ${label} is ${owner}'s already`, "error");
             return;
@@ -537,7 +544,10 @@ export default function framepi(pi: ExtensionAPI): void {
         customType: RECALL_MESSAGE,
         content,
         display: false,
-        details: { v: 10, hashes: [...hashes, ...mine.map(([key]) => `held:${key}`)] },
+        // A7: the checks that came in for the next request are not hashes of what the model was
+        // shown — they are notes held back. They get their own field instead of a `held:` prefix
+        // hidden inside `hashes`, where every reader had to know the trick.
+        details: { v: 10, hashes, held: mine.map(([key]) => key) },
       },
     };
   });

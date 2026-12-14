@@ -5,6 +5,7 @@ import { Ledger } from "../src/core/ledger.ts";
 import { Gate } from "../src/core/gate.ts";
 import { Index } from "../src/core/index.ts";
 import { View } from "../src/core/view.ts";
+import { C } from "../src/core/config.ts";
 import { Memory } from "../src/core/memory.ts";
 import { Recall } from "../src/core/recall.ts";
 import type { Row } from "../src/core/ledger.ts";
@@ -58,4 +59,29 @@ test("the log, the tables and check() end up the same", () => {
   const tr = Object.entries(g.trusted as Record<string, boolean>);
   for (const [id, want] of tr) assert.equal(w.l.trusted(Number(id)), want, `trusted #${id}`);
   assert.ok(tr.length > 10 && Object.keys(g.n as object).length > 10, "the sweep built a memory worth checking");
+});
+
+// A7: the two limit messages carry the number from the config, not one written by hand, and both
+// name what did not get saved. A number alone told the model "24" — which was true the day the config
+// said 24 — and a bare "limit per run (24)" left it believing the frames it sent had gone in.
+test("the limit messages say the config's number and name what was left out", () => {
+  const w = fresh();
+  const many = Array.from({ length: C.perCall + 2 }, (_, i) => `note(says=over the call limit ${i})`);
+  const over = runCall(w, {
+    project: "p:test", session: "S", day: 3, frames: many, retire: [], scope: "project",
+    direct: true, tainted: false, user: "u", shown: [], commands: [], saved: 0,
+  });
+  assert.ok(over.includes(`ignored (at most ${C.perCall} per call), send again:`),
+    `the per-call message says the config's number:\n${over}`);
+  assert.ok(over.includes(`over the call limit ${C.perCall}`),
+    `and names the first frame that did not go in:\n${over}`);
+
+  const w2 = fresh();
+  const stop = runCall(w2, {
+    project: "p:test", session: "S", day: 5, frames: ["note(says=one too many for the run)", "note(says=and another)"],
+    retire: [], scope: "project", direct: true, tainted: false, user: "u", shown: [], commands: [], saved: C.perRun,
+  });
+  assert.ok(stop.includes(`limit per run (${C.perRun}), not saved: note(says=one too many for the run) · note(says=and another)`),
+    `the per-run message names what was lost, like the per-call one:\n${stop}`);
+  assert.equal(w2.mem.wrote.length, 0, "and it wrote nothing");
 });

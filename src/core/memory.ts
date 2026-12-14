@@ -65,7 +65,7 @@ export class Memory {
       let hint: Hint = null;
       for (let k = 0; k < retire.length; k++) {
         if (k >= C.perCall) {
-          out.push(`ignored (at most 8 per call): retire ${retire.slice(k).join(", ")}`);
+          out.push(`ignored (at most ${C.perCall} per call): retire ${retire.slice(k).join(", ")}`);
           break;
         }
         const [r, c] = this.retireOne(retire[k] as string);
@@ -76,11 +76,13 @@ export class Memory {
         if (scs.length > 1) out.push(`in ${l.label(sc)}:`);
         for (let k = 0; k < frames.length; k++) {
           if (k >= C.perCall) {
-            out.push(`ignored (at most 8 per call), send again: ${frames.slice(k).map((x) => View.sanitize(x).slice(0, 60)).join(" · ")}`);
+            out.push(`ignored (at most ${C.perCall} per call), send again: ${frames.slice(k).map((x) => View.sanitize(x).slice(0, 60)).join(" · ")}`);
             break;
           }
           if (l.saved >= C.perRun) {
-            out.push("limit per run (24)");
+            // A7: the same shape as the per-call message, because a number without the list leaves
+            // the model believing everything was saved. What is named here can be sent next turn.
+            out.push(`limit per run (${C.perRun}), not saved: ${frames.slice(k).map((x) => View.sanitize(x).slice(0, 60)).join(" · ")}`);
             break;
           }
           const n0 = this.wrote.length;

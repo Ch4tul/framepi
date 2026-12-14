@@ -187,6 +187,11 @@ test("a later request gets the frame back unasked, as a persisted custom message
   assert.match(out.message.content, /rule\(trigger=\[deploy, staging\]/, "the frame itself");
   assert.ok(out.message.content.startsWith("<framepi"), "wrapped so the model reads it as memory, not as an order");
   assert.ok(Array.isArray(out.message.details.hashes) && out.message.details.hashes.length > 0, "the hashes it showed");
+  // A7: the checks held for the next request are notes, not hashes of what was shown. They used to
+  // ride inside `hashes` with a `held:` prefix, which every reader had to know about.
+  assert.ok(Array.isArray(out.message.details.held), "details.held is the field they live in");
+  assert.ok(out.message.details.hashes.every((h: string) => !h.startsWith("held:")),
+    "no held: prefix left inside hashes: " + JSON.stringify(out.message.details.hashes));
 });
 
 test("a failed tool gets the block inside its own result, not as a message of its own (§7.3)", async () => {
@@ -374,6 +379,20 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.equal((listed.match(/\(maria\)/gu) ?? []).length, 1, "maria is still a label once, on the row that had it:\n" + listed);
   assert.match(listed, new RegExp(`${here} \\(mestre\\)`), "and the refused call changed no row");
   assert.match(await said(reg, "context this label=mestre", cx), /\(mestre\):/, "setting the label the row already holds is not a clash");
+  // A7: a label is matched without case. `MARIA` is the label `maria` with the first letter a
+  // sentence starts with; byte for byte it was a different word, so it passed as a new label and the
+  // context that answers to it became two — one of them named by nobody. A capital neither makes a
+  // context nor undoes a name.
+  const capDup = await said(reg, "context this label=MARIA", cx);
+  assert.match(capDup, new RegExp(`label MARIA is ${name}'s already`),
+    `the same label with a capital is the same label, and still refused:\n${capDup}`);
+  const capSave = await reg.tools.get("framepi_remember").execute("t_ctx_case",
+    { frames: ["noted(topic=the freeze is Friday)"], in: ["MESTRE"] }, undefined, undefined, cx);
+  assert.match(capSave.content[0].text, /^#\d+ new/,
+    "and a capitalised in=[] finds the context that carries the label:\n" + capSave.content[0].text);
+  const capList = await said(reg, "contexts", cx);
+  assert.equal((capList.match(/\(mestre\)/giu) ?? []).length, 1,
+    `no second row appeared for the label written twice:\n${capList}`);
   // 1.05: writes= replaces the whole list. The rule stays; the reply says when g leaves the list,
   // because the save that fails next reads like a bug to whoever typed the line.
   const noGlobal = await said(reg, "context this sees=g,maria writes=maria", cx);
@@ -391,6 +410,11 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   for (const word of ["this", "g", "p:0000000000000000"]) {
     const refused = await said(reg, `context this label=${word}`, cx);
     assert.match(refused, new RegExp(`label ${word} is a word that points`), `${word} is a word that points, not a label:\n` + refused);
+  }
+  // A7: the same door for the capitals — `G` is the word that points written at the start of a line.
+  for (const word of ["THIS", "G", "P:0000000000000000"]) {
+    const refused = await said(reg, `context this label=${word}`, cx);
+    assert.match(refused, new RegExp(`label ${word} is a word that points`), `${word} points too:\n` + refused);
   }
   const after = await said(reg, "contexts", cx);
   assert.ok(!/ \((this|g|p:[0-9a-f]+)\)/u.test(after), "and none of the three wrote a row:\n" + after);
