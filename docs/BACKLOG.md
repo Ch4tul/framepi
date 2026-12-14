@@ -294,6 +294,8 @@ Um contador de buscas (a 8ª busca avisa) ou uma frase sobre conhecimento geral 
 
 ### A16 — O save mostra a vizinhança
 
+**Fora (G2c, 14/12):** 37 de 40 duplicatas ficaram ativas e a linha resolveu 0. O modelo escreve outra relação sobre o mesmo assunto, e a porta só reconhece a mesma relação com um campo diferente (4 de 40). O caminho para as duplicatas é o B15. O resto desta seção fica como registro.
+
 **O problema** (calibração completa, a memória final dos 4 mundos): as árvores de aprendizado funcionaram no essencial (regra depois da falha, reusada na visita seguinte; ramo para o caso que a regra não cobre em 3 mundos; 26 de 28 visitas das tarefas certas), mas montadas com bagunça:
 - **duplicatas:** 10 pares de regras (ou de ramos do mesmo pai) que disparam nas mesmas 2+ palavras (0, 2, 2 e 6 por mundo): dois ramos para o mesmo caso de staging no B-pt, staging como regra irmã no C-ar, duas regras de publicar no gateway no D-ja;
 - **ramo no pai errado:** no A-en, a regra do banco travado ficou como ramo da regra de publicar no gateway;
@@ -313,6 +315,8 @@ Uma linha curta, só quando acontece: nenhum custo fixo. O modelo decide se edit
 **Medido por:** o G3 (age nos dias, o replay não mede). As contagens novas do relatório do framebench (`the learning tree`: duplicatas, ramos fora do pai, resultados; `notes edited N times against M saved new`) têm que melhorar, e o A1 não pode cair. Se piorar, sai por configuração antes da release.
 
 ### A17 — Escrever como código: `f12 = ...` edita, `del f12` retira
+
+**Fora (G2b, 14/12):** duas amostras, 47 e 45 de 80, contra 45 e 44 hoje e 64 no braço Python. A sintaxe sozinha não move a escrita; o que move é o modelo ver a memória em Python. Volta para o B15 inteiro. O resto desta seção fica como registro.
 
 **O resultado do G2** (portão do B15, sem agente, a memória final dos 4 mundos da calibração):
 - **Leitura: o Python não ganha.** 72% → 70% (−1,9; 95%: −5,1 … +1,2), INCONCLUSIVE, e cada nota custa 1,3 a 1,7 token a mais (a legenda do B15, 394 tokens, também é maior que a de hoje, 256). O bloco fica como está.
@@ -359,7 +363,22 @@ O G1h mostrou que o teto também é a maior fonte de ruído dos replays. A base 
 
 **O teto do ganho:** recuperar metade das 120 dá ~+60 acertos, ~6% das perguntas. Além disso, cada pergunta cortada custa de 10 a 15 min de GPU, e o fechamento poupa esse tempo no bench e na espera do uso real.
 
-**Medido por:** G6. **Entra na 1.1.1 se passar.**
+**Medido por:** G6. **Entrou (G6, 14/12):** +9,0 no C-ar e +11,1 no D-ja contra a base, média de 2 × 2; cortadas −58% e −62%; ~1,9 chamada a menos por pergunta.
+
+### A18b — O fechamento libera o "não sei"
+
+**O problema.** No pacote do G6, 14 das 20 sessões de fechamento erradas seguiram buscando depois do fechamento, 13 a 14 vezes, até o teto, sem resposta; nenhuma das 20 certas fez isso. A linha curta das chamadas seguintes (`no more searches in this request.`) tem a cara de um "nada", e o protocolo diz, diante de nada, para buscar de novo com outras palavras. As 77 cortadas que sobraram nas 4 rodadas do A18 são quase todas esse laço. Num exemplo do D-ja, a pergunta é de abstenção (a pessoa não tem carro): a resposta certa é "não sei", e o modelo nunca a dá, porque o protocolo pede busca antes do "não sei" e o fechamento não diz que isso já foi cumprido.
+
+**O mecanismo.** Só texto, no `recall.ts`. O fechamento passa a dizer que a exigência do protocolo foi cumprida:
+- com notas: a lista, e embaixo `You have searched enough: answer from this and the block, or say you don't know.`
+- vazio: `no more searches in this request. Your searches found nothing: answer from the block, or say you don't know.`
+- chamadas seguintes: `no more searches in this request: answer from what you have, or say you don't know.`
+
+Nada muda no protocolo nem antes da 11ª busca. O modelo continua decidindo entre responder e dizer que não sabe.
+
+**O teto do ganho:** se metade dos 77 laços virar resposta e um terço delas acertar, são ~13 acertos em ~940 perguntas, perto de +1,5 ponto. Com as de abstenção (I1, onde "não sei" é a resposta), pode chegar a +2 a +4. Também poupa ~13 chamadas por laço.
+
+**Medido por:** G6b, só nas perguntas que chegam ao fechamento.
 
 ### A12 — A referência Python congelada
 
@@ -429,7 +448,9 @@ No save, ver o catálogo também empurra o modelo a reutilizar o nome que já ex
 
 ### B15 — A memória em Python
 
-**Resultado do G2 (portão):** a leitura em Python não ganha e custa mais; a escrita ganha de longe. A escrita sobe como A17 (`f12 = ...`, `del f12`); o resto desta seção fica como registro.
+**Resultado do G2 (portão):** a leitura em Python não ganha e custa mais; a escrita ganha de longe.
+
+**Resultado do G2b (14/12): o B15 volta inteiro, como cabeça da 1.1.2.** O A17 (só a sintaxe de escrita) ficou onde está hoje (47 e 45 de 80, contra 45 e 44); o braço Python fez 64 e 64, com 2 duplicatas contra 12. O ganho de escrita vem de o modelo ver a memória em Python. O A16 também saiu (G2c), e o B15 é o que baixa as duplicatas na origem. Falta o teste de leitura com busca (o G2 leu a memória inteira na frente: −1,9, inconclusivo): um replay 2 × 2 contra a 1.1.1, e depois um mundo vivido, porque só vivendo os dias a escrita aparece no placar.
 
 **Com o A13:** o texto pronto abaixo já está sem a regra de busca ("Not in the block is not unknown ..."), que o A13 tira; a cobertura e a data do A13 viram comentários (tabela abaixo). Se o B15 entrar, ele vem depois do A13 e não traz a regra de volta.
 

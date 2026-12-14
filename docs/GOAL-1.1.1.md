@@ -32,11 +32,11 @@ Média das dimensões, grupos estritos, 4 mundos:
 |---|---|---|---|
 | **A13** (fora da 1.1.1) | **Evidência no lugar das regras de busca.** Perdeu duas vezes no replay: G1 −5,1 (−8,2 … −1,9), G1d com a revisão −4,5 (−7,7 … −1,1). A revisão tirou o que o diagnóstico apontou (nenhuma linha `matches:`, perguntas com data 231→193, chamadas por pergunta 6,5→6,0) e as cortadas não desceram (160 → 160). O diagnóstico achou defeitos reais, mas não a causa da queda. Sai inteiro; só a parte 1 (tirar as duas regras) volta, no G1e. | calibração, G1, G1d | G1e |
 | **A15** (novo) | **Save leniente.** ~95% dos 248 saves recusados são sintaxe da nossa notação: valor com `( [ =` ou aspas sem aspas em volta (65), papel repetido (63), texto depois do frame (25), nome de relação faltando (24), `)` faltando (17). Em vez de recusar, o parser aceita o que tem leitura única (põe as aspas, junta papel repetido numa lista) e diz o que fez. | 12% dos frames recusados | teste offline: reler os 248 frames recusados do `framepi-calls.jsonl` com o parser novo; entra se aceitar a maioria sem mudar o sentido de nenhum |
-| **A16** (novo) | **O save mostra a vizinhança.** No resultado do save, uma linha só quando acontece: regra ou ramo novo que dispara nas mesmas 2+ palavras de outro (`fires with #61`); ramo que não divide nenhuma palavra com o pai; nota nova com a mesma relação e o mesmo primeiro valor de uma ativa (`same as #12 but where=Lisbon`). A escolha entre editar, ramificar e criar é feita no save, e hoje o modelo só vê o que voltou naquele turno. | 10 pares de regras duplicadas, 1 ramo no pai errado, 1 em 8 saves é edição | G3 (contagens do relatório) |
+| **A16** (fora: G2c) | **O save mostra a vizinhança.** No resultado do save, uma linha só quando acontece: regra ou ramo novo que dispara nas mesmas 2+ palavras de outro (`fires with #61`); ramo que não divide nenhuma palavra com o pai; nota nova com a mesma relação e o mesmo primeiro valor de uma ativa (`same as #12 but where=Lisbon`). A escolha entre editar, ramificar e criar é feita no save, e hoje o modelo só vê o que voltou naquele turno. | 10 pares de regras duplicadas, 1 ramo no pai errado, 1 em 8 saves é edição | G3 (contagens do relatório) |
 | A9 | Busca vazia repetida diz que é repetida. Já está no código; efeito pequeno (disparou 2 vezes). | achado 1 | já entra |
 | A7, A12 | Pequenos ajustes; referência Python congelada. | — | engenharia, sem teste |
-| **A17** (novo) | **Escrever como código** (o B15 partido): o `framepi_remember` aceita `f12 = relação(...)` para editar e `del f12` para retirar; o id vira `f12` no bloco e nos resultados; as linhas de editar e retirar do protocolo dão lugar a essas duas. A leitura em Python fica de fora. | G2: escrita certa 42 → 65 de 80, duplicatas 18 → 3, retratação 1 → 16 de 20; leitura −1,9 (inconclusivo) e +1,5 token por nota | G2b, depois G3 |
-| B15 | Memória em Python, inteira. A leitura não ganha; só a escrita sobe (A17). | G2 | descartado |
+| **A17** (fora: G2b) | **Escrever como código** (o B15 partido): o `framepi_remember` aceita `f12 = relação(...)` para editar e `del f12` para retirar; o id vira `f12` no bloco e nos resultados; as linhas de editar e retirar do protocolo dão lugar a essas duas. A leitura em Python fica de fora. | G2: escrita certa 42 → 65 de 80, duplicatas 18 → 3, retratação 1 → 16 de 20; leitura −1,9 (inconclusivo) e +1,5 token por nota | G2b, depois G3 |
+| B15 | Memória em Python, inteira. O G2b mostrou que o ganho de escrita vem do bloco em Python, não da sintaxe de escrita: o A17 sozinho fica onde está hoje. | G2, G2b | **cabeça da 1.1.2** |
 | B16 | Busca por padrão: 1,3% das buscas; contar e listar ficam com o conjunto fechado do A13. | achado 4 | fechado |
 | B17 | O bloco como resultado de uma busca. | — | depois da 1.1.1 |
 | **B18** | **A conversa no mesmo índice das notas.** Voltou com a revisão independente: o rival justo tem o log cru com busca, e o framepi o joga fora; com as falas no índice, o framepi tem tudo o que o `search` tem, mais as notas. O ponteiro é o id da entrada do Pi, que o trail já usa; os identificadores vêm do B22. Leva junto o check `full`: o que a compactação tira do contexto continua buscável. **Opcional da 1.1.1.** | revisão; pi-vcc | G1b, depois G3 |
@@ -51,9 +51,10 @@ Média das dimensões, grupos estritos, 4 mundos:
 |---|---|---|---|---|
 | A15 (save tolerante) | principal | porta offline ✓ (`tools/a15-gate.ts`): aceita 154 das 256 recusas de sintaxe da calibração (60%) sem mudar o sentido de nenhuma; as que continuam recusadas têm razão (sem relação 24, acima de 500 caracteres 13, aspas abertas 3). O G3 mede as recusas caindo | **implementado e passou na porta** (`111-q`) | G3 |
 | A13 parte 1 (tirar as 2 regras de busca) | ~~principal se empatar~~ | **G1e: −4,5, FAIL** | **fora: as duas regras ficam** | — |
-| A17 (escrever como código) | principal | G2 ✓ (escrita 42 → 65) e **G2b** | G2b com a IA | ≥ 60 de 80 certas, ≤ 5 duplicatas |
-| A16 (save mostra a vizinhança) | principal | **G2c**, depois a árvore no G3 | G2c com a IA | 2ª volta corrige mais; a árvore melhora no G3 |
-| **A18 (orçamento de busca com fechamento)** | **principal se passar** | **G6** | a implementar | cortadas caem pela metade e o placar sem cortadas não cai |
+| A17 (escrever como código) | ~~principal~~ | **G2b ✗**: duas amostras, 45 e 47 de 80 (hoje 44); o braço Python fez 64 | **fora**: o ganho estava no bloco em Python (B15), que vai para a 1.1.2 | — |
+| A16 (save mostra a vizinhança) | ~~principal~~ | **G2c ✗**: 37 de 40 deixaram duplicata; a linha disparou em 7, resolveu 0 (controle 1) | **fora**: só 4 de 40 duplicatas tinham a forma que a porta reconhece (mesma relação, um campo diferente) | — |
+| **A18 (orçamento de busca com fechamento)** | **entra** | **G6 ✓**: placar +9,0 no C-ar e +11,1 no D-ja (média de 2 × 2); cortadas −58% e −62% | `111-rel` | — |
+| **A18b (o fechamento libera o "não sei")** | **principal se passar** | **G6b** | a implementar | as cortadas das perguntas com fechamento caem pela metade; acertos nelas não caem |
 | A9 | **substituído pelo A18** | r111s: sem ele, ~7 cortadas a menos no C-ar (dentro do ruído) | o fechamento do A18 ocupa o lugar dele | — |
 | A7, A12 | engenharia | testes unitários | na implementação | — |
 | B4 (podar o `branch`) | decisão | — (8 usos em 4 mundos) | na spec | — |
@@ -74,17 +75,13 @@ Uma rodada contra uma rodada não decide nada: o mesmo código mexeu 9 pontos no
 
 **Regra de operação: o servidor fica só para o bench enquanto uma rodada roda.** O llama-server tem um slot só, e a IA que opera o bench roda nele. Cada mensagem dela apaga do cache o prefixo da rodada, que então refaz o pre-fill a cada chamada. Em 13/12, com a IA trabalhando, as respostas ficaram ~7× mais lentas (média de 113 s contra 15 s na madrugada anterior), com cauda de 300 a 1.200 s. À temperatura 0, cache e recomputação também dão contas levemente diferentes, então isso entra no ruído. Por isso: enfileirar, deixar a IA parada até o pacote e rodar os blocos longos (G6, G3) de madrugada. Não sobra memória para uma segunda instância. Quando for preciso falar com a IA no meio de uma rodada, usar o `runs/PAUSE`: o runner espera antes da próxima pergunta, e a rodada continua com o cache quente.
 
-1. **Agora, na GPU:** a base repetida no D-ja (`r111q2`), que é a segunda rodada da base para o G6. Ao mesmo tempo, a IA implementa o A18.
-2. **G6:** o A18 em duas rodadas no C-ar e duas no D-ja, contra as duas da base em cada um (~4 a 5 h; sem giro, as rodadas são mais rápidas).
-3. **Congelar o framebench-2.** A coluna das cortadas já entrou, e o G5a e o G4 não pedem medida nova. Gerar os **10** mundos (A a J) com o framebench-2; os A a D da calibração são do framebench-1 e não servem. Tag `fb-2.0`.
-4. **G3, os braços da base:**
-   - a 1.1.0 nos 10 mundos;
-   - sem memória, bm25 e `search` em 4 mundos;
-   - full em 1 mundo.
-
-   Rodam enquanto eu escrevo a spec e a IA implementa.
-5. **Spec da 1.1.1:** A15, A17, A16, B3, A18 (se o G6 passar), A7, A12. Ficam para a 1.1.2: B1+B2, B18, B21, B22 e B23.
-6. **A 1.1.1 nos 10 mundos,** o compare com as duas colunas, a árvore e o release.
+1. ~~A base repetida no D-ja (`r111q2`)~~ — feito.
+2. ~~G6~~ — **o A18 entra** (resultado abaixo).
+3. ~~Congelar o framebench-2~~ — tag `fb-2.0`; 10 mundos em `runs/fb2/` (A-en, B-pt, C-ar, D-ja, E-en, F-pt, G-ar, H-ja, I-en, J-pt). Conferido aqui: a geração é determinística e o self-test passa.
+4. **G3, os braços da base (rodando desde 14/12):** a 1.1.0 nos 10 mundos → sem memória, bm25 e `search` em A a D → full no A. ~3 a 4 dias de GPU.
+5. **A18b + G6b**, com um `runs/PAUSE` curto para a IA implementar (é uma troca de texto no `recall.ts`) e o G6b **na fila logo depois da 1.1.0 nos 10 mundos** (~3 a 4 h, só as perguntas que chegam ao fechamento). Junto, sem GPU: o compare (r110 + r110b) × (r111a + r111a2) nos dois mundos.
+6. **Spec da 1.1.1:** A15, B3, A18 (+ A18b se o G6b passar), A7, A12; o B4 fica (o `branch` não sai). Ficam para a 1.1.2: **B15** (bloco em Python, a cabeça), B1+B2, B18, B21, B22 e B23.
+7. **A 1.1.1 nos 10 mundos,** o compare com as duas colunas, a árvore e o release.
 
 ## 4. Os testes
 
@@ -198,6 +195,38 @@ Sobre a branch do G1f (`111-q`): antes das perguntas, o framepi importa as falas
 
 Se passar, o A18 entra na 1.1.1. **Leitura extra:** das perguntas em que o fechamento disparou, quantas o modelo acerta. A régua é a do bm25 (51%) e a do full (72%) nas mesmas perguntas.
 
+**Resultado do G6 (14/12): o A18 entra.**
+
+| | C-ar | D-ja |
+|---|---|---|
+| placar, média de 2 × 2 | 65 → 74: **+9,0** (+5,7 … +12,6) PASS | 64 → 75: **+11,1** (+6,4 … +15,8) PASS |
+| 1.1.0 → A18, média das rodadas | 68,3 → 73,7 (+5,5) | 71,0 → 75,2 (+4,2) |
+| cortadas (2 rodadas) | 95 → 40 (−58%) | 97 → 37 (−62%) |
+| sem as cortadas, no subconjunto aberto nos dois lados | 87,4 → 87,4 | 92,4 → 90,3 (−2,1) |
+| regressões reais (certas nas 2 da base, erradas nas 2 do A18) | 0 | 1 |
+| chamadas · segundos por pergunta | 7,9 → 6,1 · 15,1 → 11,8 | 7,8 → 5,6 · 15,1 → 11,5 |
+
+- Critério 1 e 3 passam com folga. O 2 passa no C-ar e fica 1,1 ponto além da régua no D-ja, com uma regressão real em ~400 perguntas; a própria base mexe −2,7 contra si mesma no D-ja. O placar sem cortadas "inteiro" cai 3,6 e 3,8, mas isso é o conjunto mudando de natureza: as perguntas que o A18 abriu são as difíceis, que o outro lado contava como zero.
+- **Leitura extra:** 230 fechamentos, 97 certos (42%), abaixo da régua do bm25 (51%) nas perguntas que cortavam.
+- **O achado do pacote:** das 20 sessões de fechamento erradas, **14 continuaram buscando** depois do fechamento, 13 a 14 vezes, até o teto, sem responder (das 20 certas, nenhuma). A linha curta `no more searches in this request.` parece um "nada", e o protocolo manda, diante de nada, buscar de novo com outras palavras. As cortadas que sobraram (77 nas 4 rodadas) são quase todas esse laço. É o A18b.
+- A 1.1.0 → base da 1.1.1 no D-ja: −6,9 (−10,9 … −3,0) FAIL. A base gira mais que a 1.1.0 (45 a 52 cortadas contra 40 a 42); com o A18 o D-ja fica à frente da 1.1.0. O G3 mede nos 10 mundos.
+
+### G6b — O A18b, o fechamento que libera (~3 a 4 h)
+
+**O que muda (só texto, no `recall.ts`).** O protocolo exige uma busca antes do "não sei"; o fechamento passa a dizer que essa exigência já foi cumprida. Nenhuma linha nova no protocolo e nada muda antes da 11ª busca.
+- fechamento com notas: `no more searches in this request. What your searches found, most often first:` + a lista + `You have searched enough: answer from this and the block, or say you don't know.`
+- fechamento vazio: `no more searches in this request. Your searches found nothing: answer from the block, or say you don't know.`
+- chamadas seguintes: `no more searches in this request: answer from what you have, or say you don't know.`
+
+**Como roda.** Na `111-rel` com o A18b. Como nada muda antes do fechamento, só as perguntas que chegaram a ele importam: as 77 do C-ar e as 67 do D-ja que fecharam no `r111a` ou no `r111a2` (`--only @arquivo`, `--replay` da mesma memória). Duas rodadas por mundo (`r111b`, `r111b2`), comparadas com `r111a` + `r111a2` nessas perguntas.
+
+**Critério:**
+- as cortadas nessas perguntas caem pela metade ou mais (hoje 40 no C-ar e 37 no D-ja, nas 2 rodadas);
+- os acertos nelas, pela média das 2 rodadas, não caem;
+- das que acertaram nas 2 rodadas do A18 (8 no C-ar, 12 no D-ja), no máximo 1 por mundo erra nas 2 novas.
+
+Ao lado: `FALSE_UNKNOWN` nesse subconjunto. Ele deve subir, porque laço vira "não sei"; só conta contra se a pergunta era acertada antes. Se passar, o A18b entra na 1.1.1; o efeito no placar inteiro é o do subconjunto dividido pelo total.
+
 ### G5 — O B21, primeiro sem modelo (minutos), depois vivido (~1 mundo)
 
 O B21 muda o que o modelo vê no fim de um pedido em que ele não salvou, então ele só age enquanto se vivem os dias, e um replay não o testa. Por isso são dois passos.
@@ -225,9 +254,13 @@ O motivo é estrutural: o bench gera cada pergunta a partir de um fato que a rod
 
 O mesmo teste de escrita do G2, com um terceiro braço: o bloco de hoje com os ids escritos `f12`, e o protocolo de hoje com as linhas de editar e retirar trocadas por `f12 = relação(...)` e `del f12`. **Critério:** perto do braço Python (certas ≥ 60 de 80, duplicatas ≤ 5) e nenhuma saída que não parseia a mais que hoje.
 
+**Resultado (duas amostras, os mesmos 80 casos, proxy, temperatura 0):** hoje 45 e 44 (12 duplicatas); A17 47 e 45 (11 duplicatas, 5 que não parseiam); Python 64 e 64 (2 duplicatas). **FAIL, e não é ruído:** a sintaxe de escrita sozinha não move nada; o ganho vem do modelo ver a memória em Python. **O A17 sai; o B15 inteiro vira a cabeça da 1.1.2**, com o seu próprio teste de leitura (o G2 deu −1,9, inconclusivo).
+
 ### G2c — O A16 antes do G3 (minutos, sem agente)
 
 O harness de escrita do G2, em duas voltas. 40 casos (20 de nota, 20 de regra; metade en, metade pt), todos com a sintaxe do A17. A memória tem uma nota ou regra que **não** aparece no bloco: uma nota que a mensagem nova atualiza, ou uma regra que já cobre a lição nova. Volta 1: o modelo salva. O framepi responde: no braço A16, com a linha de vizinhança (`same as f12 but where=Lisbon`, `fires with f61 (gateway, publish)`); no controle, só "saved". Volta 2: a próxima chamada do modelo. **Conta:** quantas duplicatas ficam ativas no fim, e quantas o modelo resolve (edita, retira, junta, vira ramo). **Critério:** o braço A16 deixa bem menos duplicatas que o controle, sem apagar o que não devia.
+
+**Resultado:** um muro. 37 de 40 deixaram duplicata ativa; a linha do A16 disparou em 7; resolvidas 0 de 37 (controle: 1). Na volta 2, em 38 de 40 o modelo não fez nada ("Noted! I've updated…"). O motivo é estrutural: a porta quer a mesma relação com um campo diferente, e o modelo escreve outra relação sobre o mesmo assunto (`works_at(who=Bruno, org=Vasko)` → `job(who=Bruno, company=Northbeam, changed=April)`); só 4 de 40 tinham a forma que a porta aceita. **O A16 sai.** De quebra: editar uma nota para o conteúdo de outra é recusado (`already exists as #N`); limpar duplicata é retirar, não editar. O bloco em Python (B15) baixou as duplicatas de 12 para 2 na origem, que é o caminho.
 
 ### G4 — Morfologia, offline (minutos, sem modelo)
 
@@ -242,7 +275,7 @@ A dieta do protocolo e das descrições, sem repetir o protocolo dentro das ferr
 - **Versão contra versão:** framepi 1.1.0 × 1.1.1 em **10 mundos** (sementes A a J, os 4 idiomas). Com 15,5% de grupos trocando, 10 mundos dão PASS a uma versão igual em ~92% das vezes (8 mundos: 86%). São ~20 rodadas de 1 a 3 horas.
 - **Classificação:** sem memória, bm25 e `search` em 4 mundos (o `search` é o adversário que importa: o log cru com uma ferramenta de busca); full em 1 mundo. O placar entre sistemas é o "core", sem o M3 (só o framepi recebe os personagens configurados).
 - **Pergunta cortada separada do erro de resposta:** em cada sistema, ao lado do placar, quantas respostas bateram no teto de 24 chamadas e o placar só entre as não cortadas. O veredicto continua no placar inteiro, porque o giro até o teto é custo real, mas a coluna mostra quanto de cada diferença é giro. Entra no framebench-2 antes do congelamento. Nos replays, 15% das perguntas acabaram no teto e toda a queda da 1.1.1 estava nelas.
-- **A árvore de aprendizado** (relatório de cada rodada do framepi): pares de regras duplicadas e ramos fora do pai caem, a razão edições/novas sobe, o A1 não cai (é o A16).
+- **A árvore de aprendizado** (relatório de cada rodada do framepi): só leitura, sem critério na 1.1.1 (o A16 saiu); o A1 não cai.
 - **Critério:** 1.1.1 × 1.1.0 PASS; framepi **à frente do `search`**, com o intervalo acima de zero (a meta do revisor é +5 pontos: abaixo disso, as notas não pagam o custo de escrevê-las).
 
 O framebench-2 não ganha o equilíbrio das dimensões agora: pede cenas novas nos 4 idiomas para cada dimensão pequena, e 10 mundos compram o mesmo poder sem isso. Se o A13 baixar o ruído, refaz-se a conta.
