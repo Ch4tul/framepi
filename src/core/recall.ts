@@ -45,8 +45,20 @@ const cmp = (a: Cell[], b: Cell[]): number => {
   return 0;
 };
 
-/** 1.1.1 (A18): the line a search answer gets once the run's budget of searches is spent */
-export const NO_MORE = "no more searches in this request.";
+/** 1.1.1 (A18): the fact, said the same way wherever the budget shows up */
+export const STOP = "no more searches in this request.";
+/**
+ * 1.1.1 (A18b): the fact plus what to do with it. The protocol asks for a search before "I don't
+ * know", and after a `nothing.` for another one in other words — so a line that only says "no more"
+ * reads as another `nothing.` and the model searches on to the cap. In the G6 pack, 14 of the 20
+ * wrong closing sessions called `framepi_recall` 13 to 14 times after the closing and never answered;
+ * none of the 20 right ones did (they averaged 1,5 calls after it). The closing says the asking is
+ * done, which is what the protocol was asking for, and leaves the choice it always left: answer, or
+ * say you don't know.
+ */
+export const NO_MORE = `${STOP}: answer from what you have, or say you don't know.`;
+/** 1.1.1 (A18b): the last line of a closing that found notes */
+export const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
 export class Recall {
   readonly ledger: Ledger;
@@ -105,9 +117,9 @@ export class Recall {
         || (b[1] as { n: number; last: number }).last - (a[1] as { n: number; last: number }).last)
       .slice(0, C.searchLimit)
       .map(([id]) => id);
-    if (top.length === 0) return `${NO_MORE} Your searches found nothing.`;
-    return [`${NO_MORE} What your searches found, most often first:`,
-      ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top)].join("\n");
+    if (top.length === 0) return `${STOP} Your searches found nothing: answer from the block, or say you don't know.`;
+    return [`${STOP} What your searches found, most often first:`,
+      ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top), ENOUGH].join("\n");
   }
 
   /** ids with their tree, words with the three queues, an example, a period, or a moment. */
