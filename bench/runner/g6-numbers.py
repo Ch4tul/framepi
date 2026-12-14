@@ -83,6 +83,29 @@ HEAD = ["world", "round", "n", "overall", "no_capped", "capped", "closed", "clos
         "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "FALSE_UNKNOWN", "I1 by class"]
 
 
+def closed_rows(world, wdir, rundir, name, line, items):
+    """uma linha por pergunta em que o fechamento apareceu na sessão, com o veredicto do bench — é o
+    que o pacote do G6 mostra: as que o fechamento ajudou e as que não ajudaram"""
+    ok = {it["id"]: bool(it["ok"]) for it in items}
+    dim = {it["id"]: it["dim"] for it in items}
+    out = []
+    for l in open(os.path.join(rundir, "answers.jsonl"), encoding="utf-8"):
+        if not l.strip():
+            continue
+        r = json.loads(l)
+        f = r.get("session") or ""
+        if not f or not os.path.exists(f):
+            continue
+        try:
+            txt = open(f, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if line and line in txt:
+            out.append([wdir, name, str(r.get("probe")), dim.get(r.get("probe"), "?"),
+                        "1" if ok.get(r.get("probe")) else "0", f])
+    return out
+
+
 def row(world, wdir, rundir, name, line):
     # report.py is untyped; these three carry the placar, and pyright has nothing to read there
     meta = {}
@@ -110,19 +133,33 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="")
     ap.add_argument("--rounds", default=",".join(ROUNDS), help="rondas a ler, separadas por vírgula")
+    ap.add_argument("--closed", default="", help="TSV com as perguntas em que o fechamento disparou (world, round, probe, dim, ok, session)")
+    ap.add_argument("--runs", default=os.path.join(ROOT, "runs"),
+                    help="onde estão os mundos (o G3 usa runs/fb2, com o framebench-2)")
     ap.add_argument("worlds", nargs="+", help="C-ar, ou C-ar/framepi-r111a para uma só ronda")
     a = ap.parse_args()
     line = closing_line()
+    closed_list: list = []
     rows = []
     for w in a.worlds:
         wdir, _, want = w.partition("/")
         rundir_names = [want] if want else a.rounds.split(",")
-        world = json.load(open(os.path.join(ROOT, "runs", wdir, "world.json"), encoding="utf-8"))
+        world = json.load(open(os.path.join(a.runs, wdir, "world.json"), encoding="utf-8"))
         for name in rundir_names:
-            rd = os.path.join(ROOT, "runs", wdir, name)
+            rd = os.path.join(a.runs, wdir, name)
             if not os.path.exists(os.path.join(rd, "answers.jsonl")):
                 continue
-            rows.append(row(world, wdir, rd, name, line))
+            # a linha do fechamento é a do TS que ESTA ronda usou (meta.json diz qual foi)
+            rl = line
+            if os.path.exists(os.path.join(rd, "meta.json")):
+                rl = closing_line(json.load(open(os.path.join(rd, "meta.json"), encoding="utf-8")).get("framepi")) or line
+            items = report.score_run(world, rd)
+            closed_list += closed_rows(world, wdir, rd, name, rl, items)
+            rows.append(row(world, wdir, rd, name, rl))
+    if a.closed:
+        open(a.closed, "w", encoding="utf-8").write(
+            "world\tround\tprobe\tdim\tok\tsession\n" + "".join("\t".join(r) + "\n" for r in closed_list))
+        print(f"{a.closed}: {len(closed_list)} perguntas com fechamento")
     out = "\t".join(HEAD) + "\n" + "".join("\t".join(r) + "\n" for r in rows)
     if a.out:
         open(a.out, "w", encoding="utf-8").write(out)
