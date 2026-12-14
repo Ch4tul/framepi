@@ -24,6 +24,7 @@ for f in g1h-resultado.md g1h-media-C-ar.md g1h-perdas-C-ar.md \
          g1h-ruido-110-C-ar.md g1h-ruido-base-C-ar.md g1h-ruido-110-D-ja.md g1h-base-D-ja.md \
          g1h-check-runs.txt g1g-ambiente.md g1-ruido.md g1u-dja-vs110.md g1u-dja-vs-q.md \
          g4.md g4.tsv g1b3-B-pt.md g1b3-f4-B-pt.md g1b3-check-runs.txt runs/g1b3-drive.sh \
+         g1s-vs-q.md g1s-vs110.md g1s-check-runs.txt runs/g1s2-drive.sh \
          goal.md backlog-framepi.md; do
   [ -f "$f" ] && cp "$f" "$O/" || err "sem $f"
 done
