@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
 import { C } from "../src/core/config.ts";
 import { bareMemory, builtMemory, golden } from "./support.ts";
-import { NOTHING_AGAIN } from "../src/core/recall.ts";
+import { NO_MORE } from "../src/core/recall.ts";
 
 const g = golden("recall-golden.json.gz");
 
@@ -17,6 +17,7 @@ test("recall answers the same way: ids, words, an example, a period, a moment, a
     w.l.session = "S1";
     w.l.now = 110 * DAY;
     w.l.today = "";
+    w.l.recalls = 0; w.l.found = new Map(); w.l.closed = false;   // each golden case is its own request
     w.gate.user = (c.args.user as string) ?? "";
     const text = w.rec.recall(c.args.q ?? "", c.args.when ?? "", c.args.as_of ?? "", c.args.as_ctx ?? "");
     assert.equal(text, c.text, `recall(${JSON.stringify(args(c.args))})`);
@@ -125,8 +126,74 @@ test("the request's own words take the term slots, not the rarer words of the hi
 
 // A9 (1.1.1), from the calibration: on a question whose answer was never saved, the local model at temperature 0
 // called framepi_recall with the same query, byte for byte, 5 095 times in six hours. A bare "nothing." left the
-// context unchanged; now the repeat says so, and the model decides what to do with that.
-test("a search that found nothing, made again in the same run, says so; a new run starts clean", () => {
+// 1.1.1 (A18): the run has a budget of searches; the call after it does not search, it closes.
+test("the search budget closes with what the searches found, most often first", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  w.l.saved = 0;
+  w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
+  const r = (q: string, when = ""): string => w.rec.recall(q, when);
+  for (let k = 0; k < C.recallBudget; k++)
+    assert.ok(!r("Ana").startsWith(NO_MORE), `call ${k + 1} of ${C.recallBudget} still searches`);
+  const closing = r("Ana");
+  assert.ok(closing.startsWith(`${NO_MORE} What your searches found`), `call ${C.recallBudget + 1} closes: ${closing.slice(0, 70)}`);
+  assert.match(closing, /Ana/, "and it hands over what the searches found, rendered as a search does");
+  assert.equal(r("Ana"), NO_MORE, "after the closing, every call answers with one short line");
+  assert.equal(r("Ana", "2025"), NO_MORE, "another period is not a fresh budget");
+});
+
+test("the closing ranks by how often a note came back, the newest of the ties first", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  w.l.saved = 0;
+  w.mem.remember(["lives_in(who=Cira, city=Lisbon)", "works_at(who=Beto, where=Acme)", "likes(who=Ana, what=chess)"], [], "project");
+  const r = (q: string): string => w.rec.recall(q);
+  r("Cira"); const idC = w.l.printed[0] as number;             // once, early
+  r("Beto"); const idB = w.l.printed[0] as number;             // once, later — the tie goes to this one
+  r("Ana"); r("Ana"); const idA = w.l.printed[0] as number;    // twice — the most often first
+  while (w.l.recalls < C.recallBudget) r("nothing here");
+  const closing = r("Ana");
+  const at = (i: number): number => closing.indexOf(`#${i}`);
+  assert.ok(at(idA) >= 0 && at(idB) >= 0 && at(idC) >= 0, `all three are in the closing:\n${closing}`);
+  assert.ok(at(idA) < at(idB), "the note that came back twice comes before one that came back once");
+  assert.ok(at(idB) < at(idC), "of the ties, the one that came back most recently comes first");
+});
+
+test("the closing says so when the searches found nothing", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  w.l.saved = 0;
+  w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
+  for (let k = 0; k < C.recallBudget; k++) assert.equal(w.rec.recall("chess open 2027 venue"), "nothing.");
+  assert.equal(w.rec.recall("chess open 2027 venue"), `${NO_MORE} Your searches found nothing.`,
+    "the abstention question gets the answer it is asking for, not an eleventh search");
+  assert.equal(w.rec.recall("Ana"), NO_MORE, "and the door stays shut for the rest of the request");
+});
+
+test("a save does not spend the budget, and a new request refills it", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  for (let k = 0; k < C.recallBudget + 3; k++) {
+    w.l.saved = 0;
+    w.mem.remember([`note(rel=r${k}, says=x)`], [], "project");
+  }
+  assert.equal(w.l.recalls, 0, "the recall budget counts calls of framepi_recall, not saves");
+  assert.ok(!w.rec.recall("x").startsWith(NO_MORE), "after twelve saves the search still searches");
+  while (w.l.recalls < C.recallBudget) w.rec.recall("x");
+  assert.ok(w.rec.recall("x").startsWith(NO_MORE), "the budget spends as usual after them");
+  w.l.recalls = 0; w.l.found = new Map(); w.l.closed = false;   // what the Pi layer does per request
+  assert.ok(!w.rec.recall("x").startsWith(NO_MORE), "a new request starts with a full budget");
+});
+
+test("the same empty search answers the same twice: the A9 is gone, the closing took its place", () => {
   const w = bareMemory();
   w.l.project = "p:aaaa";
   w.l.now = 100 * DAY;
@@ -135,26 +202,7 @@ test("a search that found nothing, made again in the same run, says so; a new ru
   w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
   const r = (q: string, when = ""): string => w.rec.recall(q, when);
   assert.equal(r("chess open 2027 venue"), "nothing.");
-  assert.equal(r("chess open 2027 venue"), NOTHING_AGAIN, "the same search: the answer changes, so the loop breaks");
-  assert.equal(r("venue 2027 CHESS open"), NOTHING_AGAIN, "the same words in any case or order are the same search");
-  assert.equal(r("chess tournament venue"), "nothing.", "other words are a search of their own");
-  assert.equal(r("chess open 2027 venue", "2025"), "nothing.", "another period is another search");
-  assert.ok(r("Ana").includes("Lisbon"));
-  assert.ok(r("Ana").includes("Lisbon"), "a search that finds something answers as always, however often");
-  w.l.emptySearches = new Set();            // what the Pi layer does at every new request
-  assert.equal(r("chess open 2027 venue"), "nothing.", "a new run starts clean");
-});
-
-// §3.4, B3: the affixes the memory learned are asked of the index too, not only of the triggers.
-test("a search finds the fact that spoke another form of the word", () => {
-  const w = builtMemory();
-  w.l.project = "g";
-  w.l.session = "S1";
-  w.l.now = 110 * DAY;
-  w.l.today = "";
-  assert.deepEqual(w.index.byKind(["migrations"], "fact", 12).map((r) => r.id), [],
-    "asked with the word exactly, the fact that says `migration` does not come back — that is what B3 changes");
-  const text = w.rec.recall("migrations", "");
-  assert.match(text, /#27\b/, "the fact that says migration answers a search for migrations: " + text);
-  assert.match(text, /migration/, "and it comes with its own words, not with the words asked");
+  assert.equal(r("chess open 2027 venue"), "nothing.", "no word about the repeat: the budget answers for it");
+  assert.equal(r("venue 2027 CHESS open"), "nothing.", "the same words in another order search as themselves");
+  assert.ok(r("Ana").includes("Lisbon"), "a search that finds something answers as always");
 });

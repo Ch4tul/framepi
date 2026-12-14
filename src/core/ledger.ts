@@ -69,8 +69,14 @@ export class Ledger {
   saved = 0;
   /** rules already healed this run (§6.1) */
   healed = new Set<number>();
-  /** searches that found nothing this run (1.1.1, A9) */
-  emptySearches = new Set<string>();
+  /** calls of `framepi_recall` this run, saves aside (1.1.1, A18): the budget the closing comes at */
+  recalls = 0;
+  /** what this run's searches put on the screen: id → how many times it came, and in which call it
+   * last came (1.1.1, A18). The closing answers with the ones that came back most often, the newest
+   * of the ties first: what returns through several doors is the candidate for the answer. */
+  found = new Map<number, { n: number; last: number }>();
+  /** the closing has been given this run: every call after it answers with one short line (A18) */
+  closed = false;
   /** the run learned something: it saved a lesson, a result or a rule (§7.3) */
   learned = false;
   /** the commands of this run, for `literal` (§6.1) */

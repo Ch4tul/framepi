@@ -26,6 +26,7 @@ export const C = {
   searchLevels: 6,
   searchLimit: 12,
   expandedPer: 6,
+  recallBudget: 10,
   focusTerms: 30,
   terms: 20,
   commonMin: 50,

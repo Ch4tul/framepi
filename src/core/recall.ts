@@ -45,8 +45,8 @@ const cmp = (a: Cell[], b: Cell[]): number => {
   return 0;
 };
 
-/** 1.1.1 (A9): the answer to a search that found nothing and is made again in the same run */
-export const NOTHING_AGAIN = "nothing (same search as before).";
+/** 1.1.1 (A18): the line a search answer gets once the run's budget of searches is spent */
+export const NO_MORE = "no more searches in this request.";
 
 export class Recall {
   readonly ledger: Ledger;
@@ -62,18 +62,52 @@ export class Recall {
   }
 
   /**
-   * the answer of `framepi_recall`. A search that found nothing, made again in the same run (the same words in any case
-   * or order, the same when, as_of and as), says so (1.1.1, A9): a bare "nothing." left the context unchanged, and a model
-   * decoding greedily repeated the same call without end. Only the fact is shown; the model decides what to do with it.
+   * the answer of `framepi_recall`. The run has a budget of `C.recallBudget` searches (1.1.1, A18): the call after it
+   * does not search, it closes — the notes this run's searches found, most often first. Only the fact is shown; the
+   * model still decides the answer.
+   *
+   * Why a budget and not another hint: in the calibration, 120 questions spent all 24 calls and framepi got 0 of them
+   * right, while the same model with no tool answered 86 of those same 120 (72%) — the tool was removing the obligation
+   * to answer. Of the searches made inside those questions, 44% brought nothing new (29% notes already on the screen,
+   * 15% empty) against 24% in the others, and in 70% the answer was already visible. A tenth "one more" is not weighing
+   * new evidence; it is delaying. The A9 told it the door was the same; this one shuts the door and hands over what is
+   * behind it.
    */
   recall(q = "", when = "", asOf = "", asCtx = ""): string {
+    const l = this.ledger;
+    if (l.recalls >= C.recallBudget) return this.close();
+    l.recalls++;
     const out = this.search(q, when, asOf, asCtx);
-    if (out !== "nothing.") return out;
-    const t = [...new Set(tokens(q))].sort();
-    const key = [t.length > 0 ? t.join(" ") : q, when, asOf, asCtx].join("\u0001");
-    if (this.ledger.emptySearches.has(key)) return NOTHING_AGAIN;
-    this.ledger.emptySearches.add(key);
+    // what this call put on the screen is what the closing will be able to hand over
+    for (const id of l.printed) {
+      const e = l.found.get(id) ?? { n: 0, last: 0 };
+      e.n++; e.last = l.recalls;
+      l.found.set(id, e);
+    }
     return out;
+  }
+
+  /**
+   * 1.1.1 (A18): the budget is spent. The first call after it answers with what the searches found — up to
+   * `C.searchLimit` notes, the ones that came back most first, the newest of the ties first — and every call after
+   * that answers with one line. An empty `found` says so plainly, because "I looked and found nothing" is the answer
+   * the abstention questions are asking for.
+   */
+  private close(): string {
+    const l = this.ledger;
+    if (l.closed) return NO_MORE;
+    l.closed = true;
+    // only what still holds: a note retired, replaced or moved out of what this context sees during
+    // the request is not evidence to hand over at the end of it
+    const top = [...l.found.entries()]
+      .filter(([id]) => l.active(id) && l.scopes().includes(l.scopeOf(id) ?? ""))
+      .sort((a, b) => (b[1] as { n: number; last: number }).n - (a[1] as { n: number; last: number }).n
+        || (b[1] as { n: number; last: number }).last - (a[1] as { n: number; last: number }).last)
+      .slice(0, C.searchLimit)
+      .map(([id]) => id);
+    if (top.length === 0) return `${NO_MORE} Your searches found nothing.`;
+    return [`${NO_MORE} What your searches found, most often first:`,
+      ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top)].join("\n");
   }
 
   /** ids with their tree, words with the three queues, an example, a period, or a moment. */

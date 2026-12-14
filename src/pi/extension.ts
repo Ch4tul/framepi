@@ -36,7 +36,11 @@ type RunState = {
   errors: number;
   asked: Set<string>;
   healed: Set<number>;
-  empty: Set<string>;
+  /** the A18 budget of this request: calls of `framepi_recall`, what they showed, and whether the
+   * closing has been given. `found` is the same Map the core mutates. */
+  recalls: number;
+  found: Map<number, { n: number; last: number }>;
+  closed: boolean;
 };
 
 const newRun = (): RunState => ({
@@ -54,7 +58,9 @@ const newRun = (): RunState => ({
   errors: 0,
   asked: new Set(),
   healed: new Set(),
-  empty: new Set(),
+  recalls: 0,
+  found: new Map(),
+  closed: false,
 });
 
 /** §7.8: configuration, and nothing else. */
@@ -160,7 +166,11 @@ export default function framepi(pi: ExtensionAPI): void {
     l.commands = [...run.commands];
     l.saved = run.savedCount;
     l.healed = run.healed;
-    l.emptySearches = run.empty;
+    // 1.1.1 (A18): the search budget is per request — the same moment `saved` restarts. A request
+    // that already closed does not get a fresh budget from a compaction or a new tool call.
+    l.recalls = run.recalls;
+    l.found = run.found;
+    l.closed = run.closed;
     l.learned = run.learned;
     l.came = [];   // "came" speaks about this call: a value left by an earlier one would put back a rule that just left (§6.6)
     k.gate.user = run.user;
@@ -281,6 +291,9 @@ export default function framepi(pi: ExtensionAPI): void {
       run.calls++;
       applyRun(k, ctx);
       const text = k.rec.recall(params.q ?? "", params.when ?? "", params.as_of ?? "", params.as ? byLabel(k, params.as) : "");
+      // the budget lives in the request, not in the core call that spent it
+      run.recalls = k.l.recalls;
+      run.closed = k.l.closed;
       const hashes = k.l.printed.map((x) => k.l.currentHash(x) ?? "");
       const rules = [...new Set(run.rulesInUse.concat(k.l.came))];
       run.rulesInUse = rules;
