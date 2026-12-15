@@ -41,7 +41,14 @@ def closing_line(extension=None):
     tries.append(here)
     for p in tries:
         try:
-            m = re.search(r'export const NO_MORE = "([^"]+)"', open(p, encoding="utf-8").read())
+            src = open(p, encoding="utf-8").read()
+            # 1.1.1 (A18b): o facto mora no `STOP` e as três linhas começam todas por ele — é o
+            # marcador mais curto que nenhuma resposta de busca tem. O `NO_MORE` passou a ser um
+            # template literal (`${STOP}: …`), que a expressão antiga, de aspas, já não apanhava.
+            stop = re.search(r'export const STOP = "([^"]+)"', src)
+            if stop:
+                return stop.group(1)
+            m = re.search(r'export const NO_MORE = "([^"]+)"', src)
             if m:
                 return m.group(1)
         except OSError:
@@ -80,7 +87,21 @@ def ms_stats(path):
 
 
 HEAD = ["world", "round", "n", "overall", "no_capped", "capped", "closed", "closed_ok",
-        "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "FALSE_UNKNOWN", "I1 by class"]
+        "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "hours", "FALSE_UNKNOWN", "I1 by class"]
+
+
+def hours(meta):
+    """as horas reais da ronda, com as pausas dentro delas descontadas"""
+    import datetime as _dt
+    st, en = meta.get("started"), meta.get("finished")
+    if not (st and en):
+        return ""
+    try:
+        f = lambda x: _dt.datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+        h = (f(en) - f(st)).total_seconds() / 3600 - float(meta.get("paused_s") or 0) / 3600
+    except (ValueError, TypeError):
+        return ""
+    return f"{max(h, 0.0):.2f}"
 
 
 def closed_rows(world, wdir, rundir, name, line, items):
@@ -125,7 +146,7 @@ def row(world, wdir, rundir, name, line):
             f"{100 * float(summ['overall']):.1f}", f"{100 * float(summ['overall_open']):.1f}", str(int(summ["capped"])),
             str(len(closed)), str(sum(1 for c in closed if ok.get(c))),
             f"{float(cost.get('tools') or 0.0):.2f}", str(st["median"]), str(st["mean"]), str(st["mx"]),
-            str(meta.get("paused_s", 0)), str(fu),
+            str(meta.get("paused_s", 0)), hours(meta), str(fu),
             ",".join(f"{k}:{v}" for k, v in sorted(i1.items(), key=lambda x: -x[1]))]
 
 
