@@ -411,9 +411,26 @@ if (!model) {
   process.exit(2);
 }
 
+/**
+ * G3 (15/12): every round records the commit of the tree its extension was read from, and the commit
+ * of the bench itself. A round says `framepiVersion: 1.1.1` — which is true of six different trees in
+ * a release week — and a release is nothing but a comparison between trees. `-dirty` when the tree has
+ * a change that was not committed, because a dirty tree is not reproducible and should look like one.
+ */
+function gitCommit(dir: string): string | null {
+  const head = spawnSync("git", ["-C", dir, "rev-parse", "--short", "HEAD"], { encoding: "utf8" });
+  if (head.status !== 0) return null;
+  const st = spawnSync("git", ["-C", dir, "status", "--porcelain"], { encoding: "utf8" });
+  return head.stdout.trim() + (st.status === 0 && st.stdout.trim() !== "" ? "-dirty" : "");
+}
+
+const BENCH_COMMIT = gitCommit(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."));
+
 const meta = {
   bench: world.version, seed: world.seed, lang: world.lang, system, model: `${provider}/${modelId}`, thinking, temperature,
   framepi: system === "framepi" ? framepiPath : null, project: project || null,
+  framepiCommit: system === "framepi" ? gitCommit(resolve(dirname(framepiPath), "..", "..")) : null,
+  benchCommit: BENCH_COMMIT,
   replay: REPLAY ? resolve(REPLAY) : null,
   framepiVersion: system === "framepi" ? (() => {
     try {
