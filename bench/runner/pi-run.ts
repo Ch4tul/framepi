@@ -420,8 +420,15 @@ if (!model) {
 function gitCommit(dir: string): string | null {
   const head = spawnSync("git", ["-C", dir, "rev-parse", "--short", "HEAD"], { encoding: "utf8" });
   if (head.status !== 0) return null;
-  const st = spawnSync("git", ["-C", dir, "status", "--porcelain"], { encoding: "utf8" });
-  return head.stdout.trim() + (st.status === 0 && st.stdout.trim() !== "" ? "-dirty" : "");
+  // `-dirty` means the files git follows were changed — that is what makes a round not reproducible.
+  // Untracked files are said apart (`+untracked`): a worktree always carries an untracked
+  // `node_modules`, and ten rounds of the 1.1.1 were written `4fc3725-dirty` for a symlink, which
+  // made a clean tree look like an uncommitted experiment. Say both, hide neither.
+  const st = spawnSync("git", ["-C", dir, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" });
+  const un = spawnSync("git", ["-C", dir, "ls-files", "--others", "--exclude-standard"], { encoding: "utf8" });
+  return head.stdout.trim()
+    + (st.status === 0 && st.stdout.trim() !== "" ? "-dirty" : "")
+    + (un.status === 0 && un.stdout.trim() !== "" ? "+untracked" : "");
 }
 
 const BENCH_COMMIT = gitCommit(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."));

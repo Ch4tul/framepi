@@ -24,6 +24,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SYSTEMS = ["q-none", "q-bm25", "q-search", "q-full", "framepi-110", "framepi-111"]
 
 
+def overall_score(items):
+    """**o mesmo placar do `compare` do g3** — e é este que manda na classificação.
+
+    Não é a taxa de perguntas certas: um grupo (a pergunta e os seus pontos no tempo) só vale 1 quando
+    todas as suas perguntas valem 1, e as dezasseis dimensões pesam todas o mesmo. No A-en, a 1.1.0 dá
+    249/292 = 85,3% de perguntas certas mas **79,7** de placar — a diferença é isto, e foi o meu erro
+    numa tabela dos rivais, que contou a taxa bruta ao lado do placar do bench."""
+    per = {}
+    for (d, _g), ok in report.group_outcomes(items).items():
+        per.setdefault(d, []).append(bool(ok))
+    dims = [sum(v) / len(v) for v in per.values()]
+    return sum(dims) / len(dims) if dims else None
+
+
 def core_score(items):
     """o placar do bench (grupo a grupo, cada dimensão a pesar o mesmo) sem o M3 — o `core` do `table`"""
     per = {}
@@ -66,31 +80,48 @@ def main():
             it = items(world, w, r)
             if it:
                 have.setdefault(r, {})[w] = it
-    L += ["| sistema | " + " | ".join(ws) + " | os juntos |", "|---|" + "--:|" * (len(ws) + 1)]
+    L += ["Placar **como no compare do g3** (grupo a grupo, dimensões com o mesmo peso). O `core`",
+          "(sem o M3) vai a seguir, entre parênteses, porque é o que o `table` do bench usa entre",
+          "sistemas diferentes. O comando dos intervalos é o `report.compare` do bench, o mesmo do",
+          "`framebench compare`, com a margem dada.", "",
+          "| sistema | " + " | ".join(ws) + " | os juntos |", "|---|" + "--:|" * (len(ws) + 1)]
     for r in SYSTEMS:
         if r not in have:
             continue
         cells, pooled = [], []
         for w in ws:
             its = have[r].get(w)
-            cells.append(f"{100 * core_score(its):.1f}" if its else "–")
-            pooled += [(w, its)]
-        all_core = [100 * core_score([it for _w, xs in pooled for it in xs])] if pooled else []
-        L.append(f"| **{r}** | " + " | ".join(cells) + " | " + (f"**{all_core[0]:.1f}**" if all_core else "–") + " |")
+            cells.append(f"{100 * overall_score(its):.1f} ({100 * core_score(its):.1f})" if its else "–")
+            pooled += [it for _w, xs in [(w, have[r][w])] for it in xs] if its else []
+        pool = [it for w in ws if r in have and w in have[r] for it in have[r][w]]
+        both = f"**{100 * overall_score(pool):.1f}** ({100 * core_score(pool):.1f})" if pool else "–"
+        L.append(f"| **{r}** | " + " | ".join(cells) + " | " + both + " |")
     L += ["", "## `framepi-111` contra o rival de busca", "",
-          "| mundo | core do rival | core do framepi | diferença | 95% | veredicto |", "|---|--:|--:|--:|---|---|"]
-    pooled_pairs = []
+          "| mundo | placar do rival | placar do framepi | diferença | 95% | veredicto |", "|---|--:|--:|--:|---|---|"]
+    pooled_pairs, EXTRA = [], []
     for w in ws:
         x, y = have.get(a.rival, {}).get(w), have.get(a.ref, {}).get(w)
         if not x or not y:
             L.append(f"| {w} | – | – | – | falta uma ronda | – |")
             continue
-        pairs = [(w, report.core(x), report.core(y))]  # o compare do bench trata core() como a filtragem do M3
+        # entre sistemas diferentes o bench tira o M3 (a apresentação das personagens é dada de borla
+        # ao rival, só o framepi a tem de construir) — é a regra do `table`, e mantém-se aqui. O
+        # intervalo com o placar todo, o do compare do g3, vai na coluna seguinte para nada depender
+        # de onde se lê.
+        pairs = [(w, report.core(x), report.core(y))]
         pooled_pairs += pairs
         c = report.compare(pairs, margin=a.margin)
+        call = report.compare([(w, x, y)], margin=a.margin)
         L.append(f"| {w} | {100 * c['overall_a']:.1f} | {100 * c['overall_b']:.1f} | "
                  f"{100 * (c['overall_b'] - c['overall_a']):+.1f} | {100 * c['lo']:+.0f} … {100 * c['hi']:+.0f} | "
                  f"**{c['verdict']}** |")
+        EXTRA.append(f"| {w} | {100 * call['overall_a']:.1f} | {100 * call['overall_b']:.1f} | "
+                     f"{100 * (call['overall_b'] - call['overall_a']):+.1f} | "
+                     f"{100 * call['lo']:+.0f} … {100 * call['hi']:+.0f} | **{call['verdict']}** |")
+    L += ["", "### O mesmo compare com o placar todo (com o M3, como no g3)", "",
+          "| mundo | placar do rival | placar do framepi | diferença | 95% | veredicto |", "|---|--:|--:|--:|---|---|"]
+    L += EXTRA
+    L += ["", "### Os juntos"]
     if pooled_pairs:
         c = report.compare(pooled_pairs, margin=a.margin)
         L.append(f"| **os {len(pooled_pairs)} juntos** | {100 * c['overall_a']:.1f} | {100 * c['overall_b']:.1f} | "
