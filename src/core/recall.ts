@@ -53,21 +53,23 @@ const cmp = (a: Cell[], b: Cell[]): number => {
  * not see it because it compared the constant with itself. A text the model reads is written once,
  * in one piece, and the test repeats it literally.
  *
- * "for now", not "in this request": the count starts again at an act of work (a user message, or a
- * call that changes the workspace), so the search is not closed for the request — it is closed for
- * this streak of searching.
- */
-/**
- * 1.1.1 (A18b): the fact plus what to do with it. The protocol asks for a search before "I don't
- * know", and after a `nothing.` for another one in other words — so a line that only says "no more"
- * reads as another `nothing.` and the model searches on to the cap. In the G6 pack, 14 of the 20
- * wrong closing sessions called `framepi_recall` 13 to 14 times after the closing and never answered;
- * none of the 20 right ones did (they averaged 1,5 calls after it). The closing says the asking is
- * done, which is what the protocol was asking for, and leaves the choice it always left: answer, or
- * say you don't know.
+ * Why the closing names what to do with the fact. The protocol asks for a search before "I don't
+ * know", and after a `nothing.` the model tries once more in other words — so a line that only says
+ * "no more" reads as another `nothing.` and the search goes on to the cap. In the G6 pack, 14 of the
+ * 20 wrong closing sessions called `framepi_recall` 13 to 14 times after the closing and never
+ * answered; none of the 20 right ones did (they averaged 1,5 calls after it). The closing says the
+ * asking is done, which is what the protocol was asking for, and leaves the choice it always left:
+ * answer, or say you don't know.
+ *
+ * And no word about time. "for now" was tried, on the theory that the count reopens at an act of
+ * work and the line should not promise more than it means. In the V replay — the 144 questions where
+ * the closing fires, replayed on a memory that already holds the day — it cost 15 points of accuracy
+ * and tripled the questions the cap cut off, and 307 of those sessions read the "for now" line and
+ * searched again after it, where the line the G6b measured stopped the loop. The count does reopen
+ * at an act of work; that is what the harness does, not something the closing has to promise.
  */
 /** every call after the closing, until the next act of work */
-export const NO_MORE = "no more searches for now: answer from what you have, or say you don't know.";
+export const NO_MORE = "no more searches: answer from what you have, or say you don't know.";
 /** 1.1.1 (A18b): the last line of a closing that found notes */
 export const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
@@ -140,11 +142,11 @@ export class Recall {
     if (top.length === 0) {
       l.printed = [];
       l.came = [];
-      return "no more searches for now. Your searches found nothing: answer from the block, or say you don't know.";
+      return "no more searches. Your searches found nothing: answer from the block, or say you don't know.";
     }
     // the notes this closing puts on the screen are what its reply carries
     l.printed = top;
-    return ["no more searches for now. What your searches found, most often first:",
+    return ["no more searches. What your searches found, most often first:",
       ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top), ENOUGH].join("\n");
   }
 

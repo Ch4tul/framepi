@@ -646,8 +646,8 @@ test("input is watched and never transformed (§7.1)", async () => {
 // user message or a call that changes the workspace. The strings are written here as the model reads
 // them; a test that imports the constant cannot see a text with a hole in it.
 const replied = (out: any): string => String(out.content[0].text);
-const CLOSE = "no more searches for now";
-const NO_MORE_TEXT = "no more searches for now: answer from what you have, or say you don't know.";
+const CLOSE = "no more searches";
+const NO_MORE_TEXT = "no more searches: answer from what you have, or say you don't know.";
 
 test("A18: eleven searches close, and running or reading between them does not reopen the budget", async () => {
   const { api, reg } = fakePi();
