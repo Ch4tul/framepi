@@ -56,11 +56,16 @@ def main():
     worst = []
     for w in a.worlds.split(","):
         ids = [x.strip() for x in open(a.only.format(world=w), encoding="utf-8") if x.strip()]
+        # rounds(devolve UMA LISTA, uma entrada por ronda) — os lados são listas, não dicts
         cand = g6c.rounds(w, [a.cand])
         refs = [g6c.rounds(w, [r]) for r in a.base.split(",")]
-        have = [k for k in ids if all(k in p for p in cand + refs)]
+        # cada chamada de rounds devolve uma lista; os lados sao listas de um dict. Juntar os dicts
+        # todos, e so depois olhar para as chaves, senao `for p in dict` anda pelas chaves.
+        sides = [p for side in ([cand] + refs) for p in side]
+        have = [k for k in ids if all(k in p for p in sides)]
         if not have:
             lines.append(f"## {w}: nenhuma pergunta em comum — a ronda não existe ou não respondeu")
+            worst.append(w)
             continue
 
         def cap(per):
@@ -72,23 +77,27 @@ def main():
         def fu(per):
             return sum(1 for p in per for k in have if p[k]["cls"] == "FALSE_UNKNOWN")
 
-        c, r1, r2 = cap(cand), cap(refs[0]), cap(refs[1])
-        oc, o1, o2 = ok_pct(cand), ok_pct(refs[0]), ok_pct(refs[1])
-        cut_ok, hit_ok = c <= max(r1, r2), oc >= min(o1, o2)
+        c = cap(cand)
+        oc = ok_pct(cand)
+        caps = [cap(x) for x in refs]
+        oks = [ok_pct(x) for x in refs]
+        cut_ok, hit_ok = c <= max(caps), oc >= min(oks)
         i1 = [k for k in have if cand[0][k]["dim"].startswith("I1")]
         calls = g6b.calls(w, [a.cand], set(have))[1]
-        lost = [k for k in have if all(all(p[k]["ok"] for p in r) for r in refs) and not cand[0][k]["ok"]]
-        lines += [f"## {w} · {len(have)} perguntas em comum", "",
-                  f"| | cortadas | acertos | FALSE_UNKNOWN | chamadas por pergunta |", "|---|--:|--:|--:|--:|",
-                  f"| `{a.base.split(',')[0]}` | {r1} | {o1:.1f} | {fu(refs[0])} | — |",
-                  f"| `{a.base.split(',')[1]}` | {r2} | {o2:.1f} | {fu(refs[1])} | — |",
-                  f"| **`{a.cand}`** | **{c}** | **{oc:.1f}** | **{fu(cand)}** | {calls:.1f} |",
-                  "",
-                  f"- cortadas {c} ≤ max({r1}, {r2}) → **{'PASS' if cut_ok else 'FALHA'}**",
-                  f"- acertos {oc:.1f} ≥ min({o1:.1f}, {o2:.1f}) → **{'PASS' if hit_ok else 'FALHA'}**",
+        lost = [k for k in have if all(all(p[k]["ok"] for p in side) for side in refs) and not cand[0][k]["ok"]]
+        names = a.base.split(",")
+        lines += [f"## {w} \u00b7 {len(have)} perguntas em comum", "",
+                  "| | cortadas | acertos | FALSE_UNKNOWN | chamadas por pergunta |", "|---|--:|--:|--:|--:|"]
+        for n, side in zip(names, refs):
+            lines.append(f"| `{n}` | {cap(side)} | {ok_pct(side):.1f} | {fu(side)} | {g6b.calls(w, [n], set(have))[1]:.1f} |")
+        lines += [f"| **`{a.cand}`** | **{c}** | **{oc:.1f}** | **{fu(cand)}** | {calls:.1f} |", "",
+                  f"- cortadas {c} \u2264 m\u00e1ximo({', '.join(str(x) for x in caps)}) \u2192 **{'PASS' if cut_ok else 'FALHA'}**",
+                  f"- acertos {oc:.1f} \u2265 m\u00ednimo({', '.join(f'{x:.1f}' for x in oks)}) \u2192 **{'PASS' if hit_ok else 'FALHA'}**",
                   f"- I1: {len(i1)} perguntas, {sum(1 for p in cand for k in i1 if p[k]['ok'])} acertos na ronda nova",
-                  f"- perderam-se as que as duas de referência acertavam: {len(lost)}"
-                  + (f" — {', '.join(lost[:8])}" if lost else ""),
+                  f"- o placar do bench no subconjunto (grupo a grupo): {g6c.group_score(have, cand):.1f} "
+                  f"contra {', '.join(f'{g6c.group_score(have, side):.1f}' for side in refs)}",
+                  f"- perderam-se as que as duas de refer\u00eancia acertavam: {len(lost)}"
+                  + (f" \u2014 {', '.join(lost[:8])}" if lost else ""),
                   "", f"**{w}: {'PASS' if cut_ok and hit_ok else 'FALHA'}**", ""]
         if not (cut_ok and hit_ok):
             worst.append(w)
