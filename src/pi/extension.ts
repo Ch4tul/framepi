@@ -166,8 +166,10 @@ export default function framepi(pi: ExtensionAPI): void {
     l.commands = [...run.commands];
     l.saved = run.savedCount;
     l.healed = run.healed;
-    // 1.1.1 (A18): the search budget is per request — the same moment `saved` restarts. A request
-    // that already closed does not get a fresh budget from a compaction or a new tool call.
+    // 1.1.1 (A18): the search budget is one act of work wide. A user message starts it in
+    // before_agent_start (with `newRun()`); a call that changes the workspace starts it again in
+    // tool_result. Nothing else does: reading and running are not work, and a request that already
+    // closed does not get a fresh budget from a compaction or another tool call.
     l.recalls = run.recalls;
     l.found = run.found;
     l.closed = run.closed;
@@ -558,6 +560,17 @@ export default function framepi(pi: ExtensionAPI): void {
     const input = event.input as { command?: unknown } | undefined;
     const command = input && typeof input.command === "string" ? input.command : "";
     if (isExternal(event.toolName, command, cfg.localTools)) run.calledExternal = true; // §7.7
+    // 1.1.1 (A18): an act of work reopens the search budget. A tool that changes the workspace means
+    // the model went and did something, so the question it asks next is a new question.
+    //
+    // `read` and `bash` are not work. In the G6 and G6b sessions a model in a loop answered the
+    // closing by running a command and searching again, over and over; a reset on those would hand
+    // the budget straight back to the loop the budget exists to stop.
+    if (event.toolName === "edit" || event.toolName === "write") {
+      run.recalls = 0;
+      run.found = new Map();
+      run.closed = false;
+    }
     const exit = (event.details as { exitCode?: number } | undefined)?.exitCode;
     const failed = event.isError === true || (event.toolName === "bash" && typeof exit === "number" && exit !== 0);
     if (!failed) {

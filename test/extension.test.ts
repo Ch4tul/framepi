@@ -641,3 +641,65 @@ test("input is watched and never transformed (§7.1)", async () => {
   const out = await fire(reg, "input", { text: "do the thing", source: "user" }, fakeCtx(cwd, [user("x")]));
   assert.deepEqual(out, { action: "continue" }, "the text passes through untouched");
 });
+
+// A18 (1.1.1): the search budget is one act of work wide, not one request wide. An act of work is a
+// user message or a call that changes the workspace. The strings are written here as the model reads
+// them; a test that imports the constant cannot see a text with a hole in it.
+const replied = (out: any): string => String(out.content[0].text);
+const CLOSE = "no more searches for now";
+const NO_MORE_TEXT = "no more searches for now: answer from what you have, or say you don't know.";
+
+test("A18: eleven searches close, and running or reading between them does not reopen the budget", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("where does ana live?")];
+  const cx = () => fakeCtx(cwd, branch);
+  await fire(reg, "session_start", {}, cx());
+  await fire(reg, "before_agent_start", request("where does ana live?"), cx());
+  await reg.tools.get("framepi_remember").execute("t1", { frames: ["lives_in(who=Ana, city=Lisbon)"] }, undefined, undefined, cx());
+  const search = async (q = "ana") => reg.tools.get("framepi_recall").execute("s", { q }, undefined, undefined, cx());
+  for (let k = 0; k < 10; k++)
+    assert.ok(!replied(await search()).startsWith(CLOSE), `search ${k + 1} of the budget still searches`);
+  // in the G6 and G6b sessions a model in a loop answered the closing by running a command and
+  // searching again; a budget that refilled on `bash` would be a budget with no end
+  await fire(reg, "tool_result", { toolName: "bash", input: { command: "ls" }, content: text("a file"), isError: false }, cx());
+  assert.ok(replied(await search()).startsWith(CLOSE), "the eleventh search closes: a command is not an act of work");
+  await fire(reg, "tool_result", { toolName: "read", input: { path: "x" }, content: text("a file"), isError: false }, cx());
+  assert.ok(replied(await search()).startsWith(CLOSE), "reading is not an act of work either");
+  assert.equal((await search()).details.hashes.length, 0, "a reply that is one line carries no hashes");
+});
+
+test("A18: an edit reopens the budget, and the closing hands over only what came since it", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  const branch = [user("what did cira and beto do?")];
+  const cx = () => fakeCtx(cwd, branch);
+  await fire(reg, "session_start", {}, cx());
+  await fire(reg, "before_agent_start", request("what did cira and beto do?"), cx());
+  await reg.tools.get("framepi_remember").execute("t1",
+    { frames: ["lives_in(who=Cira, city=Lisbon)", "works_at(who=Beto, where=Acme)"] }, undefined, undefined, cx());
+  const search = async (q: string) => reg.tools.get("framepi_recall").execute("s", { q }, undefined, undefined, cx());
+  assert.match(replied(await search("cira")), /Cira/, "the first streak puts a note on the screen");
+  await fire(reg, "tool_result", { toolName: "edit", input: { path: "notes.md" }, content: text("edited"), isError: false }, cx());
+  for (let k = 0; k < 10; k++)
+    assert.ok(!replied(await search("beto")).startsWith(CLOSE), `search ${k + 1} after the act of work still searches`);
+  const closing = replied(await search("beto"));
+  assert.ok(closing.startsWith(CLOSE), "the eleventh search after the edit closes");
+  assert.match(closing, /Beto/, "it hands over what the searches after the act of work found");
+  assert.ok(!closing.includes("Cira"), "and nothing from before it: the streak is what it lists");
+});
+
+test("A18: a new message is an act of work and refills the budget", async () => {
+  const { api, reg } = fakePi();
+  framepi(api);
+  let branch = [user("where does ana live?")];
+  await fire(reg, "session_start", {}, fakeCtx(cwd, branch));
+  await fire(reg, "before_agent_start", request("where does ana live?"), fakeCtx(cwd, branch));
+  await reg.tools.get("framepi_remember").execute("t1", { frames: ["lives_in(who=Ana, city=Lisbon)"] }, undefined, undefined, fakeCtx(cwd, branch));
+  const search = async (q = "ana") => reg.tools.get("framepi_recall").execute("s", { q }, undefined, undefined, fakeCtx(cwd, branch));
+  while (!replied(await search()).startsWith(CLOSE)) { /* spend the budget */ }
+  assert.equal(replied(await search()), NO_MORE_TEXT, "and stays shut for the calls after it");
+  branch = [...branch, user("and where does ana work?")];
+  await fire(reg, "before_agent_start", request("and where does ana work?"), fakeCtx(cwd, branch));
+  assert.ok(!replied(await search("ana")).startsWith(CLOSE), "the next message opens the search again");
+});

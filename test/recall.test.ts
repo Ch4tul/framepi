@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { DAY } from "../src/core/ledger.ts";
 import { C } from "../src/core/config.ts";
 import { bareMemory, builtMemory, golden } from "./support.ts";
-import { ENOUGH, NO_MORE, STOP } from "../src/core/recall.ts";
 
 const g = golden("recall-golden.json.gz");
 
@@ -135,14 +134,38 @@ test("the search budget closes with what the searches found, most often first", 
   w.l.saved = 0;
   w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
   const r = (q: string, when = ""): string => w.rec.recall(q, when);
+  // the strings are written here the way the model reads them, not imported from the constant: the
+  // test that compared a constant with itself let `request.: answer` reach a model for three releases
   for (let k = 0; k < C.recallBudget; k++)
-    assert.ok(!r("Ana").startsWith(STOP), `call ${k + 1} of ${C.recallBudget} still searches`);
+    assert.ok(!r("Ana").startsWith("no more searches for now"), `call ${k + 1} of ${C.recallBudget} still searches`);
   const closing = r("Ana");
-  assert.ok(closing.startsWith(`${STOP} What your searches found`), `call ${C.recallBudget + 1} closes: ${closing.slice(0, 70)}`);
-  assert.ok(closing.endsWith(ENOUGH), `and its last line frees the answer: ${closing.slice(-90)}`);
+  assert.ok(closing.startsWith("no more searches for now. What your searches found, most often first:"),
+    `call ${C.recallBudget + 1} closes: ${closing.slice(0, 70)}`);
+  assert.ok(closing.endsWith("You have searched enough: answer from this and the block, or say you don't know."),
+    `and its last line frees the answer: ${closing.slice(-90)}`);
   assert.match(closing, /Ana/, "and it hands over what the searches found, rendered as a search does");
-  assert.equal(r("Ana"), NO_MORE, "after the closing, every call answers with one short line");
-  assert.equal(r("Ana", "2025"), NO_MORE, "another period is not a fresh budget");
+  assert.equal(r("Ana"), "no more searches for now: answer from what you have, or say you don't know.",
+    "after the closing, every call answers with one short line");
+  assert.equal(r("Ana", "2025"), "no more searches for now: answer from what you have, or say you don't know.",
+    "another period is not a fresh budget");
+});
+
+test("a closing shows its notes and a line of text shows none: the reply carries what it put on the screen", () => {
+  const w = bareMemory();
+  w.l.project = "p:aaaa";
+  w.l.now = 100 * DAY;
+  w.gate.direct = true;
+  w.l.saved = 0;
+  w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
+  while (w.l.recalls < C.recallBudget) w.rec.recall("Ana");
+  const closing = w.rec.recall("Ana");
+  const shown = [...w.l.printed];
+  assert.ok(shown.length > 0, "the closing puts notes on the screen");
+  assert.ok(closing.includes(`#${shown[0] as number}`), `and the text it says names them: ${closing.slice(0, 80)}`);
+  assert.equal(w.rec.recall("Ana"), "no more searches for now: answer from what you have, or say you don't know.");
+  // the reply is one line and names nothing, so it must not carry the ids of the search before it:
+  // they were published as details.hashes, which is where "this is on the screen" is read from
+  assert.deepEqual(w.l.printed, [], "a reply that is only text printed nothing");
 });
 
 test("the closing ranks by how often a note came back, the newest of the ties first", () => {
@@ -173,9 +196,10 @@ test("the closing says so when the searches found nothing", () => {
   w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
   for (let k = 0; k < C.recallBudget; k++) assert.equal(w.rec.recall("chess open 2027 venue"), "nothing.");
   assert.equal(w.rec.recall("chess open 2027 venue"),
-    `${STOP} Your searches found nothing: answer from the block, or say you don't know.`,
+    "no more searches for now. Your searches found nothing: answer from the block, or say you don't know.",
     "the abstention question gets the answer it is asking for, not an eleventh search");
-  assert.equal(w.rec.recall("Ana"), NO_MORE, "and the door stays shut for the rest of the request");
+  assert.equal(w.rec.recall("Ana"), "no more searches for now: answer from what you have, or say you don't know.",
+    "and the door stays shut until an act of work");
 });
 
 test("a save does not spend the budget, and a new request refills it", () => {
@@ -188,11 +212,11 @@ test("a save does not spend the budget, and a new request refills it", () => {
     w.mem.remember([`note(rel=r${k}, says=x)`], [], "project");
   }
   assert.equal(w.l.recalls, 0, "the recall budget counts calls of framepi_recall, not saves");
-  assert.ok(!w.rec.recall("x").startsWith(STOP), "after twelve saves the search still searches");
+  assert.ok(!w.rec.recall("x").startsWith("no more searches for now"), "after twelve saves the search still searches");
   while (w.l.recalls < C.recallBudget) w.rec.recall("x");
-  assert.ok(w.rec.recall("x").startsWith(STOP), "the budget spends as usual after them");
-  w.l.recalls = 0; w.l.found = new Map(); w.l.closed = false;   // what the Pi layer does per request
-  assert.ok(!w.rec.recall("x").startsWith(STOP), "a new request starts with a full budget");
+  assert.ok(w.rec.recall("x").startsWith("no more searches for now"), "the budget spends as usual after them");
+  w.l.recalls = 0; w.l.found = new Map(); w.l.closed = false;   // what an act of work does; the Pi layer owns it
+  assert.ok(!w.rec.recall("x").startsWith("no more searches for now"), "an act of work starts with a full budget");
 });
 
 test("the same empty search answers the same twice: the A9 is gone, the closing took its place", () => {

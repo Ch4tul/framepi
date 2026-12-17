@@ -45,8 +45,18 @@ const cmp = (a: Cell[], b: Cell[]): number => {
   return 0;
 };
 
-/** 1.1.1 (A18): the fact, said the same way wherever the budget shows up */
-export const STOP = "no more searches in this request.";
+/**
+ * 1.1.1 (A18/A18b): the three texts the model reads when the budget is spent, written whole.
+ *
+ * They are not built out of a constant and a colon. `STOP` plus `": answer…"` once reached the model
+ * as `"no more searches in this request.: answer…"` — a sentence with a hole in it, and the test did
+ * not see it because it compared the constant with itself. A text the model reads is written once,
+ * in one piece, and the test repeats it literally.
+ *
+ * "for now", not "in this request": the count starts again at an act of work (a user message, or a
+ * call that changes the workspace), so the search is not closed for the request — it is closed for
+ * this streak of searching.
+ */
 /**
  * 1.1.1 (A18b): the fact plus what to do with it. The protocol asks for a search before "I don't
  * know", and after a `nothing.` for another one in other words — so a line that only says "no more"
@@ -56,7 +66,8 @@ export const STOP = "no more searches in this request.";
  * done, which is what the protocol was asking for, and leaves the choice it always left: answer, or
  * say you don't know.
  */
-export const NO_MORE = `${STOP}: answer from what you have, or say you don't know.`;
+/** every call after the closing, until the next act of work */
+export const NO_MORE = "no more searches for now: answer from what you have, or say you don't know.";
 /** 1.1.1 (A18b): the last line of a closing that found notes */
 export const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
@@ -74,9 +85,11 @@ export class Recall {
   }
 
   /**
-   * the answer of `framepi_recall`. The run has a budget of `C.recallBudget` searches (1.1.1, A18): the call after it
-   * does not search, it closes — the notes this run's searches found, most often first. Only the fact is shown; the
-   * model still decides the answer.
+   * the answer of `framepi_recall`. The model has a budget of `C.recallBudget` searches (1.1.1, A18) between two acts
+   * of work, and the call after the budget does not search: it closes, handing over the notes this streak's searches
+   * put on the screen, most often first. An act of work is a user message or a call that changes the workspace; the
+   * extension owns that count and resets it (`recalls`, `found` and `closed` are its state, copied in by applyRun).
+   * Only the fact is shown; the model still decides the answer.
    *
    * Why a budget and not another hint: in the calibration, 120 questions spent all 24 calls and framepi got 0 of them
    * right, while the same model with no tool answered 86 of those same 120 (72%) — the tool was removing the obligation
@@ -107,7 +120,14 @@ export class Recall {
    */
   private close(): string {
     const l = this.ledger;
-    if (l.closed) return NO_MORE;
+    if (l.closed) {
+      // a reply that is only text shows nothing, so it carries nothing: `printed` still held the ids
+      // of the last real search, and the tool published them as `details.hashes` — frames the model
+      // was told are on the screen when the line it read names none
+      l.printed = [];
+      l.came = [];
+      return NO_MORE;
+    }
     l.closed = true;
     // only what still holds: a note retired, replaced or moved out of what this context sees during
     // the request is not evidence to hand over at the end of it
@@ -117,8 +137,14 @@ export class Recall {
         || (b[1] as { n: number; last: number }).last - (a[1] as { n: number; last: number }).last)
       .slice(0, C.searchLimit)
       .map(([id]) => id);
-    if (top.length === 0) return `${STOP} Your searches found nothing: answer from the block, or say you don't know.`;
-    return [`${STOP} What your searches found, most often first:`,
+    if (top.length === 0) {
+      l.printed = [];
+      l.came = [];
+      return "no more searches for now. Your searches found nothing: answer from the block, or say you don't know.";
+    }
+    // the notes this closing puts on the screen are what its reply carries
+    l.printed = top;
+    return ["no more searches for now. What your searches found, most often first:",
       ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top), ENOUGH].join("\n");
   }
 
