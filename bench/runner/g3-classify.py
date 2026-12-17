@@ -88,13 +88,22 @@ def main():
     for r in SYSTEMS:
         if r not in have:
             continue
-        cells, pooled = [], []
+        cells, ov, co = [], [], []
         for w in ws:
             its = have[r].get(w)
-            cells.append(f"{100 * overall_score(its):.1f} ({100 * core_score(its):.1f})" if its else "–")
-            pooled += [it for _w, xs in [(w, have[r][w])] for it in xs] if its else []
-        pool = [it for w in ws if r in have and w in have[r] for it in have[r][w]]
-        both = f"**{100 * overall_score(pool):.1f}** ({100 * core_score(pool):.1f})" if pool else "–"
+            if not its:
+                cells.append("–")
+                continue
+            cells.append(f"{100 * overall_score(its):.1f} ({100 * core_score(its):.1f})")
+            ov.append(overall_score(its))
+            co.append(core_score(its))
+        # "os juntos" é a **média dos mundos**, não as perguntas dos mundos todas no mesmo tabuleiro:
+        # a chave dum grupo é `(dimensão, grupo)` e os mundos partilham os nomes — somar as perguntas
+        # todas faz um grupo contar 1 só quando acerta em TODOS os mundos, e o placar caía para baixo
+        # do de qualquer mundo (o `none` dava 11,7 com 13,5 e 36,0 ao lado). É a mesma razão por que o
+        # `mean-compare.py` põe o mundo na chave quando junta dois.
+        both = (f"**{100 * (sum(ov) / len(ov)):.1f}** ({100 * (sum(co) / len(co)):.1f})"
+                f" · média de {len(ov)}") if ov else "–"
         L.append(f"| **{r}** | " + " | ".join(cells) + " | " + both + " |")
     L += ["", "## `framepi-111` contra o rival de busca", "",
           "| mundo | placar do rival | placar do framepi | diferença | 95% | veredicto |", "|---|--:|--:|--:|---|---|"]
