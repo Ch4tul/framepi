@@ -164,7 +164,9 @@ If you are an agent working on this repository, read [`AGENTS.md`](AGENTS.md) fi
 ```bash
 npm test             # the whole suite, no Python needed
 npx tsc --noEmit     # types
-npm run fixtures     # regenerate expected outputs from the Python reference
+# no fixture generator to run: the fixtures in test/fixtures/ are frozen data the Python reference
+# wrote at 1.04, and the TypeScript is the reference for behaviour from 1.1.1. The Python lives at the
+# tag `reference-1.04`.
 npm run bench:selftest   # framebench checks its own scorer and its worlds (python3, no model)
 npm run bench:smoke      # the bench's plumbing: a scripted model lives a whole world in Pi
 ```

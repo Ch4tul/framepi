@@ -133,3 +133,23 @@ test("A15: uma frase solta não é um frame com o ) em falta", () => {
   const r = relaxedParse('said what="the door is locked"');
   assert.ok(r !== null && /the door is locked/.test(r.text), "said what=… tem leitura única");
 });
+
+test("A15: a repair cuts by characters, not by code units — text outside the BMP keeps its name", () => {
+  // the scanner walked the text in code points and cut it with String.prototype.slice, which counts
+  // UTF-16 units. A role that began with a character outside the BMP came back renamed and its value
+  // broken: `note(𠀀name=a(b))` was saved as `note(𠀀nam="=a(b)")`, and the reply said `𠀀nam was quoted`
+  // — in the one module whose promise is that it only repairs what has a single reading.
+  const astral = "\u{21800}";  // 𠀀 CJK Ext-B: one code point, two UTF-16 units, and a letter, so a role may start with it
+  const one = relaxedParse(`note(${astral}name=a(b))`);
+  assert.ok(one !== null, "a value left unquoted still has one reading, so it is still repaired");
+  assert.equal(one!.text, `note(${astral}name="a(b)")`, "the role keeps every character of its name and the value keeps its shape");
+
+  const two = relaxedParse(`note(${astral}name=a(b), ${astral}other=c(d))`);
+  assert.equal(two?.text, `note(${astral}name="a(b)", ${astral}other="c(d)")`, "and the offset does not drift along the second argument");
+
+  const value = relaxedParse(`note(city=Lis(${astral})`);
+  assert.ok(value !== null && value.text.includes(`city="Lis(${astral})"`), `a value outside the BMP is quoted whole, not cut: ${value?.text}`);
+
+  const emo = relaxedParse("note(says=\u{1F600}a(b))");
+  assert.ok(emo !== null && emo.text.includes("says=\"\u{1f600}a(b)\""), `an emoji starts a value and stays one character: ${emo?.text}`);
+});

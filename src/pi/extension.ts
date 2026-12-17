@@ -192,8 +192,7 @@ export default function framepi(pi: ExtensionAPI): void {
    * (`p:…`, `g`) stays byte for byte: it is a key, not a word.
    */
   const byLabel = (k: Core, name: string): string => {
-    const row = k.l.db.prepare("SELECT name FROM contexts WHERE label=? COLLATE NOCASE OR name=?").get(name, name) as { name: string } | undefined;
-    return row?.name ?? name;
+    return k.l.contextNamed(name) ?? name;
   };
 
   const scopesOf = (k: Core, names: string[]): string[] => names.map((x) => byLabel(k, x));
@@ -343,7 +342,7 @@ export default function framepi(pi: ExtensionAPI): void {
       const contextName = (word: string): string | null =>
         word === "this" || word === "g" || word === project
           ? (word === "this" ? project : word)
-          : (k.l.db.prepare("SELECT name FROM contexts WHERE label=? OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
+          : k.l.contextNamed(word);
       const words = args.trim().split(/\s+/u).filter(Boolean);
       if (words[0] === "contexts") {
         const rows = k.l.db.prepare("SELECT name, label, sees, writes, reads FROM contexts ORDER BY name")
@@ -410,8 +409,9 @@ export default function framepi(pi: ExtensionAPI): void {
           return;
         }
         if (label !== "") {
-          const owner = (k.l.db.prepare("SELECT name FROM contexts WHERE (label=? COLLATE NOCASE OR name=?) AND name<>?").get(label, label, name) as { name: string } | undefined)?.name;
-          if (owner !== undefined) {
+          const hit = k.l.contextNamed(label);
+          const owner = hit !== null && hit !== name ? hit : null;
+          if (owner !== null) {
             say(`framepi context: label ${label} is ${owner}'s already`, "error");
             return;
           }
@@ -484,10 +484,20 @@ export default function framepi(pi: ExtensionAPI): void {
 
   // ---------------------------------------------------------------- hooks
   pi.on("session_start", async (_event, ctx) => {
-    // §3.6: the project is the directory the agent works in. FB_PROJECT says it otherwise, and
-    // the bench's replay needs it: the replay has a workspace of its own, so the runner names the
-    // memory it is asking about instead of leaving the extension to hash a different path.
-    project = process.env.FB_PROJECT || projectScope(ctx.cwd);
+    // §3.6: which memory a session works in is named from outside, not only guessed from the directory.
+    // `FRAMEPI_CONTEXT` is that name — one variable, one concept. A value that already points (`p:…`)
+    // is taken as it is: the bench's replay passes one, because a replay has a workspace of its own and
+    // the memory it is asking about is not the one this cwd would hash to. Without a name from outside
+    // the replay opens an empty memory and answers "I have no record of X" — the most convincing wrong
+    // answer there is, because it looks like a memory working.
+    //
+    // A value that does not point is read as a path, as `FB_PROJECT` always read it; in 1.1.3 it becomes
+    // a context label and gets `p:` and a hash of the label itself.
+    //
+    // `FB_PROJECT` is the bench's older name for the same single thing and is still read, so a round that
+    // started with it opens the memory it started on. `FRAMEPI_CONTEXT` wins when both are set.
+    const named = (process.env.FRAMEPI_CONTEXT || process.env.FB_PROJECT || "").trim();
+    project = named === "" ? projectScope(ctx.cwd) : named.startsWith("p:") ? named : projectScope(named);
     session = ctx.sessionManager.getSessionId();
     core = null;
     cache = null;

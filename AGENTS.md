@@ -5,9 +5,10 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 
 ## Rules
 
-1. **The reference is the truth for behaviour.** If the port and the reference disagree, the
-   port is wrong. A deliberate behaviour change goes into the reference too, regenerates the
-   fixtures (`npm run fixtures`), and gets an entry in `docs/FINDINGS.md`.
+1. **The TypeScript is the reference for behaviour** (1.1.1, A12). The fixtures in `test/fixtures/`
+   are frozen data the Python reference wrote at 1.04 — they are not regenerated, and the Python is no
+   longer in the tree to regenerate them: it lives at the tag `reference-1.04`. A deliberate behaviour
+   change is a change to the TypeScript, is said in the CHANGELOG, and gets an entry in `docs/FINDINGS.md`.
 2. **Never edit `src/pi/protocol.ts`.** The protocol and the two tool descriptions are pinned
    byte for byte (`test/protocol.test.ts`): any change breaks every user's prompt cache. A
    protocol change is a new spec version, not a fix.
@@ -32,8 +33,9 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
   session as the core reads it, the checks), `config` (the numbers).
 - `src/pi/`: the Pi layer. `extension` (hooks, tools, `/framepi`), `protocol`, `scope` (file
   and project), `entries` (session entries to trail).
-- `test/`: `node:test`; generated fixtures in `test/fixtures/`.
-- `tools/`: `oracle.py` (fixtures), `cli.ts` (the memory from the command line), `difffuzz-sweep.ts`,
+- `test/`: `node:test`; the fixtures in `test/fixtures/` are frozen data from the 1.04 reference.
+- `tools/`: `oracle.py` (the 1.04 reference itself, kept to read: it is not a generator to run),
+  `cli.ts` (the memory from the command line), `difffuzz-sweep.ts`,
   probes against a real Pi. None of it ships: `npm pack --dry-run` lists no `tools/`.
 - `bench/`: framebench, the one memory test (`framebench/` the generator, the scorer and the
   report; `runner/` lives a world in Pi and stands BM25 and the raw log beside it; `workspace/` the
@@ -49,7 +51,6 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 ```bash
 npm test                    # the whole suite; needs no Python
 npx tsc --noEmit
-npm run fixtures            # needs python3; regenerates every expected output
 npm run context             # what the extension costs the model's context, in pi's own estimator
 npm run bench:selftest      # framebench checks its own scorer and its worlds (no model, seconds)
 npm run bench:smoke         # a scripted model lives one world in Pi: the plumbing, not the memory

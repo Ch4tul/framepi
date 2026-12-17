@@ -240,10 +240,11 @@ const SB: string = existsSync(join(out, "sandbox.json")) ? JSON.parse(readFileSy
 const WS = join(SB, "ws");
 const SOCK = join(SB, "run", "tools.sock");
 // §3.6: the memory is keyed by the workspace the agent works in, and the extension reads that off
-// its cwd. A replay has a workspace of its own, so the runner names the project instead: FB_PROJECT,
-// which the extension takes over its cwd. Without it the replay opens an empty memory and answers
-// "I have no record of X" to every question — the most convincing wrong answer there is, because it
-// looks like a memory working. Recorded in meta.json, and a resume has to keep the one it started with.
+// its cwd. A replay has a workspace of its own, so the runner names the project instead: FRAMEPI_CONTEXT,
+// which the extension takes over its cwd — and FB_PROJECT with it, the older name for the same one thing,
+// so an older round resumes on the memory it started on. Without it the replay opens an empty memory and
+// answers "I have no record of X" to every question — the most convincing wrong answer there is, because
+// it looks like a memory working. Recorded in meta.json, and a resume has to keep the one it started with.
 if (system === "framepi") {
   if (!project) {
     const wsOf = REPLAY ? join(JSON.parse(readFileSync(join(resolve(REPLAY), "sandbox.json"), "utf8")).dir as string, "ws") : WS;
@@ -254,7 +255,8 @@ if (system === "framepi") {
     const was = JSON.parse(readFileSync(join(out, "meta.json"), "utf8")).project;
     if (was !== project) console.error(`${out}: was started on project ${was}, now ${project} — the answers on disk are from a different memory`), process.exit(3);
   }
-  process.env.FB_PROJECT = project;
+  process.env.FRAMEPI_CONTEXT = project;
+  process.env.FB_PROJECT = project;   // the same name, under the name the bench has always used
 }
 const SHELL = join(out, "agent-shell.py");
 // framebench-2 worlds add code tasks: a source tree in the workspace and two more tools; older worlds run as before

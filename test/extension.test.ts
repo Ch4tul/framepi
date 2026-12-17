@@ -703,3 +703,59 @@ test("A18: a new message is an act of work and refills the budget", async () => 
   await fire(reg, "before_agent_start", request("and where does ana work?"), fakeCtx(cwd, branch));
   assert.ok(!replied(await search("ana")).startsWith(CLOSE), "the next message opens the search again");
 });
+
+test("A7: a label typed with a capital is found with a small letter, in the command as in the tool", async () => {
+  // the tool resolved a label with COLLATE NOCASE and the command did not. `/framepi context Maria …`
+  // made a context that `/framepi move #1 maria` answered "no context named maria" about — one word,
+  // two rules, one screen apart.
+  const { api, reg } = fakePi();
+  framepi(api);
+  const cx = fakeCtx(cwd, [user("maria's shelf")]);
+  await fire(reg, "session_start", {}, cx);
+  const made = await said(reg, "context Zelia sees=g writes=Zelia", cx);
+  assert.match(made, /framepi context p:[0-9a-f]{16} \(Zelia\)/, `the label keeps the case it was typed with:\n${made}`);
+  await said(reg, "context this sees=g,Zelia writes=g,Zelia", cx);
+  const saved = await reg.tools.get("framepi_remember")
+    .execute("t_case", { frames: ["note(rel=watering, says=soak)"] }, undefined, undefined, cx);
+  const id = Number(/^#(\d+)/.exec(saved.content[0].text)?.[1] ?? 0);
+  assert.ok(id > 0, saved.content[0].text);
+  assert.match(await said(reg, `move #${id} zelia`, cx), /moved to Zelia/, "the command finds the label whatever the case");
+  const read = await reg.tools.get("framepi_recall").execute("t_case2", { q: "watering", as: "ZELIA" }, undefined, undefined, cx);
+  assert.ok(!/not a context this one sees/.test(read.content[0].text), `and the tool answers for the same word: ${read.content[0].text}`);
+});
+
+test("§3.6: FRAMEPI_CONTEXT names the memory, and FB_PROJECT is still read as its alias", async () => {
+  // one variable, one concept: the name of the memory a session works in. A value that already points
+  // is taken as it is — that is what the bench's replay passes, because the replay's workspace is not
+  // the directory whose hash the extension would read off the cwd.
+  const wasCtx = process.env.FRAMEPI_CONTEXT, wasFb = process.env.FB_PROJECT;
+  const screen = async (body: () => Promise<void>): Promise<string> => {
+    let out = "";
+    const { api, reg } = fakePi();
+    framepi(api);
+    const cx = fakeCtx(cwd, [user("one memory, named from outside")]);
+    await fire(reg, "session_start", {}, cx);
+    await body();
+    out = await said(reg, "contexts", cx);
+    return /this one: (\S+)/.exec(out)?.[1] ?? `nothing: ${out}`;
+  };
+  try {
+    process.env.FRAMEPI_CONTEXT = "p:deadbeefdeadbeef";
+    delete process.env.FB_PROJECT;
+    assert.equal(await screen(async () => { /* nothing to do but open */ }), "p:deadbeefdeadbeef",
+      "a value that points is taken as it is");
+
+    delete process.env.FRAMEPI_CONTEXT;
+    process.env.FB_PROJECT = "p:cafebabecafebabe";
+    assert.equal(await screen(async () => { /* nothing to do but open */ }), "p:cafebabecafebabe",
+      "the bench's older name still names the memory, so an older round resumes on the one it started on");
+
+    process.env.FRAMEPI_CONTEXT = "p:1111111111111111";
+    process.env.FB_PROJECT = "p:2222222222222222";
+    assert.equal(await screen(async () => { /* nothing to do but open */ }), "p:1111111111111111",
+      "and with both set there is one winner: the new name");
+  } finally {
+    if (wasCtx === undefined) delete process.env.FRAMEPI_CONTEXT; else process.env.FRAMEPI_CONTEXT = wasCtx;
+    if (wasFb === undefined) delete process.env.FB_PROJECT; else process.env.FB_PROJECT = wasFb;
+  }
+});

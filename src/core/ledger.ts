@@ -188,6 +188,19 @@ export class Ledger {
     this.scopeCache = null;
   }
 
+  /**
+   * the context a word names — by label or by name, without case (§5.2).
+   *
+   * A label is typed by a human or written by a model, and the same word arrives with a different
+   * case each time. The tool matched without case and the command did not, so `/framepi context Maria`
+   * followed by `/framepi context move x=g,maria` answered `no context named maria` about the context
+   * the command had just created. One resolver, one rule: a label that names a context names it however
+   * it is spelled.
+   */
+  contextNamed(word: string): string | null {
+    return (this.db.prepare("SELECT name FROM contexts WHERE label=? COLLATE NOCASE OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
+  }
+
   label(sc: string): string {
     if (sc === "g") return "global";
     const r = this.db.prepare("SELECT label FROM contexts WHERE name=?").get(sc) as { label: string } | undefined;

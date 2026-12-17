@@ -110,17 +110,23 @@ function splitTail(cps: string[]): Raw[] {
 /** divide `role=value` do texto cru; um valor sem `=` é posicional. */
 function argOf(raw: string): Raw {
   const t = raw.trim();
+  // the scanner walks code points, so the cut comes from the same array: `t.slice(k)` counts UTF-16
+  // units, and a role that begins with a character outside the BMP came back a character short,
+  // with `=` left at the start of its value — `note(𠀀name=a(b))` was saved as `note(𠀀nam="=a(b)")`
+  // and the reply said `𠀀nam was quoted`, in the one module whose promise is that it only repairs
+  // what has a single reading. One array, cut from it; the loop stops rebuilding it every turn.
+  const cps = [...t];
   let depth = 0;
   let quoted = false;
-  for (let k = 0; k < [...t].length; k++) {
-    const c = [...t][k] as string;
+  for (let k = 0; k < cps.length; k++) {
+    const c = cps[k] as string;
     if (c === '"') quoted = !quoted;
     if (!quoted) {
       if (c === "(" || c === "[") depth++;
       else if (c === ")" || c === "]") depth--;
       else if (c === "=" && depth === 0) {
-        const role = t.slice(0, k).trim();
-        if (/^[?]?\p{L}[\p{L}\p{N}_]*$/u.test(role)) return { role, raw: t.slice(k + 1).trim() };
+        const role = cps.slice(0, k).join("").trim();
+        if (/^[?]?\p{L}[\p{L}\p{N}_]*$/u.test(role)) return { role, raw: cps.slice(k + 1).join("").trim() };
       }
     }
   }
