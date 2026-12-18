@@ -2,7 +2,7 @@
 // Ported from reference/ref104.py. No word list of any language: the affixes come from the
 // vocabulary the memory itself has written, and are relearned when the log has grown 10%.
 import { C } from "./config.ts";
-import { alphabet, commonStart, endings, hasDigit, pairs, pairCounts, unspaced, units } from "./language.ts";
+import { alphabet, commonStart, hasDigit, pairs, pairCounts, unspaced, units } from "./language.ts";
 import type { Ledger } from "./ledger.ts";
 
 /** (pairs of endings, their bar, pairs of beginnings, their bar per alphabet, pairs of Japanese kana by kanji) */

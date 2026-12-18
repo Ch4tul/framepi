@@ -717,3 +717,16 @@ O ChatGPT leu snapshots do GitHub de três dias antes, e ele mesmo admite isso. 
 ## 1.1.2 — modo empresa
 
 Desenho completo em `backlog-1.1.2.md`: quatro mecanismos (M1 porteiro único, M2 escrever em casa, M3 origem marcada enquanto no contexto, M4 o humano no limite) e a política com quem escreve `g` (M5). Entra depois de a 1.1.1 fechar o G3.
+
+## Limpeza 1.1.1 (fase L) — o que ficou em aberto
+
+A L1–L3 está commits na `111-rel` (L1 higiene, L2 a referência no tag `reference-1.04`,
+L3a–f morto e duplicado). A prova de cada passo foi a mesma: `npm test`, `tsc`, e a ouro
+de 22 rondas **byte a byte igual** ao `golden/manifest.sha256` do `1.1.1-rc`. O que não
+foi feito, e porquê:
+
+| item | o que é | porque ficou |
+|---|---|---|
+| **o scanner de profundidade/aspas, 5×** | 4 laços em `lenient.ts` e um em `terms.ts` (`exampleRoles`) que atravessam um texto contando parêntesis e aspas | **não são a mesma função**: um faz `depth = Math.max(0, depth-1)` e outro não; um acumula `cur` dentro do `if (!quoted)`, outro fora; um pára quando `depth === 1`, outro quando `depth === 0`. Unificá-los é mudar o parse disfarçado de estrutura. O portão é o mesmo (a ouro + o fuzz), mas é caso para uma rodada só disto, com um caso por diferença, não no meio da limpeza. |
+| **L5, estado explícito** | objeto `Call` em vez dos 17 campos mutáveis do `Ledger`, retorno em vez de escrever no ledger, `Budget` da extensão, o ciclo `Memory`↔`Recall` explícito, SQL para métodos do ledger, `extension.ts` + `commands.ts`, as 5 funções longas divididas, os 7 nomes de "visto/usado" e as letras maiúsculas | o plano limita a 1 dia e manda reverter se a ouro não bater. É a maior mudança da 1.1.1 sem vantagem para quem usa; se falhar, a 1.1.1 sai com L1–L4 e isto vai para a 1.1.4. |
+| **`ledger.ts` — o ramo `older … not migrated`** | o outro lado do ternário da versão | inalcançável com `VERSION = 2` (0 é vazio, 1 é migrado, 2 somos nós). Ou se comenta como preparado para um formato 3, ou sai. |

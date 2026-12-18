@@ -162,11 +162,6 @@ export function commonStart(a: string, b: string): number {
   return k;
 }
 
-/** what is left of two words after their common start, as an unordered pair: (migrate, migration) -> ('e','ion'). */
-export function endings(a: string, b: string): [string, string] {
-  const n = commonStart(a, b);
-  return [a.slice(n), b.slice(n)].sort() as [string, string];
-}
 
 /**
  * How many STEMS share each pair of endings. A start of 4+ letters shares (x, y) when s+x and s+y are
