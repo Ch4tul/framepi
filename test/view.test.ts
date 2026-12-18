@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
+import { applyStep } from "./support.ts";
 import { Index } from "../src/core/index.ts";
 import { View } from "../src/core/view.ts";
 
@@ -18,7 +19,7 @@ function memory(): View {
   l.session = "S1";
   for (const st of g.script as (Step & { day: number })[]) {
     l.now = st.day * DAY;
-    l.applyOp(st);
+    applyStep(l, st);
   }
   l.now = 104 * DAY;
   return new View(l, new Index(l));

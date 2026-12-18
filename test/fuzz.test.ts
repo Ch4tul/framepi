@@ -273,7 +273,7 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
         if (tainted && !w.gate.saidByUser(fr) && wasTrusted.get(id) !== true) {
           assert.equal(l.n(id), 0, `seed ${seed} step ${step}: #${id} became trusted from outside content`);
         }
-        if (l.externalNow(id) === 1) assert.equal(l.trusted(id), false, `seed ${seed} step ${step}: an external #${id} is trusted`);
+        if (Number(l.q1("SELECT external FROM log WHERE pos=(SELECT since FROM current WHERE id=?)", id) ?? 0) === 1) assert.equal(l.trusted(id), false, `seed ${seed} step ${step}: an external #${id} is trusted`);
       }
       // a tree never cycles, never goes deeper than the limit, and a new frame takes its parent's scope
       for (const id of (l.db.prepare("SELECT id FROM current ORDER BY id").all() as { id: number }[]).map((x) => x.id)) {

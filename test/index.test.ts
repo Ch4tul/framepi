@@ -6,10 +6,17 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
+import { applyStep } from "./support.ts";
+import { conditionWords, decodeConditions } from "../src/core/terms.ts";
 import { Index } from "../src/core/index.ts";
 import { Affixes, COLD, learnAffixes, sameWord, wordHits, type Known } from "../src/core/learn.ts";
 import { endsOf, tokens } from "../src/core/language.ts";
 import { frameOf } from "../src/core/frames.ts";
+
+/** the trigger words as the index keeps them, read from the table: the core's accessor existed
+ * only for this assertion, and a getter that nothing in the product calls is not an API. */
+const triggerOf = (l: Ledger, i: number): string[] =>
+  conditionWords(decodeConditions((l.q1("SELECT trigger FROM current WHERE id=?", i) as string | null) ?? ""));
 
 const here = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const g = JSON.parse(gunzipSync(readFileSync(join(here, "index-golden.json.gz"))).toString());
@@ -20,7 +27,7 @@ function memory(): { l: Ledger; i: Index } {
   l.session = "S1";
   for (const st of g.script as (Step & { day: number })[]) {
     l.now = st.day * DAY;
-    l.applyOp(st);
+    applyStep(l, st);
   }
   l.now = 104 * DAY;
   return { l, i: new Index(l) };
@@ -121,7 +128,8 @@ test("what a rule scored since its content version (§4.4)", () => {
     assert.deepEqual(ix.score(Number(id)), sc, `score of #${id}`);
   }
   assert.deepEqual(ix.score(2), [2, 1], "two days of ok (three results, one the same day), one day of fail");
-  for (const [id, t] of Object.entries(g.triggerOf as Record<string, string[]>)) assert.deepEqual(ix.triggerOf(Number(id)), t, `trigger of #${id}`);
+  for (const [id, t] of Object.entries(g.triggerOf as Record<string, string[]>))
+    assert.deepEqual(triggerOf(l, Number(id)), t, `trigger of #${id}`);
   for (const [id, v] of Object.entries(g.trusted as Record<string, boolean>)) assert.equal(l.trusted(Number(id)), v, `trusted #${id}`);
   for (const [id, v] of Object.entries(g.trustedPath as Record<string, boolean>)) assert.equal(l.trustedPath(Number(id)), v, `trusted path #${id}`);
 });

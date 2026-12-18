@@ -119,7 +119,7 @@ export default function framepi(pi: ExtensionAPI): void {
   let failure = "";
   let project = "";
   let session = "";
-  let contextsLine = "";
+  let mindsLine = ""; // the last line of the protocol: which minds are here (constant for a context)
   let cache: { key: string; seen: string[]; inContext: string[]; tainted: boolean } | null = null;
   let cycle = "";
   let fullAsked = false;
@@ -195,8 +195,6 @@ export default function framepi(pi: ExtensionAPI): void {
     return k.l.contextNamed(name) ?? name;
   };
 
-  const scopesOf = (k: Core, names: string[]): string[] => names.map((x) => byLabel(k, x));
-
   /** §7.6 pull: the checks worth asking ride inside the reply of framepi_remember. */
   const pullChecks = (k: Core, ctx: ExtensionContext): string[] => {
     if (!cfg.checks) return [];
@@ -235,7 +233,7 @@ export default function framepi(pi: ExtensionAPI): void {
       run.calls++;
       applyRun(k, ctx);
       const wanted = params.scope === "global" ? "g" : project;
-      const named = scopesOf(k, asList(params.in));
+      const named = asList(params.in).map((x) => byLabel(k, x));
       const scope = named.length > 1 ? named : named.length === 1 ? (named[0] as string) : wanted;
       // A15: o texto que chega do modelo é remendado ANTES de entrar no parser rígido, e só o que
       // tem uma leitura só: valor com `( [ =` sem aspas, papel repetido (vira lista), um `)` que
@@ -439,7 +437,7 @@ export default function framepi(pi: ExtensionAPI): void {
           return;
         }
         k.l.setContext(name, label, sees, writes, reads);
-        contextsLine = ""; // the line naming the minds here is derived from this table
+        mindsLine = ""; // it is derived from this table, so a change here invalidates it
         cache = null;
         // `writes=` replaces the whole list (§3.6, unchanged): a line typed to add a name can drop
         // `g` on the way, and a scope that does not name `g` loses the right to save globally — a
@@ -501,7 +499,7 @@ export default function framepi(pi: ExtensionAPI): void {
     session = ctx.sessionManager.getSessionId();
     core = null;
     cache = null;
-    contextsLine = "";
+    mindsLine = "";
     held.clear(); // a new session starts with no checks held (§7.6)
     sinceSave.clear();
     run = newRun();
@@ -537,8 +535,8 @@ export default function framepi(pi: ExtensionAPI): void {
     }
     const apply = applyRun(k, ctx);
     try {
-      if (contextsLine === "") contextsLine = contextsLineCache(k);
-      event.systemPromptOptions.sections.framepi = contextsLine === "" ? PROTOCOL : `${PROTOCOL}\n${contextsLine}`;
+      if (mindsLine === "") mindsLine = contextsLine(k.mem);
+      event.systemPromptOptions.sections.framepi = mindsLine === "" ? PROTOCOL : `${PROTOCOL}\n${mindsLine}`;
     } catch {
       // the protocol is worth having, but never at the price of the run
     }
@@ -633,5 +631,3 @@ export default function framepi(pi: ExtensionAPI): void {
   });
 }
 
-/** the protocol's last line, asked once per session: it is constant for a context (§6.2, §7.2). */
-const contextsLineCache = (k: Core): string => contextsLine(k.mem);

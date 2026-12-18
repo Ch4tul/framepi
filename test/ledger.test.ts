@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger } from "../src/core/ledger.ts";
 import type { Row } from "../src/core/ledger.ts";
+import { applyStep } from "./support.ts";
 
 const here = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const g = JSON.parse(gunzipSync(readFileSync(join(here, "ledger-golden.json.gz"))).toString());
@@ -26,14 +27,14 @@ const open = (): Ledger => {
 
 test(`the same script replays to the same ids, positions and versions (${g.script.length} steps)`, () => {
   const l = open();
-  const applied = (g.script as never[]).map((st) => l.applyOp(st));
+  const applied = (g.script as never[]).map((st) => applyStep(l, st));
   assert.deepEqual(applied, g.applied, "append/index disagree with the reference");
   assert.deepEqual(l.scopes(), g.scopes, "the visible scopes disagree");
 });
 
 test("current, cites, fts and the vocabulary agree row for row", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   assert.deepEqual(rows(l.db, "SELECT * FROM current ORDER BY id"), g.current, "current");
   assert.deepEqual(rows(l.db, "SELECT src, dst FROM cites ORDER BY src, dst"), g.cites, "cites");
   assert.deepEqual(rows(l.db, "SELECT rowid, text FROM fts ORDER BY rowid"), g.fts, "fts");
@@ -43,7 +44,7 @@ test("current, cites, fts and the vocabulary agree row for row", () => {
 
 test("a trigger-only edit keeps `since`; a content edit moves it (§2.2)", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   const cur = new Map(rows(l.db, "SELECT id, since FROM current").map((r) => [Number(r![0]), Number(r![1])]));
   const step5 = g.applied[4] as { pos: number; since: number };
   const step6 = g.applied[5] as { pos: number; since: number };
@@ -54,7 +55,7 @@ test("a trigger-only edit keeps `since`; a content edit moves it (§2.2)", () =>
 
 test("retiring leaves the log and removes the frame from what holds", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   assert.equal(l.active(4), g.tree.active4);
   assert.equal(l.exists(3), g.tree.exists3);
   assert.equal(l.textOf(4) !== null, true, "the retired frame is still readable in the log");
@@ -62,7 +63,7 @@ test("retiring leaves the log and removes the frame from what holds", () => {
 
 test("the tree, the citations and as_of agree with the reference", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   assert.deepEqual(l.path(2), g.tree.path2);
   assert.deepEqual(l.children(2), g.tree.children2);
   assert.deepEqual(l.subtree(2), g.tree.subtree2);
@@ -78,7 +79,7 @@ test("the tree, the citations and as_of agree with the reference", () => {
 
 test("the log is append-only, and `op` has a CHECK — with the reason the schema says", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   const fails = (sql: string, ...a: (string | number)[]): string | null => {
     try {
       l.db.prepare(sql).run(...(a as never[]));
@@ -95,7 +96,7 @@ test("the log is append-only, and `op` has a CHECK — with the reason the schem
 
 test("check() finds a tampered fts, and rebuild() puts it back from the log", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   assert.deepEqual(l.check(), g.check, "a healthy file has nothing to report");
   l.db.prepare("UPDATE fts SET text='tampered' WHERE rowid=1").run();
   assert.deepEqual(l.check(), g.checkAfterTamper, "no trigger can guard a virtual table (P0 Q2), so check() does");
@@ -105,7 +106,7 @@ test("check() finds a tampered fts, and rebuild() puts it back from the log", ()
 
 test("an occasion is one session and one day; a reaffirmation counts, external evidence does not (§4.2)", () => {
   const l = open();
-  for (const st of g.script as never[]) l.applyOp(st);
+  for (const st of g.script as never[]) applyStep(l, st);
   assert.deepEqual(l.occasions(1), (g.occasions1 as [string, number][]).map((o) => [o[0], o[1]]));
   assert.equal(l.n(1), g.n1);
   assert.equal(l.trusted(1), g.trusted1);

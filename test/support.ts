@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DAY, Ledger } from "../src/core/ledger.ts";
+import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
+import { contentOf, frameOf, hashOf } from "../src/core/frames.ts";
 import { Gate } from "../src/core/gate.ts";
 import { Index } from "../src/core/index.ts";
 import { View } from "../src/core/view.ts";
@@ -66,4 +67,35 @@ export function builtMemory(): World {
   w.l.session = "S1";
   w.l.now = 110 * DAY;
   return w;
+}
+
+/**
+ * One write of the ledger, written by hand: a test replays a recorded step, while saving goes
+ * through `Memory`, which decides what to write. The core deliberately has no such method — a
+ * step written around the gate is not a surface anything should build on.
+ */
+export function applyStep(l: Ledger, step: Step): { pos: number; id: number; since?: number; hash?: string } {
+  const { op, target, scope, external, text } = step;
+  if (op === 2) {
+    return l.append(2, target, l.currentHash(target) ?? "", text, scope, external);
+  }
+  if (op === 1) {
+    const r = l.append(1, target, l.currentHash(target) ?? "", l.textOf(target) ?? "", scope, 0);
+    l.unindex(target);
+    return r;
+  }
+  const fr = frameOf(text);
+  const hash = hashOf(scope, fr);
+  if (target) {
+    const alive = l.active(target);
+    const before = l.textOf(target);
+    const same = alive && before !== null && contentOf(frameOf(before)) === contentOf(fr);
+    const r = l.append(0, target, hash, text, scope, external);
+    const since = same ? l.sinceOf(target) : r.pos;
+    l.indexFrame(r.id, since, hash, fr, scope);
+    return { ...r, since, hash };
+  }
+  const r = l.append(0, 0, hash, text, scope, external);
+  l.indexFrame(r.id, r.pos, hash, fr, scope);
+  return { ...r, since: r.pos, hash };
 }

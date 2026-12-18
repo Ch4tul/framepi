@@ -269,15 +269,6 @@ export class Ledger {
     return (this.q1("SELECT scope FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 1", i) as string | null) ?? null;
   }
 
-  /**
-   * does the version that holds now come from outside content? (the log row that began this version)
-   * For the tests. What reads memory from outside reads the log's `external` column, as framebench
-   * does; this is not a surface to build on.
-   */
-  externalNow(i: number): number {
-    return Number(this.q1("SELECT external FROM log WHERE pos=(SELECT since FROM current WHERE id=?)", i) ?? 0);
-  }
-
   /** the scope a frame holds now (not the scope of the log row at position `i`, which is `scopeOf`) */
   currentScope(i: number): string | null {
     return (this.q1("SELECT scope FROM current WHERE id=?", i) as string | null) ?? null;
@@ -344,40 +335,6 @@ export class Ledger {
       else if (r.op === 1) at.delete(r.id);
     }
     return at;
-  }
-
-  // ── one write ──────────────────────────────────────────────────────────────────────────────
-  /**
-   * One write of the ledger: append and re-index. A trigger-only edit keeps `since`, because
-   * `×N` and the score count the *content* version (§2.2). One transaction, one queue (§3.7).
-   * For the tests, which write a step by hand; saving goes through `Memory`, which chooses what to
-   * write. Not a surface to build on.
-   */
-  applyOp(step: Step): { pos: number; id: number; since?: number; hash?: string } {
-    const { op, target, scope, external, text } = step;
-    if (op === 2) {
-      const r = this.append(2, target, this.currentHash(target) ?? "", text, scope, external);
-      return r;
-    }
-    if (op === 1) {
-      const r = this.append(1, target, this.currentHash(target) ?? "", this.textOf(target) ?? "", scope, 0);
-      this.unindex(target);
-      return r;
-    }
-    const fr = frameOf(text);
-    const hash = hashOf(scope, fr);
-    if (target) {
-      const alive = this.active(target);
-      const before = this.textOf(target);
-      const same = alive && before !== null && contentOf(frameOf(before)) === contentOf(fr);
-      const r = this.append(0, target, hash, text, scope, external);
-      const since = same ? this.sinceOf(target) : r.pos;
-      this.indexFrame(r.id, since, hash, fr, scope);
-      return { ...r, since, hash };
-    }
-    const r = this.append(0, 0, hash, text, scope, external);
-    this.indexFrame(r.id, r.pos, hash, fr, scope);
-    return { ...r, since: r.pos, hash };
   }
 
   /** rows that count as evidence for what the frame says: not external, since the content version (§4.2). */

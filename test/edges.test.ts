@@ -14,7 +14,7 @@ import { Ledger, Unavailable, VERSION } from "../src/core/ledger.ts";
 import { C } from "../src/core/config.ts";
 import { withoutParent, withParent } from "../src/core/terms.ts";
 import { trailOf } from "../src/pi/entries.ts";
-import { bareMemory } from "./support.ts";
+import { applyStep, bareMemory } from "./support.ts";
 
 // 1. §7.8, Q15 — um ficheiro escrito por um framepi mais novo. Recusar é pouco: tem
 // de se dizer em que sentido erro, porque "versão 7" lê-se como "actualiza" quando o
@@ -41,7 +41,7 @@ test("a ledger from a newer framepi is refused, and says which way the mismatch 
 // das tabelas derivadas: não inventamos um frame a partir de um texto ilegível.
 test("a log row whose text cannot be read stays in the log and leaves the derived tables", () => {
   const l = new Ledger(":memory:");
-  const r = l.applyOp({ op: 0, target: 0, scope: "g", external: 0, text: "lives_in(who=Ana, where=Porto)" });
+  const r = applyStep(l, { op: 0, target: 0, scope: "g", external: 0, text: "lives_in(who=Ana, where=Porto)" });
   l.db
     .prepare("INSERT INTO log (pos, ms, op, id, hash, text, scope, external, session) VALUES (?,?,?,?,?,?,?,?,?)")
     .run(r.pos + 1, 1, 0, r.id, "x", "lives_in(who=", "g", 0, "S1");

@@ -21,10 +21,6 @@ export const HEAL = (n: number): string =>
   `hint: #${n} has a trigger and did not come back on its own here. If the current situation is its case, edit it, putting into the trigger the words ` +
   `the situation used for the action or the case (not the object or the environment); changing only the trigger keeps ×N and the score.`;
 
-/** is the value of `when` a date? the test for `said_before` is a frame predicate (§6.1) */
-const whenTest = (fr: Value): boolean => whenWords(fr);
-const sentenceTest = (fr: Value): boolean => sentenceLike(fr);
-
 const escapeRx = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** the lines of a reply where framepi asks the AI to learn or decide (§6.5) */
@@ -277,11 +273,11 @@ export class Memory {
     }
     const dead = citations(fr).filter((x) => l.q1("SELECT 1 FROM current WHERE id=?", x) === null);
     if (dead.length > 0) out.push(`warning: cites a retired frame: ${dead.slice(0, 5).map((x) => `#${x}`).join(", ")}`);
-    if (whenWords(fr) && !this.saidBefore(whenTest, pos)) {
+    if (whenWords(fr) && !this.saidBefore(whenWords, pos)) {
       out.push(`note: when=${View.sanitize(vtext(p.get("when") as Value)).slice(0, 40)} is kept as words; a fact date is YYYY, YYYY-MM, YYYY-MM-DD or A..B`);
     }
     if (p.has("outcome") && !hasTrigger(fr) && outcomeOf(fr) === "") out.push("warning: outcome= only counts as ok or fail");
-    if (!target && sentenceLike(fr) && !this.saidBefore(sentenceTest, pos)) {
+    if (!target && sentenceLike(fr) && !this.saidBefore(sentenceLike, pos)) {
       const long = [...p.entries()].filter(([r, v]) => !r.startsWith("#") && v[0] === "str" && v[1].split(/\s+/).length > C.sentenceWords).map(([r]) => r);
       out.push(`hint: #${newId} keeps a sentence in ${long[0] ?? ""}= — one fact per frame, its parts as roles (who=, what=, where=, when=…), so it can be found, compared and changed`);
     }

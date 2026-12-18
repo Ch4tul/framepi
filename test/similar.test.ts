@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger } from "../src/core/ledger.ts";
+import { applyStep } from "./support.ts";
 import { Index } from "../src/core/index.ts";
 import { frameOf } from "../src/core/frames.ts";
 
@@ -18,7 +19,7 @@ function memory(): { l: Ledger; i: Index } {
   l.session = "S1";
   for (const ins of g.inserts as { scope: string; text: string; target: number; day: number }[]) {
     l.now = ins.day * DAY;
-    l.applyOp({ op: 0, target: ins.target, scope: ins.scope, external: 0, text: ins.text });
+    applyStep(l, { op: 0, target: ins.target, scope: ins.scope, external: 0, text: ins.text });
   }
   l.p0 = Number(l.q1("SELECT max(pos) FROM log") ?? 0);
   return { l, i: new Index(l) };

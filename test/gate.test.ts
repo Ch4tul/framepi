@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DAY, Ledger, type Step } from "../src/core/ledger.ts";
+import { applyStep } from "./support.ts";
 import { Gate, RISKS, riskOf } from "../src/core/gate.ts";
 import { frameOf } from "../src/core/frames.ts";
 
@@ -17,7 +18,7 @@ function gate(): Gate {
   l.project = "g";
   l.session = "S1";
   l.now = 100 * DAY;
-  for (const st of g.script as Step[]) l.applyOp(st);
+  for (const st of g.script as Step[]) applyStep(l, st);
   return new Gate(l);
 }
 
