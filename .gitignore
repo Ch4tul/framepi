@@ -22,3 +22,13 @@ runs/
 # python bytecode (the reference and the oracle are source; the .pyc is not)
 __pycache__/
 *.pyc
+.build-cov/
+.coverage/
+.coverage-test/
+# as transcrições-ouro são geradas (84 MB): o que entra no git é o manifest.sha256, o index.tsv e o blocks.tsv
+golden/*.txt
+golden2/
+golden-110/
+golden-run-*.log
+golden-sums-*.txt
+golden-diff.txt
