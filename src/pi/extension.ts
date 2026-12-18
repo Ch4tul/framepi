@@ -70,6 +70,15 @@ type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
 /** the screen quotes the beginning of the request, never all of it: the line exists to say which
  * run this is, and a long request would turn the screen into a wall of text. */
 const SCREEN_REQUEST_CHARS = 60;
+/** the version the screen quotes, read from `package.json` rather than written here: a copy in
+ * the code is how the screen went on saying one version while the tree said the next. */
+const PKG_VERSION = (() => {
+  try {
+    return String(JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf-8")).version);
+  } catch {
+    return "unknown";
+  }
+})();
 /** the version of `details` a reader sees: the reference's number, and what the runner and the
  * tests read. A new field is still `v: 10`; a changed meaning is a different number. */
 const DETAILS_V = 10;
@@ -475,7 +484,7 @@ export default function framepi(pi: ExtensionAPI): void {
       const root = gitRoot(ctx.cwd);
       say(
         [
-          `framepi 1.1.0 — ${file}`,
+          `framepi ${PKG_VERSION} — ${file}`,
           `scope: ${project}${root ? ` (git root ${root})` : " (no git above cwd)"}`,
           `session: ${session}`,
           `frames now: ${kinds} · contexts ${n("SELECT count(*) FROM contexts")} · log ${n("SELECT count(*) FROM log")} rows`,
