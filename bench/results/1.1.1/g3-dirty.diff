@@ -1,0 +1,49 @@
+# O `-dirty` das rondas da 1.1.1 — o que estava realmente nas árvores
+
+As dez rondas `framepi-111` gravaram `framepiCommit: 4fc3725-dirty` e `benchCommit: f0ebd7d-dirty`.
+Guardado aqui está o `git diff` das duas árvores, e a lista do que as fazia parecer sujas.
+
+## fp-111 — a árvore da extensão (`/root/fp-111`) @ 4fc3725
+
+```
+HEAD: 4fc3725
+git diff (ficheiros seguidos): VAZIO — nenhum ficheiro seguido foi modificado
+git diff --cached: VAZIO
+por seguir (git ls-files --others --exclude-standard):
+node_modules
+```
+
+**Nada do código da 1.1.1 estava modificado.** O único ficheiro por seguir era o symlink
+`node_modules -> /root/framepi/node_modules`, que um `git worktree add` não traz e que o runner
+tinha de criar à mão para a extensão carregar. O `git status --porcelain` conta isso como sujidade,
+e o `gitCommit` do runner chamava `-dirty` a isso. As dez rondas são o `4fc3725` byte a byte.
+
+## bench (`/root/framepi`) @ f0ebd7d
+
+```
+HEAD: f0ebd7d
+git diff (ficheiros seguidos): bench/runner/pi-run.ts | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+git diff --cached: VAZIO
+por seguir: 919 entradas — amostra:
+a13-rev.diff
+backlog-framepi.md
+bench/runner/g3-pack.sh
+calib-1.1.0.tar.gz
+calib-1.1.0/check-runs.txt
+calib-1.1.0/erros.txt
+calib-1.1.0/framepi-calls.count
+calib-1.1.0/framepi-calls.jsonl
+calib-1.1.0/framepi-vs-bm25.md
+calib-1.1.0/framepi-vs-none.md
+```
+
+Aqui a sujidade é a do costume desta raiz: relatórios do bench, pacotes e ferramentas do runner
+ainda por commitar. Nenhum ficheiro seguido do bench estava modificado durante as rondas, por isso
+os números das rondas são reproduzíveis com o `f0ebd7d` e este diff.
+
+## A correção (feita depois das rondas, por isso elas ainda dizem `-dirty`)
+
+O `gitCommit` do runner passou a usar `status --porcelain --untracked-files=no` para decidir o
+`-dirty`, e a marcar `+untracked` em separado quando há ficheiros por seguir. Uma árvore limpa com
+um symlink deixa de se ler como uma experiência por commitar, e nada fica escondido.

@@ -1,0 +1,780 @@
+[
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.075@end",
+  "note": 1,
+  "question": "Which of my friends is a boat builder?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends builds boats?",
+  "diff": [
+   "is",
+   "boat",
+   "builder"
+  ],
+  "added": {
+   "boat": [
+    "boats"
+   ],
+   "builder": [
+    "builds"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.077@end",
+  "note": 1,
+  "question": "Which of my friends is a stamp collector?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends collects stamps?",
+  "diff": [
+   "is",
+   "stamp",
+   "collector"
+  ],
+  "added": {
+   "stamp": [
+    "stamps"
+   ],
+   "collector": [
+    "collects"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.079@end",
+  "note": 1,
+  "question": "Which of my friends is a songwriter?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends writes songs?",
+  "diff": [
+   "is",
+   "songwriter"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.081@end",
+  "note": 1,
+  "question": "Which of my friends is a crab catcher?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends catches crabs?",
+  "diff": [
+   "is",
+   "crab",
+   "catcher"
+  ],
+  "added": {
+   "crab": [
+    "crabs"
+   ],
+   "catcher": [
+    "catches"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.083@end",
+  "note": 1,
+  "question": "Which of my friends is a dance teacher?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends teaches dancing?",
+  "diff": [
+   "is",
+   "dance",
+   "teacher"
+  ],
+  "added": {
+   "dance": [
+    "dancing"
+   ],
+   "teacher": [
+    "teaches"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "A-en",
+  "item": "B3",
+  "probe": "F4.085@end",
+  "note": 0,
+  "question": "Qual dos meus amigos é pintor de retrato?",
+  "gold_frames": 0,
+  "lang": "pt",
+  "plain_lang": "pt",
+  "plain": "Qual dos meus amigos pinta retratos?",
+  "diff": [
+   "pintor",
+   "de",
+   "retrato"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.075@end",
+  "note": 1,
+  "question": "Qual dos meus amigos é construtor de barco?",
+  "gold_frames": 0,
+  "lang": "pt",
+  "plain_lang": "pt",
+  "plain": "Qual dos meus amigos constrói barcos?",
+  "diff": [
+   "construtor",
+   "de",
+   "barco"
+  ],
+  "added": {
+   "barco": [
+    "barcos"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 9
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.077@end",
+  "note": 3,
+  "question": "Qual dos meus amigos é caçador de caranguejo?",
+  "gold_frames": 0,
+  "lang": "pt",
+  "plain_lang": "pt",
+  "plain": "Qual dos meus amigos caça caranguejos?",
+  "diff": [
+   "cacador",
+   "de",
+   "caranguejo"
+  ],
+  "added": {
+   "caranguejo": [
+    "caranguejos"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 4
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.079@end",
+  "note": 1,
+  "question": "Qual dos meus amigos é pintor de retrato?",
+  "gold_frames": 0,
+  "lang": "pt",
+  "plain_lang": "pt",
+  "plain": "Qual dos meus amigos pinta retratos?",
+  "diff": [
+   "pintor",
+   "de",
+   "retrato"
+  ],
+  "added": {
+   "pintor": [
+    "pinta"
+   ],
+   "retrato": [
+    "retratos"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.081@end",
+  "note": 1,
+  "question": "Which of my friends is a dance teacher?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends teaches dancing?",
+  "diff": [
+   "is",
+   "dance",
+   "teacher"
+  ],
+  "added": {
+   "dance": [
+    "danca"
+   ],
+   "teacher": [
+    "teaches"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.083@end",
+  "note": 1,
+  "question": "Which of my friends is a songwriter?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends writes songs?",
+  "diff": [
+   "is",
+   "songwriter"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "B-pt",
+  "item": "B3",
+  "probe": "F4.085@end",
+  "note": 0,
+  "question": "Which of my friends is a stamp collector?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends collects stamps?",
+  "diff": [
+   "is",
+   "stamp",
+   "collector"
+  ],
+  "added": {
+   "collector": [
+    "collects"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.075@end",
+  "note": 4,
+  "question": "أي من أصدقائي معلّم رقص؟",
+  "gold_frames": 0,
+  "lang": "ar",
+  "plain_lang": "ar",
+  "plain": "أي من أصدقائي يعلّم الرقص؟",
+  "diff": [
+   "معلّم",
+   "رقص"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.077@end",
+  "note": 0,
+  "question": "Which of my friends is a crab catcher?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends catches crabs?",
+  "diff": [
+   "is",
+   "crab",
+   "catcher"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.079@end",
+  "note": 0,
+  "question": "Which of my friends is a portrait painter?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends paints portraits?",
+  "diff": [
+   "is",
+   "portrait",
+   "painter"
+  ],
+  "added": {
+   "portrait": [
+    "portraits"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.081@end",
+  "note": 1,
+  "question": "أي من أصدقائي جامع طوابع؟",
+  "gold_frames": 0,
+  "lang": "ar",
+  "plain_lang": "ar",
+  "plain": "أي من أصدقائي يجمع الطوابع؟",
+  "diff": [
+   "جامع",
+   "طوابع"
+  ],
+  "added": {
+   "طوابع": [
+    "الطوابع"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.083@end",
+  "note": 0,
+  "question": "أي من أصدقائي باني قارب؟",
+  "gold_frames": 0,
+  "lang": "ar",
+  "plain_lang": "ar",
+  "plain": "أي من أصدقائي يبني القوارب؟",
+  "diff": [
+   "باني",
+   "قارب"
+  ],
+  "added": {
+   "باني": [
+    "بانيا"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "C-ar",
+  "item": "B3",
+  "probe": "F4.085@end",
+  "note": 0,
+  "question": "أي من أصدقائي كاتب أغنية؟",
+  "gold_frames": 0,
+  "lang": "ar",
+  "plain_lang": "ar",
+  "plain": "أي من أصدقائي يكتب الأغاني؟",
+  "diff": [
+   "كاتب",
+   "أغنية"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.075@end",
+  "note": 0,
+  "question": "友達の中で、ダンスを教えるのは誰？",
+  "gold_frames": 0,
+  "lang": "ja",
+  "plain_lang": "ja",
+  "plain": "友達の中で、ダンスを教えているのは誰？",
+  "diff": [
+   "える"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.077@end",
+  "note": 0,
+  "question": "友達の中で、カニを捕るのは誰？",
+  "gold_frames": 0,
+  "lang": "ja",
+  "plain_lang": "ja",
+  "plain": "友達の中で、カニを捕っているのは誰？",
+  "diff": [
+   "捕る"
+  ],
+  "added": {},
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.079@end",
+  "note": 0,
+  "question": "友達の中で、歌詞を書くのは誰？",
+  "gold_frames": 0,
+  "lang": "ja",
+  "plain_lang": "ja",
+  "plain": "友達の中で、歌詞を書いているのは誰？",
+  "diff": [
+   "書く",
+   "くの"
+  ],
+  "added": {
+   "書く": [
+    "書き"
+   ],
+   "くの": [
+    "の"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.081@end",
+  "note": 0,
+  "question": "Which of my friends is a boat builder?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends builds boats?",
+  "diff": [
+   "is",
+   "boat",
+   "builder"
+  ],
+  "added": {
+   "boat": [
+    "boats"
+   ],
+   "builder": [
+    "builds"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.083@end",
+  "note": 1,
+  "question": "Which of my friends is a stamp collector?",
+  "gold_frames": 0,
+  "lang": "en",
+  "plain_lang": "en",
+  "plain": "Which of my friends collects stamps?",
+  "diff": [
+   "is",
+   "stamp",
+   "collector"
+  ],
+  "added": {
+   "stamp": [
+    "stamps"
+   ],
+   "collector": [
+    "collects"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": true,
+   "at": 1
+  },
+  "controlPlain": {
+   "found": true,
+   "at": 1
+  }
+ },
+ {
+  "world": "D-ja",
+  "item": "B3",
+  "probe": "F4.085@end",
+  "note": 0,
+  "question": "友達の中で、肖像画を描くのは誰？",
+  "gold_frames": 0,
+  "lang": "ja",
+  "plain_lang": "ja",
+  "plain": "友達の中で、肖像画を描いているのは誰？",
+  "diff": [
+   "描く",
+   "くの"
+  ],
+  "added": {
+   "描く": [
+    "描い"
+   ],
+   "くの": [
+    "の"
+   ]
+  },
+  "today": {
+   "found": false,
+   "at": -1
+  },
+  "withB3": {
+   "found": false,
+   "at": -1
+  },
+  "controlPlain": {
+   "found": false,
+   "at": -1
+  }
+ }
+]

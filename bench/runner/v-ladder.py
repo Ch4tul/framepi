@@ -3,7 +3,7 @@
 
     PYTHONPATH=bench python3 -I bench/runner/v-ladder.py C-ar,D-ja \
         --rounds framepi-r111b,framepi-r111b2,framepi-r111c,framepi-r111d,framepi-r111e \
-        --ref framepi-r111b,framepi-r111b2 --out v-vereditos-1.1.1.md
+        --ref framepi-r111b,framepi-r111b2 --out bench/results/1.1.1/v-vereditos-1.1.1.md
 
 The reference pair is the same code run twice, so the gap between them is what the model answering
 the same question differently is worth. Every candidate is judged against that band by the criterion
@@ -23,8 +23,16 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+ARCHIVE = os.path.join(HERE, "..", "results", "1.1.1", "scripts")
+
+
 def load(name, file):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    # os scripts de uma ronda concreta vivem em bench/results/1.1.1/scripts/ desde a
+    # limpeza da 1.1.1; os reutilizáveis ficam ao lado deste ficheiro.
+    path = os.path.join(HERE, file)
+    if not os.path.exists(path):
+        path = os.path.join(ARCHIVE, file)
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

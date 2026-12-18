@@ -1,0 +1,26 @@
+/tmp/tmp.mZ0ItQGBTl/world/world.json: ar+en, 24 sessions (6 in en), 245 turns, 282 probes (95 with evidence in the other language), 12 tasks
+ok   turns lived
+ok   questions asked
+ok   tasks logged
+ok   memory in a project scope
+ok   one occasion per day
+ok   the world's clock
+ok   report written
+ok   bm25 remembers the raw log
+ok   search searches the raw log with its tool
+ok   a replay asks again on the same memory, without living the days
+ok   I4 is asked without "from our past conversations"
+ok   refused saves counted
+ok   standings written
+ok   the file tools stop at the workspace
+ok   the agent's bash runs as the sandbox's user
+ok   the agent cannot read the run
+ok   a stuck command is stopped
+ok   a readable copy of the world stops the run
+ok   a turn that writes on and on is stopped
+ok   the code tasks run in the workspace (framebench-2)
+ok   junk on the tools socket is refused, the run goes on
+ok   full rides in the system prompt, the same for every request after day 1
+ok   runs/PAUSE holds the round and hands it back
+ok   meta.json carries the seconds per answer
+ok   loops stopped at the cap

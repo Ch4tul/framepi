@@ -32,3 +32,15 @@ golden-110/
 golden-run-*.log
 golden-sums-*.txt
 golden-diff.txt
+golden-a/
+golden-b/
+golden-test/
+golden-*
+!golden/manifest.sha256
+
+# os pacotes de uma ronda (gravações, sessões, packs) não entram no git: são dados duma máquina
+bench/results/**/*.tar.gz
+bench/results/**/*-pack/
+bench/results/**/*-sessoes/
+bench/results/**/calib-*/
+bench/results/**/*.log

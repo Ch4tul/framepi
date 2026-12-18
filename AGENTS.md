@@ -34,9 +34,10 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 - `src/pi/`: the Pi layer. `extension` (hooks, tools, `/framepi`), `protocol`, `scope` (file
   and project), `entries` (session entries to trail).
 - `test/`: `node:test`; the fixtures in `test/fixtures/` are frozen data from the 1.04 reference.
-- `tools/`: `oracle.py` (the 1.04 reference itself, kept to read: it is not a generator to run),
-  `cli.ts` (the memory from the command line), `difffuzz-sweep.ts`,
-  probes against a real Pi. None of it ships: `npm pack --dry-run` lists no `tools/`.
+- `tools/`: `golden.ts` (the gold: recorded rounds replayed with a fake host, no model —
+  `docs/golden.md`), `coverage-report.py` (V8 coverage mapped back to the `.ts`), `cli.ts` (the
+  memory from the command line), `oracle.py` and `difffuzz-sweep.ts` (the 1.04 reference, kept to
+  read: not a generator to run). None of it ships: `npm pack --dry-run` lists no `tools/`.
 - `bench/`: framebench, the one memory test (`framebench/` the generator, the scorer and the
   report; `runner/` lives a world in Pi and stands BM25 and the raw log beside it; `workspace/` the
   files a world's project has). Not shipped, and its code is not edited to make a version pass.
@@ -44,17 +45,24 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
   - `spec-1.04.md`: the behaviour; the § numbers in comments point here;
   - `note-1.04.md`: why 1.04;
   - `FINDINGS.md`: where this repository deliberately differs from the spec or the reference;
-  - `PI-API-CHECK.md`: what Pi's API was measured to do.
+  - `PI-API-CHECK.md`: what Pi's API was measured to do;
+  - `spec-1.1.1.md`: what 1.1.1 changed, and what each change was measured against;
+  - `golden.md`: the gold, how to run it, what it does not cover;
+  - `DECISIONS.md`: the principles and the decisions of 1.1.1, one page.
 
 ## Commands
 
 ```bash
 npm test                    # the whole suite; needs no Python
 npx tsc --noEmit
-npm run context             # what the extension costs the model's context, in pi's own estimator
 npm run bench:selftest      # framebench checks its own scorer and its worlds (no model, seconds)
 npm run bench:smoke         # a scripted model lives one world in Pi: the plumbing, not the memory
 
+# the gold: 22 recorded rounds, no model, and the determinism check (two passes, sha256)
+node --experimental-strip-types tools/golden.ts --out golden
+bash runs/r-golden.sh
+# what of src/ the gold and the suite together execute (docs/golden.md has the recipe)
+bash runs/r-cov.sh && python3 tools/coverage-report.py .coverage .coverage-test --built .build-cov
 # more differential fuzz than the suite commits (needs the reference):
 python3 tools/oracle.py difffuzz 1 121 /tmp/df
 node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
@@ -149,8 +157,11 @@ SQLite 3.54.1. The four that changed code:
 
 ## What it costs, and where that number comes from
 
-`npm run context` measures with pi's own estimator (`estimateTokens`, chars ÷ 4) — the same
-number compaction decides against. Measured again on 2026-12-02 with this tree:
+Measured with pi's own estimator (`estimateTokens`, chars ÷ 4) — the same number compaction
+decides against. The probe that printed this lived in `tools/context-probe.ts`; re-measuring is a
+dozen lines: stand up the extension on a fake host, render the section it adds, divide by 4. The
+gold prints the same two numbers from the recorded requests (`bench/runner/block-cost.py`).
+Measured again on 2026-12-02 with this tree:
 
 | | |
 |---|---|
@@ -163,7 +174,7 @@ number compaction decides against. Measured again on 2026-12-02 with this tree:
 That is what is *sent*, not what is re-evaluated: a stable prefix is cached, and §9.2 measured
 10 729 → 62 re-evaluated tokens in a 13-turn session with a template that renders past turns as
 the current one. The fixed part therefore costs what the cache costs — which is why the protocol
-is one constant section and why `npm run context` is run when anything in the section grows.
+is one constant section and why the fixed cost is re-measured when anything in the section grows.
 
 ## Installing it, the four paths measured
 
@@ -201,13 +212,5 @@ npm token exists anywhere. Things that cost time to discover twice:
 
 ## Decisions that are not in the code
 
-- The user's data never enters git (`.gitignore` covers `*.sqlite*`); `files` in `package.json`
-  decides what npm delivers: 21 files, source + protocol text + README + LICENSE + CHANGELOG.
-  `test/` and `reference/` are the proof and stay out of the tarball.
-- No `exports` field: the path that works is `pi.extensions` pointing at the source file. Adding
-  one changes how the package resolves and has to be re-measured against `pi install`
-  (npm / git / directory / `pi -e`) before it goes in.
-- `check()`/`rebuild()` are the product, not diagnostics: `check()` folds the log in a SAVEPOINT
-  and compares it with the derived tables; a non-empty answer is an incident.
-- Where each kind of statement lives: behaviour in `docs/spec-1.04.md`, deliberate differences in
-  `docs/FINDINGS.md`, what shipped in `CHANGELOG.md`, Pi's API in `docs/PI-API-CHECK.md`.
+One page: `docs/DECISIONS.md` — the principles, every decision taken for 1.1.1 with the measurement
+that settled it, and the structural choices (`files`, no `exports` field, what `check()` is for).

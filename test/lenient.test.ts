@@ -1,4 +1,4 @@
-// A15 — o save leniente (docs/BACKLOG.md, A15). A calibração recusou 12% dos frames enviados; as
+// A15 — o save leniente (plans/BACKLOG.md, A15). A calibração recusou 12% dos frames enviados; as
 // recusas abaixo são as classes reais desse pacote (runs/a15-refused.json, feito do
 // framepi-calls.jsonl do calib-1.1.0). O que tem UMA leitura só aceita-se e diz-se o que foi
 // ajustado; o que tem duas leituras continua recusado. A gramática de frames.ts não muda — o

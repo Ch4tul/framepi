@@ -29,7 +29,7 @@ that measures them is named, so they can be checked rather than believed.
   that already holds the day, against the pair the G6b measured twice — and a text that said `no more
   searches **for now**` failed in both worlds (cortadas 19 and 25 against 7/5 and 8/5; acertos 48,6 and
   52,2 against bands of 58,1–63,5 and 62,7–70,1), while the words above pass in both. The ladder of the
-  three texts is in `bench/runner/v-ladder.py`, and its output in `v-vereditos-1.1.1.md`. `npm test` 128,
+  three texts is in `bench/runner/v-ladder.py`, and its output in `bench/results/1.1.1/v-vereditos-1.1.1.md`. `npm test` 128,
   smoke 25.
 
 - **Japanese rules come back when the verb is conjugated.** A trigger word like 書く now finds 書いた in a request:

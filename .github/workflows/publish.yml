@@ -1,18 +1,18 @@
 name: publish
 
-# One release, one tag. The tag and package.json have to say the same version, or the
-# job fails before it touches the registry.
+# One release, one tag. The tag and package.json have to say the same version, or the job fails
+# before it touches the registry. The four checks a release has to pass are the same job `main` runs
+# on every push (`checks.yml`), so a release cannot be greener than the branch it was cut from.
 #
-# Publishing is trusted publishing (OIDC): no npm token in this repository, in Actions
-# secrets, or anywhere else. npm requires the CLI >= 11.5.1 and Node >= 22.14; provenance
-# is generated automatically from GitHub Actions, so `npm publish` needs no --provenance.
+# Publishing is trusted publishing (OIDC): no npm token in this repository, in Actions secrets, or
+# anywhere else. npm requires the CLI >= 11.5.1 and Node >= 22.14; provenance is generated
+# automatically from GitHub Actions, so `npm publish` needs no --provenance.
 #
-# Before the first run: npmjs.com -> framepi -> Settings -> Trusted publishing ->
-# GitHub Actions, with owner Ch4tul, repository framepi and workflow filename
-# publish.yml (the filename only), and "npm publish" ticked under allowed actions —
-# a publisher created recently is allowed to run `npm stage publish` only until that
-# box is ticked. A new publisher expires if its first successful publish does not
-# happen within 2 days, so create it and tag the release in the same sitting.
+# Before the first run: npmjs.com -> framepi -> Settings -> Trusted publishing -> GitHub Actions,
+# with owner Ch4tul, repository framepi and workflow filename publish.yml (the filename only), and
+# "npm publish" ticked under allowed actions — a publisher created recently is allowed to run
+# `npm stage publish` only until that box is ticked. A new publisher expires if its first successful
+# publish does not happen within 2 days, so create it and tag the release in the same sitting.
 
 on:
   push:
@@ -23,56 +23,37 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish
   cancel-in-progress: false
 
 jobs:
+  # The four checks, the same definition `main` runs. Nothing below runs if they fail.
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   publish:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v6
         with:
-          # The suite is measured on node 24; package.json asks for >= 22.19.0 because
-          # node:sqlite exists without a flag only from 22.13.
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
-      # This package has no dependencies of its own — only peerDependencies, which the
-      # agent supplies at run time and npm installs here for the tests and the types.
-      # No install scripts: nothing in the suite needs one, and it keeps the build honest.
+      # `npm pack` needs the tree, and the tag check below reads package.json. The checks job did the
+      # same install on its own runner; this one is a different machine, so it installs its own.
       - name: Install
         run: npm ci --ignore-scripts
-
-      - name: Types
-        run: npx tsc --noEmit
-
-      - name: Tests
-        run: npm test
-
-      # framebench (bench/), two steps that need no model of ours: the selftest checks the scorer
-      # and the four worlds in all four languages, and the smoke run stands a scripted model in for
-      # the LLM and lives a whole world in Pi with the extension. A release that broke the
-      # plumbing fails here instead of on a person who installed it.
-      - name: The bench checks itself
-        run: npm run bench:selftest
-
-      # The sandbox needs root: the agent runs as a uid of its own, its workspace lives in /srv, and the
-      # task tools answer as root behind a socket. The runner refuses to start while the agent could read
-      # the checkout, so the home above it goes private first (the VM is thrown away after the job).
-      - name: The bench's plumbing
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: |
-          chmod 700 "$HOME"
-          sudo -E env "PATH=$PATH" bash bench/runner/smoke.sh
 
       - name: The tag says the version package.json says
         if: github.event_name == 'push'

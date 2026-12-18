@@ -26,8 +26,16 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+ARCHIVE = os.path.join(HERE, "..", "results", "1.1.1", "scripts")
+
+
 def load(name, file):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    # os scripts de uma ronda concreta vivem em bench/results/1.1.1/scripts/ desde a
+    # limpeza da 1.1.1; os reutilizáveis ficam ao lado deste ficheiro.
+    path = os.path.join(HERE, file)
+    if not os.path.exists(path):
+        path = os.path.join(ARCHIVE, file)
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

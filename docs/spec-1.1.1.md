@@ -38,7 +38,7 @@ The affix learning that 1.04 applied to rules (§3.4) now also applies to the wo
   G6/G6b sessions a model in a loop answered the closing by running a command and searching again, so
   a reset on those would hand the budget back to the loop it exists to stop. In a question that only
   searches, this is the same per-request budget measured in G6/G6b; in a long task, the memory closes
-  only after 11 searches with no edit or write between them (`bench/runner/a18-count.py` replays the
+  only after 11 searches with no edit or write between them (`bench/results/1.1.1/scripts/a18-count.py` replays the
   recorded tool sequences: no recorded session edits, so nothing in the bench moves).
 - **The closing (the 11th search since the last act of work).** It does not search. It gives back the
   notes this streak's searches put on the screen, the most often returned first and the newest of the
@@ -66,7 +66,7 @@ The affix learning that 1.04 applied to rules (§3.4) now also applies to the wo
   measured, with the hole in the following line taken out — the line a model used to read as
   `no more searches in this request.: answer from what you have`. A broken line is not publishable,
   and testing it would have decided nothing. The whole ladder, on one subset, is in
-  `bench/runner/v-ladder.py` (`v-vereditos-1.1.1.md`).
+  `bench/runner/v-ladder.py` (`bench/results/1.1.1/v-vereditos-1.1.1.md`).
 - **What it names.** The closing only names notes that still hold and are visible to the asking context.
 - **A9 is removed** (`nothing (same search as before)`).
 

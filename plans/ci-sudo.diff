@@ -1,0 +1,39 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 72d0d09..8b9f5a6 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -55,5 +55,12 @@ jobs:
+       # A scripted model lives a whole world in Pi with the extension, then BM25 over the raw log
+       # does the same: the plumbing (project scope, one occasion per day, the world's clock, the
+       # report, the standings, refused saves counted), not the quality of the memory.
++      # The sandbox needs root: the agent runs as a uid of its own, its workspace lives in /srv, and the
++      # task tools answer as root behind a socket. The runner refuses to start while the agent could read
++      # the checkout, so the home above it goes private first (the VM is thrown away after the job).
+       - name: The bench's plumbing
+-        run: npm run bench:smoke
++        env:
++          PYTHONDONTWRITEBYTECODE: "1"
++        run: |
++          chmod 700 "$HOME"
++          sudo -E env "PATH=$PATH" bash bench/runner/smoke.sh
+diff --git a/.github/workflows/publish.yml b/.github/workflows/publish.yml
+index 1433378..fcb8362 100644
+--- a/.github/workflows/publish.yml
++++ b/.github/workflows/publish.yml
+@@ -64,8 +64,15 @@ jobs:
+       - name: The bench checks itself
+         run: npm run bench:selftest
+ 
++      # The sandbox needs root: the agent runs as a uid of its own, its workspace lives in /srv, and the
++      # task tools answer as root behind a socket. The runner refuses to start while the agent could read
++      # the checkout, so the home above it goes private first (the VM is thrown away after the job).
+       - name: The bench's plumbing
+-        run: npm run bench:smoke
++        env:
++          PYTHONDONTWRITEBYTECODE: "1"
++        run: |
++          chmod 700 "$HOME"
++          sudo -E env "PATH=$PATH" bash bench/runner/smoke.sh
+ 
+       - name: The tag says the version package.json says
+         if: github.event_name == 'push'

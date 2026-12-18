@@ -1,0 +1,14 @@
+world	round	n	overall	no_capped	capped	closed	closed_ok	calls_q	s_q_med	s_q_mean	s_q_max	paused_s	FALSE_UNKNOWN	I1 by class
+C-ar	framepi-r110	234	67.2	88.1	41	0	0	7.49	5.6	14.5	81.1	0	3	OK:11,FORMAT:3
+C-ar	framepi-r110b	234	69.3	88.7	42	0	0	7.33	5.7	13.3	85.0	0	5	OK:9,FORMAT:5
+C-ar	framepi-r111q	234	60.2	84.1	50	0	0	7.92	6.1	15.1	75.8	0	9	OK:8,FORMAT:6
+C-ar	framepi-r111q2	234	69.1	87.6	45	0	0	7.46	5.8	13.5	67.4	0	7	OK:11,FORMAT:3
+C-ar	framepi-r111s	234	65.1	84.5	40	0	0	7.43	7.0	44.1	850.7	0	9	OK:11,FORMAT:3
+C-ar	framepi-r111a	234	71.0	81.1	20	62	19	6.10	6.4	11.8	59.5	0	18	OK:11,FORMAT:3
+C-ar	framepi-r111a2	234	76.4	83.4	20	61	27	5.92	5.1	10.5	53.1	0	13	OK:13,FORMAT:1
+D-ja	framepi-r110	234	70.6	89.8	42	0	0	6.74	6.6	14.3	69.5	0	1	OK:10,FORMAT:4
+D-ja	framepi-r110b	234	71.3	86.9	40	0	0	6.68	5.3	13.7	103.4	0	2	OK:7,FORMAT:7
+D-ja	framepi-r111q	234	65.4	87.9	52	0	0	7.80	5.7	15.1	85.2	0	3	OK:7,FORMAT:7
+D-ja	framepi-r111q2	234	62.7	84.6	45	0	0	7.40	7.2	37.5	1179.1	0	1	OK:7,FORMAT:7
+D-ja	framepi-r111a	234	78.3	84.3	15	53	28	5.55	6.6	11.5	56.6	0	9	OK:12,FORMAT:2
+D-ja	framepi-r111a2	234	72.0	80.6	22	54	23	5.82	6.3	12.0	67.5	0	8	OK:9,FORMAT:3,SWAP:1,OTHER:1

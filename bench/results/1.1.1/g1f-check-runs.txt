@@ -1,0 +1,190 @@
+A-en/b15               0 days lived
+                       turns=0 answers=0 cut_lines=0 tokens_per_answer=0 tok/s=0.0 sessions_with_reasoning=0/0
+A-en/bm25              finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=67 tok/s=67.0 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=2 | most written in one message=14108 | answers past the cap of 24 given before it existed=0
+A-en/framepi-2         finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=97 tok/s=36.9 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=14 | most written in one message=3723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r110      finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=86 tok/s=14.9 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=10 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111      finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=97 tok/s=27.5 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=14 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111b     finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=87 tok/s=25.9 sessions_with_reasoning=0/260
+                       tool calls per answer (answers under 2 min): max=28 | answers capped=11 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111p     finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=85 tok/s=19.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=18 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111q     finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=93 tok/s=25.5 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=19 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111r     finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=85 tok/s=28.3 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=15 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi-r111t     finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=93 tok/s=28.6 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=6 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/framepi           finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=94 tok/s=29.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=13 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/full              finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=81 tok/s=16.0 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=2686 | answers past the cap of 24 given before it existed=0
+A-en/none              finished
+                       turns=195 answers=235 cut_lines=0 tokens_per_answer=34 tok/s=37.8 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=12 | answers capped=1 | most written in one message=12205 | answers past the cap of 24 given before it existed=0
+A-en/q-mem-hoje        finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=44 tok/s=22.5 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=491 | answers past the cap of 24 given before it existed=0
+A-en/q-mem-py          finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=50 tok/s=60.2 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+A-en/q-none            finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=27 tok/s=27.3 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=68 | answers past the cap of 24 given before it existed=0
+A-en/q-oracle          finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=29 tok/s=20.2 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=348 | answers past the cap of 24 given before it existed=0
+A-en/r111p-probe       finished
+                       turns=195 answers=3 cut_lines=0 tokens_per_answer=56 tok/s=33.5 sessions_with_reasoning=0/27
+                       tool calls per answer (answers under 2 min): max=1 | answers capped=0 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/sm-noenv          finished
+                       turns=195 answers=1 cut_lines=0 tokens_per_answer=78 tok/s=33.5 sessions_with_reasoning=0/25
+                       tool calls per answer (answers under 2 min): max=2 | answers capped=0 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+A-en/sm110             finished
+                       turns=195 answers=2 cut_lines=0 tokens_per_answer=162 tok/s=33.1 sessions_with_reasoning=0/26
+                       tool calls per answer (answers under 2 min): max=6 | answers capped=0 | most written in one message=5723 | answers past the cap of 24 given before it existed=0
+B-pt/b15               0 days lived
+                       turns=0 answers=0 cut_lines=0 tokens_per_answer=0 tok/s=0.0 sessions_with_reasoning=0/0
+B-pt/bm25              finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=64 tok/s=46.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=2 | most written in one message=3697 | answers past the cap of 24 given before it existed=0
+B-pt/framepi-r110      finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=105 tok/s=32.9 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=16 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/framepi-r111      finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=107 tok/s=29.1 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=27 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/framepi-r111p     finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=100 tok/s=33.3 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=20 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/framepi-r111q     finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=108 tok/s=32.3 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=28 | answers capped=17 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/framepi-r111r     finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=99 tok/s=31.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=21 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/framepi           finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=104 tok/s=35.8 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=16 | most written in one message=2446 | answers past the cap of 24 given before it existed=0
+B-pt/full              finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=88 tok/s=25.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=2 | answers capped=0 | most written in one message=1737 | answers past the cap of 24 given before it existed=0
+B-pt/none              finished
+                       turns=194 answers=235 cut_lines=0 tokens_per_answer=226 tok/s=23.1 sessions_with_reasoning=0/261
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=11 | most written in one message=16518 | answers past the cap of 24 given before it existed=0
+B-pt/q-mem-hoje        finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=60 tok/s=82.7 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+B-pt/q-mem-py          finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=71 tok/s=87.0 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+B-pt/q-none            finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=25 tok/s=12.5 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=75 | answers past the cap of 24 given before it existed=0
+B-pt/q-oracle          finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=33 tok/s=22.3 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=387 | answers past the cap of 24 given before it existed=0
+C-ar/b15               0 days lived
+                       turns=0 answers=0 cut_lines=0 tokens_per_answer=0 tok/s=0.0 sessions_with_reasoning=0/0
+C-ar/bm25              finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=89 tok/s=49.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=2 | most written in one message=2808 | answers past the cap of 24 given before it existed=0
+C-ar/framepi-r110      finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=129 tok/s=28.6 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=28 | answers capped=44 | most written in one message=1515 | answers past the cap of 24 given before it existed=0
+C-ar/framepi-r111      finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=156 tok/s=25.0 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=61 | most written in one message=1445 | answers past the cap of 24 given before it existed=0
+C-ar/framepi-r111p     finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=132 tok/s=28.4 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=59 | most written in one message=1445 | answers past the cap of 24 given before it existed=0
+C-ar/framepi-r111q     finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=139 tok/s=28.4 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=27 | answers capped=53 | most written in one message=1445 | answers past the cap of 24 given before it existed=0
+C-ar/framepi-r111r     finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=131 tok/s=26.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=58 | most written in one message=1445 | answers past the cap of 24 given before it existed=0
+C-ar/framepi           finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=129 tok/s=24.9 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=43 | most written in one message=1445 | answers past the cap of 24 given before it existed=0
+C-ar/full              finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=96 tok/s=24.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=24066 | answers past the cap of 24 given before it existed=0
+C-ar/none              finished
+                       turns=196 answers=235 cut_lines=0 tokens_per_answer=68 tok/s=30.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=32 | most written in one message=23537 | answers past the cap of 24 given before it existed=0
+C-ar/q-mem-hoje        finished (control, no agent)
+                       turns=0 answers=226 cut_lines=0 tokens_per_answer=55 tok/s=68.6 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+C-ar/q-mem-py          finished (control, no agent)
+                       turns=0 answers=226 cut_lines=0 tokens_per_answer=56 tok/s=55.2 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+C-ar/q-none            finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=25 tok/s=15.5 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=68 | answers past the cap of 24 given before it existed=0
+C-ar/q-oracle          finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=33 tok/s=18.6 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+D-ja/b15               0 days lived
+                       turns=0 answers=0 cut_lines=0 tokens_per_answer=0 tok/s=0.0 sessions_with_reasoning=0/0
+D-ja/bm25              finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=133 tok/s=59.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=27 | most written in one message=18475 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r110      finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=148 tok/s=28.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=42 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111      finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=168 tok/s=24.8 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=28 | answers capped=58 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111b     finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=182 tok/s=27.6 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=71 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111p     finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=157 tok/s=28.2 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=27 | answers capped=65 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111q     finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=148 tok/s=28.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=52 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111r     finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=156 tok/s=26.9 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=66 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi-r111t     finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=172 tok/s=27.4 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=54 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/framepi           finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=136 tok/s=29.8 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=26 | answers capped=48 | most written in one message=2036 | answers past the cap of 24 given before it existed=0
+D-ja/full              finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=121 tok/s=20.7 sessions_with_reasoning=0/259
+                       tool calls per answer (answers under 2 min): max=1 | answers capped=0 | most written in one message=12753 | answers past the cap of 24 given before it existed=0
+D-ja/none              finished
+                       turns=197 answers=235 cut_lines=0 tokens_per_answer=1702 tok/s=35.7 sessions_with_reasoning=0/260
+                       tool calls per answer (answers under 2 min): max=25 | answers capped=162 | most written in one message=19746 | answers past the cap of 24 given before it existed=0
+D-ja/q-mem-hoje        finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=73 tok/s=79.6 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+D-ja/q-mem-py          finished (control, no agent)
+                       turns=0 answers=225 cut_lines=0 tokens_per_answer=94 tok/s=85.0 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+D-ja/q-none            finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=27 tok/s=15.9 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=173 | answers past the cap of 24 given before it existed=0
+D-ja/q-oracle          finished (control, no agent)
+                       turns=0 answers=235 cut_lines=0 tokens_per_answer=25 tok/s=19.0 sessions_with_reasoning=0/0
+                       tool calls per answer (answers under 2 min): max=0 | answers capped=0 | most written in one message=600 | answers past the cap of 24 given before it existed=0
+b15/test               0 days lived
+                       turns=0 answers=0 cut_lines=0 tokens_per_answer=0 tok/s=0.0 sessions_with_reasoning=0/0
