@@ -147,7 +147,7 @@ const savedExternal = (hash: string): number => {
   }
 };
 
-test("the origin decides whether the words are the user's; taint alone does not (§4.1, TP10)", async () => {
+test("the origin decides whether the words are the user's; taint alone does not (§4.1)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   const said = "remember that the release needs a freeze";
@@ -187,7 +187,7 @@ test("a later request gets the frame back unasked, as a persisted custom message
   assert.match(out.message.content, /rule\(trigger=\[deploy, staging\]/, "the frame itself");
   assert.ok(out.message.content.startsWith("<framepi"), "wrapped so the model reads it as memory, not as an order");
   assert.ok(Array.isArray(out.message.details.hashes) && out.message.details.hashes.length > 0, "the hashes it showed");
-  // A7: the checks held for the next request are notes, not hashes of what was shown. They used to
+  // the checks held for the next request are notes, not hashes of what was shown. They used to
   // ride inside `hashes` with a `held:` prefix, which every reader had to know about.
   assert.ok(Array.isArray(out.message.details.held), "details.held is the field they live in");
   assert.ok(out.message.details.hashes.every((h: string) => !h.startsWith("held:")),
@@ -226,7 +226,7 @@ test("a failed tool gets the block inside its own result, not as a message of it
 // §6.6: a rule that came back with a mistake is in use. The harness dropped evoke's third return and
 // merged the ledger's `came` instead, so the run ended without asking for that rule's result — the
 // lesson never got written, which is the loop §6.6 exists to close.
-test("the rule shown with a mistake is in use, and its result ends it (§6.6, TP24 and TP25)", async () => {
+test("the rule shown with a mistake is in use, and its result ends it (§6.6)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   // its own two trigger words, and the failed result says both: the memory shown with the mistake
@@ -381,7 +381,7 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
   assert.equal((listed.match(/\(maria\)/gu) ?? []).length, 1, "maria is still a label once, on the row that had it:\n" + listed);
   assert.match(listed, new RegExp(`${here} \\(mestre\\)`), "and the refused call changed no row");
   assert.match(await said(reg, "context this label=mestre", cx), /\(mestre\):/, "setting the label the row already holds is not a clash");
-  // A7: a label is matched without case. `MARIA` is the label `maria` with the first letter a
+  // a label is matched without case. `MARIA` is the label `maria` with the first letter a
   // sentence starts with; byte for byte it was a different word, so it passed as a new label and the
   // context that answers to it became two — one of them named by nobody. A capital neither makes a
   // context nor undoes a name.
@@ -413,7 +413,7 @@ test("/framepi context opens the door §3.6 leaves the user, and contexts lists 
     const refused = await said(reg, `context this label=${word}`, cx);
     assert.match(refused, new RegExp(`label ${word} is a word that points`), `${word} is a word that points, not a label:\n` + refused);
   }
-  // A7: the same door for the capitals — `G` is the word that points written at the start of a line.
+  // the same door for the capitals — `G` is the word that points written at the start of a line.
   for (const word of ["THIS", "G", "P:0000000000000000"]) {
     const refused = await said(reg, `context this label=${word}`, cx);
     assert.match(refused, new RegExp(`label ${word} is a word that points`), `${word} points too:\n` + refused);
@@ -487,7 +487,7 @@ const asksFor = (text: string, id: number): boolean =>
 // §6.6: a result saved with parent=#x takes that tree out of rules in use. The core has dropInUse;
 // the harness never called it, so the reply that carried the result also asked for it — the model is
 // told to save what it just saved.
-test("recording a result takes its rule out of the checks of the same reply (§6.6, TP25)", async () => {
+test("recording a result takes its rule out of the checks of the same reply (§6.6)", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   const branch = [user("the nightly rollup broke")];
@@ -646,14 +646,14 @@ test("input is watched and never transformed (§7.1)", async () => {
   assert.deepEqual(out, { action: "continue" }, "the text passes through untouched");
 });
 
-// A18 (1.1.1): the search budget is one act of work wide, not one request wide. An act of work is a
+// The search budget is one act of work wide, not one request wide. An act of work is a
 // user message or a call that changes the workspace. The strings are written here as the model reads
 // them; a test that imports the constant cannot see a text with a hole in it.
 const replied = (out: any): string => String(out.content[0].text);
 const CLOSE = "no more searches in this request";
 const NO_MORE_TEXT = "no more searches in this request: answer from what you have, or say you don't know.";
 
-test("A18: eleven searches close, and running or reading between them does not reopen the budget", async () => {
+test("eleven searches close, and running or reading between them does not reopen the budget", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   const branch = [user("where does ana live?")];
@@ -664,7 +664,7 @@ test("A18: eleven searches close, and running or reading between them does not r
   const search = async (q = "ana") => reg.tools.get("framepi_recall").execute("s", { q }, undefined, undefined, cx());
   for (let k = 0; k < 10; k++)
     assert.ok(!replied(await search()).startsWith(CLOSE), `search ${k + 1} of the budget still searches`);
-  // in the G6 and G6b sessions a model in a loop answered the closing by running a command and
+  // in the sessions the calibration ran, a model in a loop answered the closing by running a command and
   // searching again; a budget that refilled on `bash` would be a budget with no end
   await fire(reg, "tool_result", { toolName: "bash", input: { command: "ls" }, content: text("a file"), isError: false }, cx());
   assert.ok(replied(await search()).startsWith(CLOSE), "the eleventh search closes: a command is not an act of work");
@@ -673,7 +673,7 @@ test("A18: eleven searches close, and running or reading between them does not r
   assert.equal((await search()).details.hashes.length, 0, "a reply that is one line carries no hashes");
 });
 
-test("A18: an edit reopens the budget, and the closing hands over only what came since it", async () => {
+test("an edit reopens the budget, and the closing hands over only what came since it", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   const branch = [user("what did cira and beto do?")];
@@ -693,7 +693,7 @@ test("A18: an edit reopens the budget, and the closing hands over only what came
   assert.ok(!closing.includes("Cira"), "and nothing from before it: the streak is what it lists");
 });
 
-test("A18: a new message is an act of work and refills the budget", async () => {
+test("a new message is an act of work and refills the budget", async () => {
   const { api, reg } = fakePi();
   framepi(api);
   let branch = [user("where does ana live?")];
@@ -708,7 +708,7 @@ test("A18: a new message is an act of work and refills the budget", async () => 
   assert.ok(!replied(await search("ana")).startsWith(CLOSE), "the next message opens the search again");
 });
 
-test("A7: a label typed with a capital is found with a small letter, in the command as in the tool", async () => {
+test("a label typed with a capital is found with a small letter, in the command as in the tool", async () => {
   // the tool resolved a label with COLLATE NOCASE and the command did not. `/framepi context Maria …`
   // made a context that `/framepi move #1 maria` answered "no context named maria" about — one word,
   // two rules, one screen apart.

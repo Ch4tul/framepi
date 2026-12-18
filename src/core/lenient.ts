@@ -1,17 +1,15 @@
-// A15 — o save leniente.
+// The lenient save: what the strict parser refuses only because of punctuation.
 //
-// A calibração recusou 12% dos frames enviados, e ~95% das 281 recusas eram sintaxe da nossa
-// notação, não sentido: um valor com `( [ =` sem aspas em volta (106), um papel repetido (58),
-// texto a mais depois do frame (29), o nome duma relação que não chega (24), um `)` que falta (17),
-// um frame de mais de 500 caracteres (13). Em todos estes o modelo quis dizer uma coisa só e foi
-// travado por um ponteiro; o que ele fez a seguir foi tentar de novo com outra forma, e é isso que
-// as espirais de escrita custam.
+// A frame the strict parser refuses usually says exactly one thing and is stopped by a bracket:
+// a value holding `( [ =` with no quotes around it, a role written twice, a `)` that never came,
+// a relation name that never arrives, words left over after the frame. The counts behind that
+// claim are in `bench/results/1.1.1/` and the story is in the CHANGELOG; the rule here is short.
 //
-// Este módulo aceita o que tem UMA leitura só e diz o que ajustou; o que é ambíguo continua
-// recusado, com a mensagem de sempre. Não é uma gramática nova ao lado da antiga: é um remendo na
-// texto, e quem decide é sempre o parser rígido de frames.ts — se depois do remendo ele ainda
-// recusa, o frame não é salvo. A gramática, o canónico e o hash não mudam; o teste dourado do
-// parser (test/parse.test.ts) lê o mesmo texto de sempre.
+// Repair what has exactly ONE reading, and say what was repaired. What is ambiguous is refused
+// with the usual message. This is not a second grammar next to the old one: it repairs the text,
+// and `frames.ts` decides — if the strict parser still refuses after the repair, the frame is not
+// saved. The grammar, the canonical form and the hash do not change, and `test/parse.test.ts`
+// reads the same text it always read.
 import { parseItem } from "./frames.ts";
 import { norm } from "./language.ts";
 
@@ -19,9 +17,9 @@ const FORBIDDEN = ["(", ")", "[", "]", "=", '"', "'"];
 
 type Raw = { role: string | null; raw: string };
 
-/** os argumentos de topo dum frame, lidos à mão: só aspas, parêntesis e invólucros. Devolve
- * também o texto que sobra depois do `)` que fecha a relação, que é onde o `text after the frame`
- * costuma estar. */
+/** a frame's top-level arguments, read by hand: only quotes, brackets and nesting matter. Also
+ * returns the text left after the `)` that closes the relation, which is where `text after the
+ * frame` usually is. */
 function scan(body: string): { rel: string; args: Raw[]; tail: string; unclosed: boolean } | null {
   const cps = [...body];
   let i = 0;
@@ -45,7 +43,7 @@ function scan(body: string): { rel: string; args: Raw[]; tail: string; unclosed:
   let cur = "";
   let tail = "";
   let closed = false;
-  for (let k = i + 1; k < cps.length; k++) {   // o `(` que abre a relação não pertence a nenhum argumento
+  for (let k = i + 1; k < cps.length; k++) {   // the `(` that opens the relation belongs to no argument
     const c = cps[k] as string;
     if (c === '"') quoted = !quoted;
     if (!quoted) {
@@ -62,9 +60,9 @@ function scan(body: string): { rel: string; args: Raw[]; tail: string; unclosed:
   return { rel, args, tail, unclosed: false };
 }
 
-/** o texto depois do `)` divide-se onde cada `papel=` começa: fora dele não há vírgulas por
- * costume, e aqui não há valor que atravesse um `papel=` — fora do frame, um `papel=` novo é um
- * papel novo. */
+/** the text after the `)` splits where each `role=` begins. Outside a frame a comma is not
+ * written this way, and no value here may cross a `role=`: outside a frame, a new `role=` is a
+ * new role, always. */
 function splitRoles(cps: string[]): Raw[] {
   const out: string[] = [];
   let depth = 0, quoted = false, cur = "";
@@ -88,7 +86,7 @@ function splitRoles(cps: string[]): Raw[] {
   return out.map((x) => ({ role: null, raw: x }));
 }
 
-/** `role=value, role=value` lidos à mão, ao mesmo nível. */
+/** `role=value, role=value` read by hand, at one level. */
 function splitTail(cps: string[]): Raw[] {
   const out: Raw[] = [];
   let depth = 0;
@@ -107,7 +105,7 @@ function splitTail(cps: string[]): Raw[] {
   return out;
 }
 
-/** divide `role=value` do texto cru; um valor sem `=` é posicional. */
+/** splits `role=value` out of raw text; a value with no `=` is positional. */
 function argOf(raw: string): Raw {
   const t = raw.trim();
   // the scanner walks code points, so the cut comes from the same array: `t.slice(k)` counts UTF-16
@@ -134,8 +132,9 @@ function argOf(raw: string): Raw {
 }
 
 /**
- * A15: o texto, com o que tinha uma leitura só reparado, e o que foi reparado. `null` quando não
- * há leitura única — aí chama-se o parser rígido com o texto original e a recusa é a de sempre.
+ * the text with everything that had a single reading repaired, and what was repaired. `null`
+ * when there is no single reading — then the strict parser is called with the original text, and
+ * the refusal is the one the model already knows.
  */
 export function relax(text: string): { text: string; fixes: string[] } | null {
   const t = text.trim();
@@ -146,14 +145,14 @@ export function relax(text: string): { text: string; fixes: string[] } | null {
   if (sc === null || sc.rel === "" || !/^\p{L}[\p{L}\p{N}_]*$/u.test(sc.rel)) return null;
   const fixes: string[] = [];
 
-  // 1. o `)` que falta, ou um quadro que não fecha: só há uma forma de o fechar
+  // 1. the missing `)`, or a frame that never closes: there is one way to close it
   if (sc.unclosed) fixes.push("the closing ) was missing");
-  // 1b. uma aspa que abre e não fecha: o valor é tudo o que vem até ao fim
+  // 1b. a quote that opens and never closes: the value is everything that comes after it
   const dq = (body.match(/"/g) ?? []).length;
-  if (dq % 2 === 1) return null;                 // duas leituras de onde o valor acaba: recusa
+  if (dq % 2 === 1) return null;                 // two readings of where the value ends: refused
 
-  // 2. texto depois do frame: lixo de fecho, ou papéis escritos fora dos parêntesis. Uma frase
-  //    solta depois do frame não tem leitura única — essa continua recusada.
+  // 2. text after the frame: closing litter, or roles written outside the brackets. A loose
+  //    sentence after the frame has no single reading — it stays refused.
   const tail = sc.tail.trim();
   let inside = sc.args;
   if (tail !== "") {
@@ -166,25 +165,25 @@ export function relax(text: string): { text: string; fixes: string[] } | null {
     } else return null;
   }
 
-  // 3. valor sem aspas que tem carácter da notação lá dentro: as aspas não mudam o valor
+  // 3. an unquoted value holding notation characters: quoting it changes no value
   const fixed: Raw[] = [];
   for (const a of inside) {
     const one = argOf(a.raw);
     if (one.role !== null && one.raw !== "" && one.raw[0] !== '"' && one.raw[0] !== "[") {
       const has = FORBIDDEN.some((c) => one.raw.includes(c));
-      // uma aspa simples dentro do valor não impede nada: o valor vai entre aspas duplas. Uma
-      // aspa dupla não: aí há duas leituras do que acabou o valor, e o frame continua recusado.
+      // a single quote inside the value stops nothing: the value goes in double quotes. A double
+      // quote does: there are then two readings of where the value ends, and the frame stays refused.
       if (has && !one.raw.includes('"')) {
         fixed.push({ role: one.role, raw: `"${one.raw}"` });
         fixes.push(`${one.role} was quoted`);
         continue;
       }
-      if (has) return null;                       // aspas dentro do valor: duas leituras, recusa
+      if (has) return null;                       // quotes inside the value: two readings, refused
     }
     fixed.push({ role: one.role, raw: one.raw });
   }
 
-  // 4. papel repetido: uma lista. `role=a, role=b` é a mesma coisa que `role=[a, b]`
+  // 4. a repeated role: a list. `role=a, role=b` is the same thing as `role=[a, b]`
   const seen = new Map<string, number>();
   const merged: Raw[] = [];
   for (const a of fixed) {
@@ -202,7 +201,7 @@ export function relax(text: string): { text: string; fixes: string[] } | null {
   return { text: out.replace(/\s+/g, " ").trim(), fixes: [...new Set(fixes)] };
 }
 
-/** A15: o texto leniente quando o rígido recusa; `null` quando continua sem leitura. */
+/** the lenient text for when the strict parser refuses; `null` when there is still no single reading. */
 export function relaxedParse(text: string): { text: string; fixes: string[] } | null {
   const r = relax(text);
   if (r === null) return null;

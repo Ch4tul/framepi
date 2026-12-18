@@ -47,9 +47,9 @@ export const C = {
    * noise dressed as a match. */
   expandedPer: 6,
   /** searches allowed between two acts of work — a user message, or a tool that changes the
-   * workspace. Measured here, not inherited: 120 questions that were allowed to keep searching
-   * spent all 24 calls and answered none, while the same model with no tool answered 86 of the
-   * same 120. The budget exists so that the call after it can end the asking. (1.1.1, A18.) */
+   * workspace. Measured here, not inherited. A budget that never ends is how a model finishes a
+   * long request by running out of calls instead of by answering; the numbers that set this number
+   * are in `docs/CHANGELOG.md` and `bench/results/1.1.1/`. */
   recallBudget: 10,
   /** the words the block searches by, and the words a query keeps. */
   focusTerms: 30,
@@ -97,7 +97,7 @@ export const C = {
   beginningsShare: 0.5,
   beginningsMin: 5,
   /** how often a kana pair must appear, after another kanji, before it counts as an alternation of
-   * this verb rather than a coincidence in one word. (1.1.1, B3.) */
+   * this verb rather than a coincidence in one word. */
   kanaPairs: 2,
   /** the log must grow this much before the affixes are learned again. */
   relearn: 1.1,

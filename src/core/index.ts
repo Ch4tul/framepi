@@ -70,7 +70,7 @@ export class Index {
   private expCache: { kn: Known | null; vocab: string[]; map: Map<string, string[]> } = { kn: null, vocab: [], map: new Map() };
 
   /**
-   * B3 (§3.4): the affixes this memory learned, asked of the index instead of only of the rules'
+   * §3.4: the affixes this memory learned, asked of the index instead of only of the rules'
    * triggers — a search for `migrations` reaches the fact that says `migrated`. Nothing is learned
    * here: the words come from `fts_vocab` and the link is the same `wordHits` the triggers use, so
    * the morphology is the memory's own, not a list of suffixes. Facts and experiences; rules are

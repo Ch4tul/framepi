@@ -55,7 +55,7 @@ test("the log, the tables and check() end up the same", () => {
   assert.ok(tr.length > 10 && Object.keys(g.n as object).length > 10, "the sweep built a memory worth checking");
 });
 
-// A7: the two limit messages carry the number from the config, not one written by hand, and both
+// the two limit messages carry the number from the config, not one written by hand, and both
 // name what did not get saved. A number alone told the model "24" — which was true the day the config
 // said 24 — and a bare "limit per run (24)" left it believing the frames it sent had gone in.
 test("the limit messages say the config's number and name what was left out", () => {

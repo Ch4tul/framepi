@@ -123,9 +123,9 @@ test("the request's own words take the term slots, not the rarer words of the hi
     "the two frames the question names come first, not five of the 32 the history talked about");
 });
 
-// A9 (1.1.1), from the calibration: on a question whose answer was never saved, the local model at temperature 0
+// From the calibration: on a question whose answer was never saved, the local model at temperature 0
 // called framepi_recall with the same query, byte for byte, 5 095 times in six hours. A bare "nothing." left the
-// 1.1.1 (A18): the run has a budget of searches; the call after it does not search, it closes.
+// The run has a budget of searches; the call after it does not search, it closes.
 test("the search budget closes with what the searches found, most often first", () => {
   const w = bareMemory();
   w.l.project = "p:aaaa";
@@ -219,7 +219,7 @@ test("a save does not spend the budget, and a new request refills it", () => {
   assert.ok(!w.rec.recall("x").startsWith("no more searches"), "an act of work starts with a full budget");
 });
 
-test("the same empty search answers the same twice: the A9 is gone, the closing took its place", () => {
+test("the same empty search answers the same twice: the one-line answer is gone, the closing took its place", () => {
   const w = bareMemory();
   w.l.project = "p:aaaa";
   w.l.now = 100 * DAY;

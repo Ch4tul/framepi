@@ -36,7 +36,7 @@ type RunState = {
   errors: number;
   asked: Set<string>;
   healed: Set<number>;
-  /** the A18 budget of this request: calls of `framepi_recall`, what they showed, and whether the
+  /** the search budget of this request: calls of `framepi_recall`, what they showed, and whether the
    * closing has been given. `found` is the same Map the core mutates. */
   recalls: number;
   found: Map<number, { n: number; last: number }>;
@@ -175,7 +175,7 @@ export default function framepi(pi: ExtensionAPI): void {
     l.commands = [...run.commands];
     l.saved = run.savedCount;
     l.healed = run.healed;
-    // 1.1.1 (A18): the search budget is one act of work wide. A user message starts it in
+    // The search budget is one act of work wide. A user message starts it in
     // before_agent_start (with `newRun()`); a call that changes the workspace starts it again in
     // tool_result. Nothing else does: reading and running are not work, and a request that already
     // closed does not get a fresh budget from a compaction or another tool call.
@@ -195,7 +195,7 @@ export default function framepi(pi: ExtensionAPI): void {
   };
 
   /**
-   * A7: a label is matched without case. `Maria` and `maria` are the same name said twice, and the
+   * A label is matched without case. `Maria` and `maria` are the same name said twice, and the
    * model writes labels the way it writes sentences — capitalised at the start of a line. Matching
    * them byte for byte made a second context nobody named, and the saves landed there. The *name*
    * (`p:…`, `g`) stays byte for byte: it is a key, not a word.
@@ -244,11 +244,11 @@ export default function framepi(pi: ExtensionAPI): void {
       const wanted = params.scope === "global" ? "g" : project;
       const named = asList(params.in).map((x) => byLabel(k, x));
       const scope = named.length > 1 ? named : named.length === 1 ? (named[0] as string) : wanted;
-      // A15: o texto que chega do modelo é remendado ANTES de entrar no parser rígido, e só o que
-      // tem uma leitura só: valor com `( [ =` sem aspas, papel repetido (vira lista), um `)` que
-      // falta, papéis escritos fora dos parêntesis. O que tem duas leituras continua recusado com
-      // a mensagem de sempre. A gramática, o canónico e o hash não mudam — o que muda é que o
-      // modelo não paga um turno por um ponteiro esquecido, e vê o que foi ajustado.
+      // The text the model sent is repaired BEFORE the strict parser sees it, and only what has a
+      // single reading: an unquoted value holding `( [ =`, a role written twice (it becomes a list),
+      // a missing `)`, roles written outside the brackets. Two readings stay refused, with the usual
+      // message. Grammar, canonical form and hash do not change; what changes is that the model does
+      // not spend a turn on a bracket it forgot, and sees what was adjusted.
       const raw = asList(params.frames);
       const fixes: string[] = [];
       const frames = raw.map((f) => {
@@ -563,7 +563,7 @@ export default function framepi(pi: ExtensionAPI): void {
         customType: RECALL_MESSAGE,
         content,
         display: false,
-        // A7: the checks that came in for the next request are not hashes of what the model was
+        // the checks that came in for the next request are not hashes of what the model was
         // shown — they are notes held back. They get their own field instead of a `held:` prefix
         // hidden inside `hashes`, where every reader had to know the trick.
         details: { v: DETAILS_V, hashes, held: mine.map(([key]) => key) },
@@ -577,10 +577,10 @@ export default function framepi(pi: ExtensionAPI): void {
     const input = event.input as { command?: unknown } | undefined;
     const command = input && typeof input.command === "string" ? input.command : "";
     if (isExternal(event.toolName, command, cfg.localTools)) run.calledExternal = true; // §7.7
-    // 1.1.1 (A18): an act of work reopens the search budget. A tool that changes the workspace means
+    // An act of work reopens the search budget. A tool that changes the workspace means
     // the model went and did something, so the question it asks next is a new question.
     //
-    // `read` and `bash` are not work. In the G6 and G6b sessions a model in a loop answered the
+    // `read` and `bash` are not work. In the sessions the calibration ran, a model in a loop answered the
     // closing by running a command and searching again, over and over; a reset on those would hand
     // the budget straight back to the loop the budget exists to stop.
     if (event.toolName === "edit" || event.toolName === "write") {

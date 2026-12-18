@@ -34,31 +34,25 @@ function parseIso(sIn: string): number | null {
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /**
- * 1.1.1 (A18/A18b): the three texts the model reads when the budget is spent, written whole.
+ * The three texts the model reads when the search budget is spent. They are written whole here, in
+ * one piece, because the bug that made them necessary was built out of parts: `STOP` plus
+ * `": answer…"` once reached the model as `"no more searches in this request.: answer…"` — a
+ * sentence with a hole in it — and the test did not see it, because it compared the constant with
+ * itself. A text the model reads is written once, and the test repeats it literally.
  *
- * They are not built out of a constant and a colon. `STOP` plus `": answer…"` once reached the model
- * as `"no more searches in this request.: answer…"` — a sentence with a hole in it, and the test did
- * not see it because it compared the constant with itself. A text the model reads is written once,
- * in one piece, and the test repeats it literally.
- *
- * Why the closing names what to do with the fact. The protocol asks for a search before "I don't
- * know", and after a `nothing.` the model tries once more in other words — so a line that only says
- * "no more" reads as another `nothing.` and the search goes on to the cap. In the G6 pack, 14 of the
- * 20 wrong closing sessions called `framepi_recall` 13 to 14 times after the closing and never
- * answered; none of the 20 right ones did (they averaged 1,5 calls after it). The closing says the
- * asking is done, which is what the protocol was asking for, and leaves the choice it always left:
+ * The closing names what to do with the notes, not only that the searching stops. The protocol asks
+ * for a search before "I don't know", so a line that only says "no more" is read as another
+ * `nothing.` and the model tries once more in other words; it has been told to. Saying what to do
+ * with what was found is what ends the asking, and it leaves the choice the protocol always left:
  * answer, or say you don't know.
  *
- * And no word about time. "for now" was tried, on the theory that the count reopens at an act of
- * work and the line should not promise more than it means. In the V replay — the 144 questions where
- * the closing fires, replayed on a memory that already holds the day — it cost 15 points of accuracy
- * and tripled the questions the cap cut off, and 307 of those sessions read the "for now" line and
- * searched again after it, where the line the G6b measured stopped the loop. The count does reopen
- * at an act of work; that is what the harness does, not something the closing has to promise.
+ * And no word about time. "for now" was tried — the count does reopen at an act of work, so the line
+ * should not promise more than it means — and it made the model search again. The measurements that
+ * settled this are in `docs/CHANGELOG.md` and `bench/results/1.1.1/`.
  */
 /** every call after the closing, until the next act of work */
 const NO_MORE = "no more searches in this request: answer from what you have, or say you don't know.";
-/** 1.1.1 (A18b): the last line of a closing that found notes */
+/** the last line of a closing that found notes */
 const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
 export class Recall {
@@ -75,7 +69,7 @@ export class Recall {
   }
 
   /**
-   * the answer of `framepi_recall`. The model has a budget of `C.recallBudget` searches (1.1.1, A18) between two acts
+   * the answer of `framepi_recall`. The model has a budget of `C.recallBudget` searches between two acts
    * of work, and the call after the budget does not search: it closes, handing over the notes this streak's searches
    * put on the screen, most often first. An act of work is a user message or a call that changes the workspace; the
    * extension owns that count and resets it (`recalls`, `found` and `closed` are its state, copied in by applyRun).
@@ -85,7 +79,7 @@ export class Recall {
    * right, while the same model with no tool answered 86 of those same 120 (72%) — the tool was removing the obligation
    * to answer. Of the searches made inside those questions, 44% brought nothing new (29% notes already on the screen,
    * 15% empty) against 24% in the others, and in 70% the answer was already visible. A tenth "one more" is not weighing
-   * new evidence; it is delaying. The A9 told it the door was the same; this one shuts the door and hands over what is
+   * new evidence; it is delaying. An earlier text told it the door was the same; this one shuts the doords over what is
    * behind it.
    */
   recall(q = "", when = "", asOf = "", asCtx = ""): string {
@@ -103,7 +97,7 @@ export class Recall {
   }
 
   /**
-   * 1.1.1 (A18): the budget is spent. The first call after it answers with what the searches found — up to
+   * The budget is spent. The first call after it answers with what the searches found — up to
    * `C.searchLimit` notes, the ones that came back most first, the newest of the ties first — and every call after
    * that answers with one line. An empty `found` says so plainly, because "I looked and found nothing" is the answer
    * the abstention questions are asking for.
@@ -187,7 +181,7 @@ export class Recall {
     const tq = tokens(q.replace(/#[0-9]*/g, " "));
     if (tq.length > 0) {
       // one queue per kind, interleaved: the kind that piles up hides no other (§5.8)
-      // facts and experiences are asked with the memory's affixes too (B3, §3.4): `migrations` finds
+      // facts and experiences are asked with the memory's affixes too (§3.4): `migrations` finds
       // the fact that says `migrated`. Rules are not: their triggers keep their words whole.
       const queues = (["fact", "rule", "experience"] as const).map((kind) =>
         this.index.byKind(kind === "rule" ? tq : this.index.expandFacts(tq), kind, C.searchLimit).map((r) => r.id));
@@ -432,7 +426,7 @@ export class Recall {
       };
       const queue: [string, number, number, string, string][] = [];
       for (const kind of ["fact", "experience"] as const) {
-        // the same affixes as the search above (B3, §3.4): what is around a question is found by the
+        // the same affixes as the search above (§3.4): what is around a question is found by the
         // same words that find the question itself
         for (const [pos, r] of this.index.byKind(this.index.expandFacts(query), kind, C.candidates).entries()) queue.push([kind, pos, r.id, r.hash, r.text]);
       }

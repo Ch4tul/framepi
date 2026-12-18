@@ -134,7 +134,7 @@ test("what a rule scored since its content version (§4.4)", () => {
   for (const [id, v] of Object.entries(g.trustedPath as Record<string, boolean>)) assert.equal(l.trustedPath(Number(id)), v, `trusted path #${id}`);
 });
 
-// §3.4, B3: the same affixes, asked of the index instead of only of the rules' triggers.
+// §3.4: the same affixes, asked of the index instead of only of the rules' triggers.
 test("the affixes the memory learned reach the facts, and lose nothing", () => {
   const { l: lf, i: ix2 } = memory();
   const kn2 = new Affixes(lf).get();

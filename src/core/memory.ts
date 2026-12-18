@@ -76,7 +76,7 @@ export class Memory {
             break;
           }
           if (l.saved >= C.perRun) {
-            // A7: the same shape as the per-call message, because a number without the list leaves
+            // the same shape as the per-call message, because a number without the list leaves
             // the model believing everything was saved. What is named here can be sent next turn.
             out.push(`limit per run (${C.perRun}), not saved: ${frames.slice(k).map((x) => View.sanitize(x).slice(0, 60)).join(" · ")}`);
             break;
