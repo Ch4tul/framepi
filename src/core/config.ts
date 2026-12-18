@@ -49,7 +49,7 @@ export const C = {
   /** searches allowed between two acts of work — a user message, or a tool that changes the
    * workspace. Measured here, not inherited. A budget that never ends is how a model finishes a
    * long request by running out of calls instead of by answering; the numbers that set this number
-   * are in `docs/CHANGELOG.md` and `bench/results/1.1.1/`. */
+   * are in `CHANGELOG.md` and `bench/results/1.1.1/`. */
   recallBudget: 10,
   /** the words the block searches by, and the words a query keeps. */
   focusTerms: 30,

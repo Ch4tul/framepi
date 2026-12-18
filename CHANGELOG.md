@@ -23,14 +23,16 @@ that measures them is named, so they can be checked rather than believed.
   questions brought nothing new, and in 70% the answer was already on the screen. The A9
   (`nothing (same search as before)`) leaves with it: an invitation to try once more where this one ends the
   asking. Measured by the G6 (`r111a`, two rounds per side against the base, with and without the questions
-  stopped at the cap); the criterion is the capped questions falling by half, the placar without them not
-  falling more than a point, and the mean of two rounds not below the base. The words themselves were put
-  through the same machine again (phase V): the 144 questions where the closing fires, replayed on a memory
-  that already holds the day, against the pair the G6b measured twice — and a text that said `no more
-  searches **for now**` failed in both worlds (cortadas 19 and 25 against 7/5 and 8/5; acertos 48,6 and
-  52,2 against bands of 58,1–63,5 and 62,7–70,1), while the words above pass in both. The ladder of the
-  three texts is in `bench/runner/v-ladder.py`, and its output in `bench/results/1.1.1/v-vereditos-1.1.1.md`. `npm test` 128,
-  smoke 25.
+  stopped at the cap); the criterion is the capped questions falling by half, the score without them not
+  falling more than a point, and the mean of two rounds not below the base. The words themselves went
+  through the same machine a second time: the 144 questions where the closing fires, replayed on a
+  memory that already holds the day, against the pair the earlier round had measured twice. A text
+  saying `no more searches **for now**` failed in both worlds — 19 of the questions cut off at the
+  cap where the words above leave 5 to 7, and 48,6% answered where the references score 58,1–63,5%;
+  on the Japanese subset, 25 cut where the words leave 5 to 8, and 52,2% answered where the
+  references score 62,7–70,1%. The words above pass both. The ladder of the three texts is in
+  `bench/runner/v-ladder.py`, the verdicts in `bench/results/1.1.1/v-vereditos-1.1.1.md`. Suite: 134
+  tests (`npm test`), smoke 25 (`bench/runner/smoke.py`).
 
 - **Japanese rules come back when the verb is conjugated.** A trigger word like 書く now finds 書いた in a request:
   a kanji stem followed by a kana the memory has seen alternate with the word's own after other kanji (く/い, る/た,

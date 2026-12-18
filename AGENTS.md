@@ -155,18 +155,28 @@ SQLite 3.54.1. The four that changed code:
 ## What it costs, and where that number comes from
 
 Measured with pi's own estimator (`estimateTokens`, chars ÷ 4) — the same number compaction
-decides against. The probe that printed this lived in `tools/context-probe.ts`; re-measuring is a
-dozen lines: stand up the extension on a fake host, render the section it adds, divide by 4. The
-gold prints the same two numbers from the recorded requests (`bench/runner/block-cost.py`).
-Measured again on 2026-12-02 with this tree:
+decides against. Every row here is a command, run on this tree on 2026-12-08; a number that no
+command prints is not written here:
 
 | | |
 |---|---|
-| the protocol | 407 tok, sent on every request, once per session |
-| the two tools | 473 tok, the price of offering them at all |
-| fixed per request | **880 tok** before any memory |
-| a block that says something | 74 tok on average, 132 at its worst, 6 of 8 requests |
-| a 13-turn session | 12 232 tok |
+| the protocol | **407 tok** — `docs/protocol-1.04.txt` is 1 628 characters (`wc -c`), sent on every request, once per session |
+| the two tools | **349 tok**, the price of offering them at all |
+| fixed per request | **756 tok** before any memory |
+| the block a request gets | **median 839 characters (≈210 tok)**, worst 3 251, 0% at the 5 200 ceiling — `python3 bench/runner/block-cost.py`, over the 22 recorded rounds in `golden/` |
+
+The two token figures come from the strings themselves:
+
+```sh
+node --experimental-strip-types -e '
+import("./src/pi/protocol.ts").then(m =>
+  console.log(m.PROTOCOL.length / 4,
+              (m.RECALL_DESCRIPTION.length + m.REMEMBER_DESCRIPTION.length) / 4))
+'   # 407 348.75
+```
+
+The gold prints the same block numbers from the recorded requests; `tools/context-probe.ts`, which
+once printed the fixed half, is gone — the command above is the dozen lines it was.
 
 That is what is *sent*, not what is re-evaluated: a stable prefix is cached, and §9.2 measured
 10 729 → 62 re-evaluated tokens in a 13-turn session with a template that renders past turns as
@@ -182,7 +192,7 @@ is one constant section and why the fixed cost is re-measured when anything in t
 - `pi install ./framepi` and `pi install git:github.com/Ch4tul/framepi` were measured
   2026-11-27: each loaded the extension, a real request wrote a frame, and a later session
   remembered it. `pi -e ./file.ts` is how the probes load it (`docs/PI-API-CHECK.md`).
-  git delivers the whole repository (the reference included); npm delivers the 21 files.
+  git delivers the whole repository (the reference included); npm delivers the 22 files that `files` in `package.json` lists (`npm pack --dry-run` prints the count).
 - `engines.node` is `>=22.19.0`: `node:sqlite` exists without a flag only from 22.13, and the
   agent itself asks for 22.19. A lower floor is a lie that surfaces as a missing module.
 

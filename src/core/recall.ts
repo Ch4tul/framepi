@@ -48,7 +48,7 @@ const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
  *
  * And no word about time. "for now" was tried — the count does reopen at an act of work, so the line
  * should not promise more than it means — and it made the model search again. The measurements that
- * settled this are in `docs/CHANGELOG.md` and `bench/results/1.1.1/`.
+ * settled this are in `CHANGELOG.md` and `bench/results/1.1.1/`.
  */
 /** every call after the closing, until the next act of work */
 const NO_MORE = "no more searches in this request: answer from what you have, or say you don't know.";
