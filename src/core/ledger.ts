@@ -14,7 +14,7 @@ export const DAY = 86_400_000;
 export const VERSION = 2; // the on-disk format: 2 adds the contexts table; a 1 file is migrated on open
 
 /** §3.5 — append-only: triggers forbid UPDATE and DELETE. */
-export const LOG_SCHEMA = `
+const LOG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS log(pos INTEGER PRIMARY KEY, ms INTEGER NOT NULL, op INTEGER NOT NULL CHECK (op IN (0,1,2)), id INTEGER NOT NULL CHECK (id > 0),
   hash TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '', external INTEGER NOT NULL DEFAULT 0, session TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS log_id ON log(id, pos);
@@ -24,12 +24,12 @@ CREATE TRIGGER IF NOT EXISTS log_no_delete BEFORE DELETE ON log BEGIN SELECT RAI
 `;
 
 /** §3.6 — contexts as microtheories. Policy, not memory: no tool of the AI writes it. */
-export const CONTEXT_SCHEMA = `
+const CONTEXT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS contexts(name TEXT PRIMARY KEY, label TEXT NOT NULL DEFAULT '', sees TEXT NOT NULL DEFAULT 'g', writes TEXT NOT NULL DEFAULT 'g', reads TEXT NOT NULL DEFAULT '');
 `;
 
 /** §3.5 — all of it rebuildable from the log. */
-export const DERIVED_SCHEMA = `
+const DERIVED_SCHEMA = `
 CREATE TABLE current(id INTEGER PRIMARY KEY, since INTEGER NOT NULL, hash TEXT NOT NULL, rel TEXT NOT NULL, scope TEXT NOT NULL,
   parent INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '', starts TEXT, ends TEXT, trigger TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX current_hash ON current(hash);
@@ -49,7 +49,7 @@ export class Unavailable extends Error {}
 export type Step = { op: 0 | 1 | 2; target: number; scope: string; external: number; text: string };
 
 /** the statements are split where the reference splits them: a `;` followed by a newline */
-export function splitStatements(sql: string): string[] {
+function splitStatements(sql: string): string[] {
   return sql.split(";\n").filter((s) => s.trim().length > 0);
 }
 
@@ -319,8 +319,14 @@ export class Ledger {
     return this.db.prepare(`SELECT 1 AS one FROM current WHERE id=? AND parent<>0 AND kind='experience'`).get(i) !== undefined;
   }
 
+  /** the id at the top of i's tree: a frame is its own root when nothing is above it. The
+   * rule the whole memory reads as "the tree of #n" — said in thirteen places before. */
+  rootOf(i: number): number {
+    return this.path(i).at(-1) as number;
+  }
+
   rootKind(i: number): string | null {
-    const root = this.path(i).at(-1) as number;
+    const root = this.rootOf(i);
     return (this.q1("SELECT kind FROM current WHERE id=?", root) as string | null) ?? null;
   }
 
@@ -436,7 +442,7 @@ export class Ledger {
     if (!this.active(i)) return `#${i} is not active here`;
     // a tree lives in one context (§3.6): it goes whole or not at all. Moving a branch on its
     // own leaves the parent behind and one tree answers to two contexts.
-    const root = this.path(i).at(-1) as number;
+    const root = this.rootOf(i);
     if (root !== i) return `#${i} hangs under #${root}: move #${root}, the tree goes whole`;
     this.db.exec("BEGIN IMMEDIATE");
     try {

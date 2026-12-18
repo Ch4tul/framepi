@@ -5,7 +5,7 @@ import type { TrailEntry } from "../core/trail.ts";
 
 /** what framepi's tools leave in a result's `details` (§2.1), and what error memory adds (§7.3).
  * Flat keys: another tool's details carry no `hashes`, so nothing is read by accident. */
-export type FramepiDetails = { hashes?: string[]; wrote?: string[]; origin?: string };
+type FramepiDetails = { hashes?: string[]; wrote?: string[]; origin?: string };
 
 export function framepiOf(details: unknown): FramepiDetails {
   if (typeof details !== "object" || details === null) return {};

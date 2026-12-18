@@ -1,7 +1,7 @@
 // RECALL — what the tool answers (§5.8) and what comes back unasked (§5.7, §6.5).
 // Ported from reference/ref104.py (recall / previous / _by_example / _by_period / _as_of / evoke / moment).
 import { C } from "./config.ts";
-import { endsOf, norm, tokens, wordsOf } from "./language.ts";
+import { norm, requestWords, tokens, wordsOf } from "./language.ts";
 import { FrameError, contentOf, frameOf } from "./frames.ts";
 import type { Value } from "./frames.ts";
 import { exampleRoles, frameTokens, parseWhen, parentId, roles, valueFits, valueTokens, vtext, withoutParent } from "./terms.ts";
@@ -15,7 +15,7 @@ import type { Ledger } from "./ledger.ts";
 const EXAMPLE = /^\s*([\p{L}_][\p{L}\p{N}_]*|_)\s*\(([^()]*=[^()]*)\)\s*$/us;
 
 /** Python's `fromisoformat` for the shapes a date takes here; naive means UTC, as in the reference. */
-export function parseIso(sIn: string): number | null {
+function parseIso(sIn: string): number | null {
   const t = sIn.trim().replace("Z", "+00:00");
   const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(t);
   if (!m) return null;
@@ -50,9 +50,9 @@ const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
  * at an act of work; that is what the harness does, not something the closing has to promise.
  */
 /** every call after the closing, until the next act of work */
-export const NO_MORE = "no more searches in this request: answer from what you have, or say you don't know.";
+const NO_MORE = "no more searches in this request: answer from what you have, or say you don't know.";
 /** 1.1.1 (A18b): the last line of a closing that found notes */
-export const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
+const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
 export class Recall {
   readonly ledger: Ledger;
@@ -191,11 +191,11 @@ export class Recall {
         const rest = found.filter((x) => !printed.includes(x));
         out.push(...this.view.render(rest.filter((x) => !l.isResult(x)), rest.filter((x) => l.isResult(x)), rest));
         printed.push(...l.printed);
-        const came = new Set(this.gate.user !== "" ? this.index.matchTriggers(tokens(endsOf(this.gate.user)), this.gate.user) : []);
+        const came = new Set(this.gate.user !== "" ? this.index.matchTriggers(requestWords(this.gate.user), this.gate.user) : []);
         heal = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "rule" && !came.has(x) && l.trustedPath(x) && !this.gate.refused([x])) ?? 0;
         if (!heal && this.gate.user !== "") {
           // the request called a fact by another name, and the AI found it by its own name
-          const ut = new Set(tokens(endsOf(this.gate.user)));
+          const ut = new Set(requestWords(this.gate.user));
           alias = found.find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "fact" && l.trustedPath(x) &&
             ![...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => ut.has(w)) &&
             [...valueTokens(frameOf(l.textOf(x) ?? ""))].some((w) => tq.includes(w))) ?? 0;
@@ -375,7 +375,7 @@ export class Recall {
     const l = this.ledger;
     const ctx = new Set(inContext);
     const F = tokens(focus, C.focusTokens);
-    const P = new Set(tokens(endsOf(request)));
+    const P = new Set(requestWords(request));
     if (F.length === 0) return ["", [], []];
     const sel = new Set<number>();
     const res = new Set<number>();
@@ -386,9 +386,9 @@ export class Recall {
     let unverified = 0;
     let more: [number, string][] = [];
     const matched = this.index.matchTriggers(F, request, true);
-    const strong = new Set(matched.filter(([, st]) => st).map(([i]) => l.path(i).at(-1) as number));
+    const strong = new Set(matched.filter(([, st]) => st).map(([i]) => l.rootOf(i)));
     for (const [i, st] of matched) {
-      const root = l.path(i).at(-1) as number;
+      const root = l.rootOf(i);
       if (!st && l.parent(i) !== 0 && strong.size > 0 && !strong.has(root)) continue; // a branch met on one condition opens its tree only alone
       if (!roots.includes(root) && roots.length >= rules) continue;
       const view = [i, ...this.view.below(i, C.viewChars, C.viewLevels, true)];
@@ -470,7 +470,7 @@ export class Recall {
     const see: string[] = [];
     if (request !== "" && facts > 0 && more.length > 0) see.push(more.map(([k, r]) => `${k} more ${r}(…)`).join(", "));
     if (request !== "" && facts > 0) {
-      const near = this.index.nearTriggers(request, [...roots, ...matched.map(([i]) => l.path(i).at(-1) as number)]).slice(0, C.near);
+      const near = this.index.nearTriggers(request, [...roots, ...matched.map(([i]) => l.rootOf(i))]).slice(0, C.near);
       if (near.length > 0) see.push(`${near.map((x) => `#${x}`).join(", ")}${near.length === 1 ? " almost matches" : " almost match"} this request`);
       if (unverified > 0) see.push(`${unverified} ⚠ matched`);
     }
@@ -504,13 +504,13 @@ export class Recall {
   /** §7.3, §6.6: in error memory, rules in use = what the trigger chose + the roots of the trees shown that are not facts. */
   rulesOnError(inUse: number[], printed: number[]): number[] {
     const l = this.ledger;
-    return [...new Set([...inUse, ...printed.map((x) => l.path(x).at(-1) as number).filter((r) => (l.q1("SELECT kind FROM current WHERE id=?", r) as string | null) !== "fact")])];
+    return [...new Set([...inUse, ...printed.map((x) => l.rootOf(x)).filter((r) => (l.q1("SELECT kind FROM current WHERE id=?", r) as string | null) !== "fact")])];
   }
 
   /** §6.6: a result saved with parent=#x takes the ids of the same tree out of rules in use. */
   dropInUse(inUse: number[], parent: number): number[] {
-    const root = this.ledger.path(parent).at(-1) as number;
-    return inUse.filter((x) => this.ledger.path(x).at(-1) as number !== root);
+    const root = this.ledger.rootOf(parent);
+    return inUse.filter((x) => this.ledger.rootOf(x) !== root);
   }
 }
 

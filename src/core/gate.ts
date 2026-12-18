@@ -81,11 +81,11 @@ export class Gate {
 const WC = "\\p{L}\\p{N}_";
 
 export const LOCAL_TOOLS = ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"];
-export const NET_CMD = new Set(["curl", "wget", "http", "https", "httpie", "xh", "aria2c", "lynx", "w3m", "links", "elinks",
+const NET_CMD = new Set(["curl", "wget", "http", "https", "httpie", "xh", "aria2c", "lynx", "w3m", "links", "elinks",
   "nc", "ncat", "netcat", "telnet", "ssh", "scp", "sftp", "ftp"]);
-export const TEXT_CMD = new Set(["echo", "printf"]);
-export const HTTP_CMD = new Set(["curl", "wget", "http", "https", "httpie", "xh"]);
-export const PREFIX = new Set(["sudo", "env", "timeout", "nohup", "time", "nice", "exec", "command", "xargs", "stdbuf",
+const TEXT_CMD = new Set(["echo", "printf"]);
+const HTTP_CMD = new Set(["curl", "wget", "http", "https", "httpie", "xh"]);
+const PREFIX = new Set(["sudo", "env", "timeout", "nohup", "time", "nice", "exec", "command", "xargs", "stdbuf",
   "doas", "torsocks", "proxychains", "proxychains4"]);
 
 const LOOPBACK = new RegExp(`(?:https?://)?(?<![${WC}.\\-])(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])(?![${WC}\\-]|\\.[${WC}])(?::\\d+)?(?:/\\S*)?`, "iu");

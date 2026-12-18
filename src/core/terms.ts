@@ -8,7 +8,7 @@ import type { Arg, Value } from "./frames.ts";
 import { FrameError } from "./frames.ts";
 
 /** §8: a value with more words than this reads as a sentence, not a value. */
-export const SENTENCE_WORDS = C.sentenceWords;
+const SENTENCE_WORDS = C.sentenceWords;
 
 const RE_REF_FULL = /^#[1-9][0-9]*$/u;
 
@@ -111,7 +111,7 @@ export const hasTrigger = (fr: Value): boolean => roles(fr).has("trigger");
 
 /** an alternative is a list of words; a condition is met when any of its alternatives is; §5.2 */
 export type Alt = string[];
-export type Condition = Alt[];
+type Condition = Alt[];
 export type Conditions = Condition[];
 
 const wordsOfValue = (v: Value): string[] => tokens(vtext(v), 200, v[0] === "atom", true);

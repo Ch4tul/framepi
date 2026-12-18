@@ -2,7 +2,7 @@
 // Ported from reference/ref104.py. The order of the reference is the order of the answer: the same
 // points must come out the same in every run, so the sort is total and does not depend on time.
 import { C } from "./config.ts";
-import { endsOf, norm, tokens, unspaced } from "./language.ts";
+import { norm, requestWords, unspaced } from "./language.ts";
 import { canon, frameOf, type Value } from "./frames.ts";
 import { conditionWords, decodeConditions, diff, frameTokens, hasTrigger, isDoubling, kindOf, leafTokens, leaves, outcomeOf, parentId, pathName, roles, triggerWords, valueTokens, type Alt } from "./terms.ts";
 import { Affixes, overlap, wordHits, type Known } from "./learn.ts";
@@ -10,19 +10,19 @@ import type { Conditions } from "./terms.ts";
 import type { Ledger } from "./ledger.ts";
 
 /** rules that match a situation: [(id, strong)] — strong = two or more conditions met. */
-export type Hit = [id: number, strong: boolean];
+type Hit = [id: number, strong: boolean];
 /** what a new frame duplicates: (the frame, what differs there, other duplicates). */
-export type Similar = [id: number, path: string | null, dups: number[]] | null;
+type Similar = [id: number, path: string | null, dups: number[]] | null;
 /** a family of experiences and the rule that covers them. */
-export type Pattern = [family: number[], covers: number] | null;
+type Pattern = [family: number[], covers: number] | null;
 /** what to look at when a rule's failures doubled. */
-export type Review = [ok: number, fail: number, shown: number[]] | null;
+type Review = [ok: number, fail: number, shown: number[]] | null;
 
 /** Python compares a tuple element by element: numbers (and bools) by value, words by spelling. */
 export type Cell = string | number | boolean;
 
 /** one column, ordered the way SQLite orders it: numbers as numbers, everything else as text. */
-export const cmpCell = (x: Cell, y: Cell): number => {
+const cmpCell = (x: Cell, y: Cell): number => {
   if (typeof x === "number" || typeof x === "boolean") {
     const nx = Number(x);
     const ny = Number(y);
@@ -158,7 +158,7 @@ export class Index {
     const kn = known ?? (isKnown(strengthOrKnown) ? strengthOrKnown : this.affixes.get());
     const I = (g: string): number => Math.log(1 + rules.length / ((doc.get(g) ?? 0) + 0.5));
     const hit = wordHits(doc.keys(), focusTokens, kn);
-    const rq = tokens(endsOf(request));
+    const rq = requestWords(request);
     const scopes = this.ledger.scopes();
     const cands: (number | boolean)[][] = [];
     for (const [i, Cs, sc] of rules) {
@@ -187,12 +187,12 @@ export class Index {
    * of its words in the request ("bring back" / "roll back").
    */
   nearTriggers(request: string, skipRoots: number[] = [], known?: Known): number[] {
-    const rq = tokens(endsOf(request));
+    const rq = requestWords(request);
     const kn = known ?? this.affixes.get();
     const out: number[] = [];
     if (rq.length === 0) return out;
     for (const [i, Cs, sc] of this.ledger.rules()) {
-      const root = this.ledger.path(i).at(-1) as number;
+      const root = this.ledger.rootOf(i);
       if (Cs.length < 2 || !this.ledger.scopes().includes(sc) || skipRoots.includes(root)) continue;
       const hit = wordHits(conditionWords(Cs), rq, kn);
       const full = Cs.filter((c) => c.some((a) => a.every((x) => hit.has(x))));

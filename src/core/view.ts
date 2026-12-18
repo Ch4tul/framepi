@@ -101,7 +101,7 @@ export class View {
     for (const x of [...sel]) for (const p of l.path(x)) sel.add(p);
     const roots: number[] = [];
     for (const x of [...order, ...[...sel].sort((a, b) => a - b)]) {
-      const r = l.path(x).at(-1) as number;
+      const r = l.rootOf(x);
       if (!roots.includes(r)) roots.push(r);
     }
     const lines: string[] = [];

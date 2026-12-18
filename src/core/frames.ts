@@ -6,8 +6,8 @@ import { C } from "./config.ts";
 import { norm } from "./language.ts";
 
 /** §8 constants this file uses, read from the config table: one file to change them, not three. */
-export const NESTING = C.nesting;
-export const FRAME_CHARS = C.frameChars;
+const NESTING = C.nesting;
+const FRAME_CHARS = C.frameChars;
 
 /** ('frame', name, [(role|None, value, (start, end))]) | ('list', [values]) | ('str', text) | ('atom', text) */
 export type Arg = [role: string | null, value: Value, span: [number, number]];
@@ -36,7 +36,7 @@ export const pyStrip = (s: string): string => s.replace(RE_WS_EDGE, "");
 /** Python's `x.split()`: the words, with nothing empty between them. */
 export const pySplit = (s: string): string[] => pyStrip(s).split(RE_WS_RUN).filter((w) => w.length > 0);
 /** Python's `' '.join(x.split())`: drop leading/trailing, collapse every run to one space. */
-export const pyJoinSplit = (s: string): string => pyStrip(s).replace(RE_WS_RUN, " ");
+const pyJoinSplit = (s: string): string => pyStrip(s).replace(RE_WS_RUN, " ");
 
 const BLANK = " \t\n";
 const ATOM_FORBIDDEN = new Set([",", "(", ")", "[", "]", "=", '"']);
@@ -53,7 +53,7 @@ const isLetterMarkNumber = (c: string): boolean => /[\p{L}\p{M}\p{N}]/u.test(c);
  * or i when there is none. The text is a code-point array, so an index here means the same
  * thing it means in the reference (JS indexes UTF-16 units; that would cut a name at an emoji).
  */
-export function nameEnd(t: readonly string[], i: number): number {
+function nameEnd(t: readonly string[], i: number): number {
   if (i >= t.length || !(t[i] === "_" || isLetter(t[i]))) return i;
   let j = i + 1;
   while (j < t.length && ("_-.".includes(t[j]) || isLetterMarkNumber(t[j]))) j++;
@@ -213,7 +213,7 @@ export function cleanItem(text: string): string {
   return t;
 }
 
-export type Item = { target: number; body: string; frame: Value };
+type Item = { target: number; body: string; frame: Value };
 
 /**
  * One item of `frames` -> edit target (or 0), frame text, frame. The reason that fails is exact,

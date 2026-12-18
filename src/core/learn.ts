@@ -12,14 +12,14 @@ export type Known = [E: Map<string, number>, eb: number, B: Map<string, number>,
 export const COLD: Known = [new Map(), 2, new Map(), new Map(), new Map()];
 
 /** hiragana: the kana Japanese conjugates in */
-export const hira = (c: string): boolean => c >= "\u3041" && c <= "\u309f";
+const hira = (c: string): boolean => c >= "\u3041" && c <= "\u309f";
 
 /**
  * Japanese conjugates in the kana after a kanji stem (書く/書いた, 見る/見た, 飲む/飲んだ). The memory's pairs of letters
  * already hold a kanji with the kana that came after it; two kana seen after the same kanji, after `kanaPairs` kanji
  * or more, are a conjugation; after one, chance (生き/生ま). Counted by kanji, as endings are by stem.
  */
-export function learnKana(words: string[]): Map<string, number> {
+function learnKana(words: string[]): Map<string, number> {
   const after = new Map<string, Set<string>>();
   for (const w of words) {
     const u = units(w);
@@ -84,7 +84,7 @@ export function sameWord(a: string, b: string, known: Known = COLD): boolean {
  * that conjugates from the word's own: the same one, a pair the memory learned (learnKana), or any when the
  * stem has two kanji or more, too specific to be another word. No list of the language.
  */
-export function kanaHit(g: string, P: Set<string>, after: Map<string, Set<string>>, J: Map<string, number>): boolean {
+function kanaHit(g: string, P: Set<string>, after: Map<string, Set<string>>, J: Map<string, number>): boolean {
   const u = units(g);
   const segs: string[][] = [[]];
   for (let i = 0; i < u.length; i++) {

@@ -3,7 +3,7 @@
 // The reply is not a status line: it says what happened, what is already there, what the shape of
 // what is repeated is, and what a result scored — each with the gesture that fixes it.
 import { C } from "./config.ts";
-import { endsOf, tokens } from "./language.ts";
+import { requestWords } from "./language.ts";
 import { FrameError, contentOf, frameOf, hashOf, parseItem } from "./frames.ts";
 import type { Value } from "./frames.ts";
 import { citations, hasTrigger, isRef, outcomeOf, parentId, references, roles, sentenceLike, triggerConditions, vtext, whenWords, withParent, withoutParent } from "./terms.ts";
@@ -257,8 +257,8 @@ export class Memory {
       const r = l.path(par).find((x) => (l.q1("SELECT kind FROM current WHERE id=?", x) as string | null) === "rule") ?? 0;
       if (r && this.gate.user !== "" && !l.healed.has(r) && l.trustedPath(r) && !this.gate.refused([r]) &&
           (l.q1("SELECT scope FROM current WHERE id=?", r) as string | null) !== null && l.writable().has(l.q1("SELECT scope FROM current WHERE id=?", r) as string)) {
-        const came = new Set(this.index.matchTriggers(tokens(endsOf(this.gate.user)), this.gate.user).map((x) => l.path(Number(x)).at(-1) as number));
-        if (!came.has(l.path(r).at(-1) as number)) {
+        const came = new Set(this.index.matchTriggers(requestWords(this.gate.user), this.gate.user).map((x) => l.path(Number(x)).at(-1) as number));
+        if (!came.has(l.rootOf(r))) {
           out.push(HEAL(r));
           l.healed.add(r);
         }

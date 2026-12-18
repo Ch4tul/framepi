@@ -9,7 +9,7 @@
 /** §8 constants used by this file. */
 import { C } from "./config.ts";
 
-export const END_CHARS = C.endChars;
+const END_CHARS = C.endChars;
 
 const RE_MARK = /\p{M}/u;
 const RE_LETTER = /\p{L}/u;
@@ -75,7 +75,7 @@ export function pairs(w: string): string[] {
   return out;
 }
 
-export type Piece = [word: string, units: number, unspaced: boolean];
+type Piece = [word: string, units: number, unspaced: boolean];
 
 /**
  * normalized text -> words: runs of letters, marks and digits; a run changes when the script
@@ -136,6 +136,13 @@ export function endsOf(t: string, n: number = END_CHARS): string {
 }
 
 /** the tokens of s: words_of without repeats, at most `limit` (§3.3). */
+/** The words a request is searched by: the endings of its words, which is the shape a trigger
+ * is written in. Said in place eight times across four modules; one name is what keeps the
+ * eight from drifting into eight different searches. */
+export function requestWords(s: string, limit = 200): string[] {
+  return tokens(endsOf(s), limit);
+}
+
 export function tokens(s: string, limit = 200, short = true, whole = false): string[] {
   return [...new Set(wordsOf(s, short, whole))].slice(0, limit);
 }

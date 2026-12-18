@@ -64,7 +64,7 @@ const newRun = (): RunState => ({
 });
 
 /** §7.8: configuration, and nothing else. */
-export type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
+type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
 const DEFAULTS: Config = { localTools: ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"], checks: true, errorMemory: true };
 
 /**
@@ -74,7 +74,7 @@ const DEFAULTS: Config = { localTools: ["read", "write", "edit", "grep", "find",
  * parsed falls back to the defaults and says why, because silence reads as a config that was
  * ignored rather than a config that was broken.
  */
-export function readConfigFile(dir = agentDir()): [Config, string] {
+function readConfigFile(dir = agentDir()): [Config, string] {
   const path = join(dir, "framepi", "config.json");
   let raw: string;
   try {
@@ -89,7 +89,7 @@ export function readConfigFile(dir = agentDir()): [Config, string] {
   }
 }
 
-export function readConfig(json?: unknown): Config {
+function readConfig(json?: unknown): Config {
   if (typeof json !== "object" || json === null) return { ...DEFAULTS };
   const o = json as Record<string, unknown>;
   const list = Array.isArray(o.localTools) && o.localTools.every((x) => typeof x === "string") ? (o.localTools as string[]) : DEFAULTS.localTools;

@@ -2,7 +2,7 @@
 // Ported from reference/ref104.py (in_ctx / request_focus / error_focus / derive / missed_by_request /
 // learning_checks / check_text / contexts_line). `_old_*` stayed dead in the reference and stays out here.
 import { CHECKPOINT_MESSAGE, C, CPI, RECALL_MESSAGE } from "./config.ts";
-import { endsOf, tokens } from "./language.ts";
+import { endsOf, requestWords, tokens } from "./language.ts";
 import { isExternal } from "./gate.ts";
 import type { Memory } from "./memory.ts";
 
@@ -43,7 +43,7 @@ export const inCtx = (trail: TrailEntry[], ctx: string | null): TrailEntry[] =>
 
 /** §7.2: the request's own words, then the newest messages of the trail, capped at focusTokens. */
 export function requestFocus(userMsg: string, trail: TrailEntry[], ctx: string | null = null): string {
-  const out = tokens(endsOf(userMsg), C.focusTokens);
+  const out = requestWords(userMsg, C.focusTokens);
   const last = inCtx(trail, ctx).filter((e) => ["user", "assistant", "tool_result"].includes(e.type)).slice(-CPI.focusMessages);
   for (const e of [...last].reverse()) {
     for (const x of tokens(e.type === "tool_result" ? endsOf(e.text ?? "") : e.text ?? "", C.focusTokens)) {
@@ -94,10 +94,10 @@ export function derive(trail: TrailEntry[], ctx: string | null = null): [Set<str
 export function missedByRequest(mem: Memory, done: string): number[] {
   const l = mem.ledger;
   if (done === "" || mem.gate.user === "") return [];
-  const came = new Set(mem.index.matchTriggers(tokens(endsOf(mem.gate.user)), mem.gate.user).map((x) => l.path(x).at(-1) as number));
+  const came = new Set(mem.index.matchTriggers(requestWords(mem.gate.user), mem.gate.user).map((x) => l.rootOf(x)));
   return mem.index
     .matchTriggers(tokens(done))
-    .filter((x) => !came.has(l.path(x).at(-1) as number) && l.trustedPath(x) && !mem.gate.refused([x]) &&
+    .filter((x) => !came.has(l.rootOf(x)) && l.trustedPath(x) && !mem.gate.refused([x]) &&
       l.writable().has(l.currentScope(x) as string))
     .slice(0, 2);
 }
