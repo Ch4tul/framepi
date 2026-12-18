@@ -171,8 +171,9 @@ npm run bench:selftest   # framebench checks its own scorer and its worlds (pyth
 npm run bench:smoke      # the bench's plumbing: a scripted model lives a whole world in Pi
 ```
 
-The Python reference in `reference/` is the source of truth for behaviour; the tests compare
-the port against its outputs.
+The TypeScript is the reference for behaviour. The fixtures in `test/fixtures/` are frozen data
+from the 1.04 reference — the Python that produced them is in the `reference-1.04` tag, kept as
+history, and nothing in this repository regenerates them.
 
 ## License
 

@@ -1,7 +1,7 @@
 # Working on framepi
 
-A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
-(`reference/ref104.py`) and is tested against that reference's outputs.
+A Pi extension in TypeScript, run from source by Pi. It began as a port of a Python reference;
+the port is now the reference, and the Python lives in the `reference-1.04` tag.
 
 ## Rules
 
@@ -14,8 +14,9 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
    protocol change is a new spec version, not a fix.
 3. **The log is append-only.** SQL triggers forbid UPDATE and DELETE. The derived tables are
    written only through `indexFrame`/`unindex`; `check()` must stay empty.
-4. **Expected outputs come from the oracle** (`tools/oracle.py`), never typed by hand.
-   Fixtures carry their input next to their output.
+4. **The fixtures are frozen data from 1.04.** Nothing regenerates them and no command in this
+   repository writes one. A new case is written here, next to the input it answers, and reviewed
+   against the Python in the `reference-1.04` tag when the question is what 1.04 did.
 5. **The model never gets a tool that changes policy.** Contexts and moves are `/framepi`
    commands only.
 6. **One change per commit.** `npm test` and `npx tsc --noEmit` green on each; plain
@@ -36,8 +37,7 @@ A Pi extension in TypeScript, run from source by Pi. It ports a Python reference
 - `test/`: `node:test`; the fixtures in `test/fixtures/` are frozen data from the 1.04 reference.
 - `tools/`: `golden.ts` (the gold: recorded rounds replayed with a fake host, no model —
   `docs/golden.md`), `coverage-report.py` (V8 coverage mapped back to the `.ts`), `cli.ts` (the
-  memory from the command line), `oracle.py` and `difffuzz-sweep.ts` (the 1.04 reference, kept to
-  read: not a generator to run). None of it ships: `npm pack --dry-run` lists no `tools/`.
+  memory from the command line). None of it ships: `npm pack --dry-run` lists no `tools/`.
 - `bench/`: framebench, the one memory test (`framebench/` the generator, the scorer and the
   report; `runner/` lives a world in Pi and stands BM25 and the raw log beside it; `workspace/` the
   files a world's project has). Not shipped, and its code is not edited to make a version pass.
@@ -63,9 +63,6 @@ node --experimental-strip-types tools/golden.ts --out golden
 bash runs/r-golden.sh
 # what of src/ the gold and the suite together execute (docs/golden.md has the recipe)
 bash runs/r-cov.sh && python3 tools/coverage-report.py .coverage .coverage-test --built .build-cov
-# more differential fuzz than the suite commits (needs the reference):
-python3 tools/oracle.py difffuzz 1 121 /tmp/df
-node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
 ```
 
 ## Two fuzz, two jobs
@@ -75,8 +72,9 @@ node --experimental-strip-types tools/difffuzz-sweep.ts /tmp/df
   frame does not come back active, nothing returns from a scope the context cannot see.
   Guarantees can pass with the product wrong, which is why the other one exists.
 - `test/difffuzz.test.ts` — the same random script run on ref104 and replayed here, comparing
-  every reply, every block and every row of the database. Eight seeds are committed; sweep more
-  with the two commands above. **A seed that diverges becomes a committed seed, not a test that
+  every reply, every block and every row of the database. Eight seeds are committed. The sweep
+  that generated them ran the Python in the `reference-1.04` tag beside this code (`tools/difffuzz-sweep.ts`
+  there); a seed is added by hand when it finds something, not by running a generator. **A seed that diverges becomes a committed seed, not a test that
   goes quiet.**
 
 ## Measuring a change in behaviour
@@ -132,11 +130,10 @@ framebench (`bench/`) is the acceptance test for anything that changes what the 
 - Python's `s.split()` drops empty pieces; `split(/\s+/)` does not — and a global `/g` regex in
   `.test()` keeps `lastIndex` and lies. Use two regexes.
 - A `/` inside a regex alternative needs escaping.
-- V8's ICU is not the UCD the oracle ran on, so `test/language.test.ts` compares `isAlnum`
-  character by character: the list of characters JS calls alphanumeric and UCD 15 does not is a
-  result, not noise to fix. `tools/oracle.py` warns when the Python it ran on has a different
-  Unicode version from the one that wrote the fixture.
-- A text fixture carries its input. The oracle dumps `[input, output]` pairs because a
+- V8's ICU is not the UCD the Python reference ran on, so `test/language.test.ts` compares
+  `isAlnum` character by character: the list of characters JS calls alphanumeric and UCD 15 does
+  not is a result, not noise to fix.
+- A text fixture carries its input. The fixtures are `[input, output]` pairs because a
   `\u2028` once turned into a raw byte in the oracle's file and looked like a divergence of the
   port; a test that retypes an expected string can lie this way again.
 

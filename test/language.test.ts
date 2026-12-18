@@ -1,5 +1,6 @@
 // LANGUAGE against the reference's exact outputs (§3.3).
-// The fixtures come from reference/ref104.py via tools/oracle.py; do not edit them by hand.
+// The fixtures are frozen data from ref104.py, the Python in the `reference-1.04` tag; do not
+// edit them by hand and do not regenerate them from this code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -56,7 +57,7 @@ test("ends_of keeps the first and the last 600 characters (endChars, §8)", () =
 // What the runtime gives us instead of Unicode tables of our own has one cost, recorded here
 // so it is a known limit and not a surprise: V8 and CPython can ship different Unicode
 // versions, and a codepoint unassigned in one may be a letter — with a compatibility
-// decomposition — in the other. tools/oracle.py keeps those out of the fuzz corpus; this
+// decomposition — in the other. The reference's corpus builder kept those out; this
 // test pins what our side does with one of them.
 test("Unicode version drift: one known disagreement with CPython's unicodedata", () => {
   const drift = "\u{a7f1}"; // Cn (unassigned) in CPython 15.0; V8 decomposes it under NFKD

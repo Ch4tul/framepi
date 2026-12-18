@@ -1,16 +1,19 @@
 # Where the reference and the spec differ
 
-The rule of this port is that **ref104 wins**: where `reference/ref104.py` and `docs/spec-1.04.md`
-disagree, the code follows the code, and the disagreement is written down here instead of being
-quietly "fixed". This file is that list. Each entry is measured, not reasoned: the strings quoted
-come from `tools/oracle.py`, and `test/*.test.ts` compares the port against them byte for byte.
+The rule of this port was that **ref104 wins**: where the Python and `docs/spec-1.04.md` disagreed,
+the code followed the code, and the disagreement was written down here instead of being quietly
+"fixed". Since 1.1.1 the TypeScript is the reference for behaviour and the Python is in the
+`reference-1.04` tag; this file stays as the list of places where they disagreed, and the fixtures
+those disagreements were measured on are frozen data. Each entry is measured, not reasoned: the
+strings quoted came out of the reference's own harness, and `test/*.test.ts` compares the port
+against them byte for byte.
 
 ---
 
 ## F1 — a tree can live in two contexts (§3.6 vs `move`)
 
 **§3.6** says a tree lives in one context. The reference does not enforce that, and there are two
-separate ways it comes apart. Both are reproduced in `tools/oracle.py` → `split_fixture()`, and the
+separate ways it comes apart. Both are reproduced in the reference's harness (`split_fixture()`, in the tag), and the
 port matches the reference on every string there.
 
 The setup is two contexts that see each other and each write only themselves (`p:alice`, `p:bob`),
@@ -71,7 +74,7 @@ random traffic once a move is involved.
   - a split tree implies that some frame on its path was actually moved.
   Split trees and frames shown across a boundary are **counted and printed per seed**, not
   discarded, so a change in the reference is noticed rather than absorbed.
-- **We do keep it pinned.** `split_fixture()` in `tools/oracle.py` generates the reference's own
+- **We do keep it pinned.** `split_fixture()` in the reference's harness generates the reference's own
   answers on a fresh memory (so its ids do not lean on any other fixture), and
   `test/move.test.ts` — *"a moved rule can keep a branch in the context it left, and that
   misplaces the score"* — compares the port to them, including the refusal text and the score line.
@@ -129,7 +132,7 @@ the defaults and nothing is said; a file that cannot be read or parsed is the de
 on `/framepi` naming the file and the reason. The constants of §8 stay out of it: three switches,
 no numbers.
 
-`reference/ref104.py` is untouched and no fixture changes: the reference has no harness layer, and
+The reference in the tag is untouched and no fixture changes: the reference has no harness layer, and
 its table is `C`/`CPI`. `test/extension.test.ts` writes the file, reads the screen, then breaks the
 JSON on purpose and reads the line.
 
@@ -198,7 +201,7 @@ refused, nothing written. (`in=` and `as=` from the tools keep their own guard: 
 context the caller can write or see is refused by `writable()` and `scopes()`, so a typo there invents
 nothing and needs no name check of its own.)
 
-`reference/ref104.py` is untouched: `set_context` is already right, and it has no command layer to
+The reference in the tag is untouched: `set_context` is already right, and it has no command layer to
 add this to. No fixture changes — the fixtures build their worlds by calling `set_context` directly,
 which is what the harness now does. `test/extension.test.ts` names a context, points this session's
 context at it, writes with `in=`, reads with `as=`, and checks the frame landed in the name given.
@@ -220,7 +223,7 @@ minds differed from the contexts named, including the case where the set is empt
 is not news, and the port inherited it.
 
 An attempt to fix this in the port alone (excluding `"g"` from the set named) went the wrong way: it
-silenced the **informative** case too. `tools/oracle.py difffuzz 1 301` showed it — seed 38, the
+silenced the **informative** case too. the reference's fuzz sweep (`difffuzz 1 301`, in the tag) showed it — seed 38, the
 reference says `now known to: outro, maria`, the port said nothing at all. The fixtures missed it
 because none of the eight committed seeds writes a global frame in a memory with other contexts.
 

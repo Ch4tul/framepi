@@ -294,7 +294,7 @@ test("the hard guarantees hold through 600 random calls in each of four seeds", 
     assert.ok(bornUnderAParent > 0, `seed ${seed}: no frame ever landed under a parent, so the tree rules were never exercised`);
     // Nothing to report at the end: a split tree used to be written out here as a number. The
     // asserts above now refuse it instead. The exact replies are pinned in test/move.test.ts,
-    // fed by split_fixture in tools/oracle.py.
+    // the case list is frozen data, cut from the reference's own corpus.
   }
 });
 

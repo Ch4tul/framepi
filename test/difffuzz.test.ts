@@ -4,7 +4,8 @@
 // one (TP29). Invariants can hold while the product is wrong: a reply, a hint, an ordering
 // or a row can drift and nothing there notices. These fixtures run a random script through
 // the reference and replay it here, comparing every reply, every recall block and every
-// row. Regenerate with `python3 tools/oracle.py` — the seeds are fixed, so the script is.
+// row. The seeds are fixed, so the script the reference ran is fixed too; it lives with the
+// Python in the `reference-1.04` tag.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAY, Ledger } from "../src/core/ledger.ts";
