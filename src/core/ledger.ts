@@ -2,7 +2,7 @@
 // Ported from reference/ref104.py; where the two disagree, ref104.py wins.
 // The log is the truth and everything else is derived from it, so `check`/`rebuild` are the
 // proof: one is a comparison, the other replaces the derived tables with a fold of the log.
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { C } from "./config.ts";
 import { norm } from "./language.ts";
 import { FrameError, contentOf, frameOf, hashOf } from "./frames.ts";
@@ -57,6 +57,7 @@ export type Row = Record<string, string | number | null>;
 
 export class Ledger {
   readonly db: DatabaseSync;
+  private readonly stmts = new Map<string, StatementSync>();
   project = "p:aaaa";
   session = "S1";
   /** set only while reading as another context (§5.5): the marks of a frame of that context lose their bracket. */
@@ -94,7 +95,7 @@ export class Ledger {
 
   constructor(path = ":memory:") {
     this.db = new DatabaseSync(path);
-    const v = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+    const v = Number((this.stmt("PRAGMA user_version").get() as { user_version: number }).user_version);
     if (v !== 0 && v !== 1 && v !== VERSION) {
       this.db.close();
       // Newer than us means something wrote this file after we were written. Renaming it is
@@ -131,7 +132,7 @@ export class Ledger {
 
   /** a file is ours when it holds nothing, or already holds the log; anything else is someone else's store. */
   private oursOrEmpty(): boolean {
-    const rows = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
+    const rows = this.stmt("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
     return rows.length === 0 || rows.some((r) => r.name === "log");
   }
 
@@ -139,13 +140,25 @@ export class Ledger {
     this.db.close();
   }
 
+  /** One statement, prepared once and kept. The reads go through `q1`/`col`, and a request
+   * asks them hundreds of times over the same handful of questions; preparing is not free and
+   * says nothing. Keyed by the text, on a connection nothing else touches. */
+  stmt(sql: string): StatementSync {
+    let one = this.stmts.get(sql);
+    if (one === undefined) {
+      one = this.db.prepare(sql);
+      this.stmts.set(sql, one);
+    }
+    return one;
+  }
+
   q1(sql: string, ...a: (string | number)[]): unknown {
-    const r = this.db.prepare(sql).get(...(a as never[])) as Record<string, unknown> | undefined;
+    const r = this.stmt(sql).get(...(a as never[])) as Record<string, unknown> | undefined;
     return r === undefined ? null : Object.values(r)[0];
   }
 
   col(sql: string, ...a: (string | number)[]): (string | number)[] {
-    return this.db.prepare(sql).all(...(a as never[])).map((r) => Object.values(r)[0] as string | number);
+    return this.stmt(sql).all(...(a as never[])).map((r) => Object.values(r)[0] as string | number);
   }
 
   /** §3.6: the scopes this context sees — itself and, transitively, what it sees. No row: it sees `g`. */
@@ -156,7 +169,7 @@ export class Ledger {
       const x = todo.shift() as string;
       if (out.includes(x)) continue;
       out.push(x);
-      const r = this.db.prepare("SELECT sees FROM contexts WHERE name=?").get(x) as { sees: string } | undefined;
+      const r = this.stmt("SELECT sees FROM contexts WHERE name=?").get(x) as { sees: string } | undefined;
       todo.push(...(r ? r.sees.split(" ").filter(Boolean) : x !== "g" ? ["g"] : []));
     }
     return out;
@@ -167,7 +180,7 @@ export class Ledger {
     if (this.scopeCache?.key !== key) {
       const out = this.viewOf(this.project);
       if (!this.auto) {
-        const r = this.db.prepare("SELECT reads FROM contexts WHERE name=?").get(this.project) as { reads: string } | undefined;
+        const r = this.stmt("SELECT reads FROM contexts WHERE name=?").get(this.project) as { reads: string } | undefined;
         for (const x of (r ? r.reads.split(" ").filter(Boolean) : [])) if (!out.includes(x)) out.push(x);
       }
       this.scopeCache = { key, scopes: out };
@@ -177,7 +190,7 @@ export class Ledger {
 
   /** the scopes this context may write: itself and those its row names (no row: `g`). */
   writable(): Set<string> {
-    const r = this.db.prepare("SELECT writes FROM contexts WHERE name=?").get(this.project) as { writes: string } | undefined;
+    const r = this.stmt("SELECT writes FROM contexts WHERE name=?").get(this.project) as { writes: string } | undefined;
     return new Set([this.project, ...(r ? r.writes.split(" ").filter(Boolean) : ["g"])]);
   }
 
@@ -198,12 +211,12 @@ export class Ledger {
    * it is spelled.
    */
   contextNamed(word: string): string | null {
-    return (this.db.prepare("SELECT name FROM contexts WHERE label=? COLLATE NOCASE OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
+    return (this.stmt("SELECT name FROM contexts WHERE label=? COLLATE NOCASE OR name=?").get(word, word) as { name: string } | undefined)?.name ?? null;
   }
 
   label(sc: string): string {
     if (sc === "g") return "global";
-    const r = this.db.prepare("SELECT label FROM contexts WHERE name=?").get(sc) as { label: string } | undefined;
+    const r = this.stmt("SELECT label FROM contexts WHERE name=?").get(sc) as { label: string } | undefined;
     return r && r.label ? r.label : sc;
   }
 
@@ -234,13 +247,13 @@ export class Ledger {
         per ? per[0] : null, per ? per[1] : null,
         hasTrigger(fr) ? encodeConditions(triggerConditions(fr)) : ""
       );
-    this.db.prepare("INSERT INTO fts(rowid, text) VALUES(?,?)").run(id, frameWords(fr).join(" "));
-    for (const dst of citations(fr)) this.db.prepare("INSERT OR IGNORE INTO cites VALUES(?,?)").run(id, dst);
+    this.stmt("INSERT INTO fts(rowid, text) VALUES(?,?)").run(id, frameWords(fr).join(" "));
+    for (const dst of citations(fr)) this.stmt("INSERT OR IGNORE INTO cites VALUES(?,?)").run(id, dst);
   }
 
   unindex(id: number): void {
     for (const sql of ["DELETE FROM current WHERE id=?", "DELETE FROM fts WHERE rowid=?", "DELETE FROM cites WHERE src=?"]) {
-      this.db.prepare(sql).run(id);
+      this.stmt(sql).run(id);
     }
   }
 
@@ -253,7 +266,7 @@ export class Ledger {
   }
 
   active(i: number): boolean {
-    return this.db.prepare(`SELECT 1 AS one FROM current WHERE id=? AND scope IN ${this.inList()}`).get(i, ...(this.scopes() as never[])) !== undefined;
+    return this.stmt(`SELECT 1 AS one FROM current WHERE id=? AND scope IN ${this.inList()}`).get(i, ...(this.scopes() as never[])) !== undefined;
   }
 
   /** the current (or last) version of a frame's text. */
@@ -316,7 +329,7 @@ export class Ledger {
 
   /** a frame shown as a try of a rule, never as a frame of the tree. */
   isResult(i: number): boolean {
-    return this.db.prepare(`SELECT 1 AS one FROM current WHERE id=? AND parent<>0 AND kind='experience'`).get(i) !== undefined;
+    return this.stmt(`SELECT 1 AS one FROM current WHERE id=? AND parent<>0 AND kind='experience'`).get(i) !== undefined;
   }
 
   /** the id at the top of i's tree: a frame is its own root when nothing is above it. The
@@ -377,7 +390,7 @@ export class Ledger {
   /** the derived tables as sorted text, so a difference is visible without a diff tool. */
   derived(): string[][] {
     const grab = (cols: string, table: string) =>
-      (this.db.prepare(`SELECT ${cols} FROM ${table}`).all() as Row[]).map((r) => JSON.stringify(Object.values(r))).sort();
+      (this.stmt(`SELECT ${cols} FROM ${table}`).all() as Row[]).map((r) => JSON.stringify(Object.values(r))).sort();
     return [grab("*", "current"), grab("*", "cites"), grab("rowid, text", "fts")];
   }
 
@@ -385,7 +398,7 @@ export class Ledger {
   rebuildDerived(): void {
     for (const t of ["current", "cites", "fts"]) this.db.exec(`DELETE FROM ${t}`);
     const cur = new Map<number, { since: number; hash: string; fr: Value; text: string; scope: string }>();
-    const rows = this.db.prepare("SELECT pos, op, id, hash, text, scope FROM log WHERE op IN (0,1) ORDER BY pos").all() as
+    const rows = this.stmt("SELECT pos, op, id, hash, text, scope FROM log WHERE op IN (0,1) ORDER BY pos").all() as
       { pos: number; op: number; id: number; hash: string; text: string; scope: string }[];
     for (const r of rows) {
       if (r.op === 1) {
@@ -473,7 +486,7 @@ export class Ledger {
       rel, ...sc, limit
     ) as number[]).map(Number);
     for (const i of ids) {
-      const t = this.db.prepare("SELECT text FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 2").all(i) as { text: string }[];
+      const t = this.stmt("SELECT text FROM log WHERE id=? AND op=0 ORDER BY pos DESC LIMIT 2").all(i) as { text: string }[];
       if (t.length < 2) continue;
       const d = diff(frameOf(t[0]!.text), frameOf(t[1]!.text));
       if (d.length === 1) out.add(d[0] as string);
@@ -482,7 +495,7 @@ export class Ledger {
   }
 
   rules(): [number, Conditions, string, number][] {
-    return (this.db.prepare("SELECT id, trigger, scope, parent FROM current WHERE kind='rule' ORDER BY id").all() as
+    return (this.stmt("SELECT id, trigger, scope, parent FROM current WHERE kind='rule' ORDER BY id").all() as
       { id: number; trigger: string; scope: string; parent: number }[]).map(
       (r) => [r.id, r.trigger.length > 0 ? decodeConditions(r.trigger) : [], r.scope, r.parent]
     );
