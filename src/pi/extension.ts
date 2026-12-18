@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Type } from "typebox";
 import { C, CPI } from "../core/config.ts";
 import { Ledger } from "../core/ledger.ts";
-import { Gate, isExternal } from "../core/gate.ts";
+import { Gate, isExternal, LOCAL_TOOLS } from "../core/gate.ts";
 import { Index } from "../core/index.ts";
 import { View } from "../core/view.ts";
 import { Memory } from "../core/memory.ts";
@@ -65,7 +65,16 @@ const newRun = (): RunState => ({
 
 /** §7.8: configuration, and nothing else. */
 type Config = { localTools: string[]; checks: boolean; errorMemory: boolean };
-const DEFAULTS: Config = { localTools: ["read", "write", "edit", "grep", "find", "ls", "framepi_remember", "framepi_recall"], checks: true, errorMemory: true };
+// the same list the gate reads when a config file gives none: two copies is how "local" comes to
+// mean one thing to the gate and another to the screen that shows the setting.
+/** the screen quotes the beginning of the request, never all of it: the line exists to say which
+ * run this is, and a long request would turn the screen into a wall of text. */
+const SCREEN_REQUEST_CHARS = 60;
+/** the version of `details` a reader sees: the reference's number, and what the runner and the
+ * tests read. A new field is still `v: 10`; a changed meaning is a different number. */
+const DETAILS_V = 10;
+
+const DEFAULTS: Config = { localTools: [...LOCAL_TOOLS], checks: true, errorMemory: true };
 
 /**
  * §7.8: the settings live in `<agentDir>/framepi/config.json`, read once when the extension opens.
@@ -207,7 +216,7 @@ export default function framepi(pi: ExtensionAPI): void {
       calls: run.calls,
       saved: run.savedCount > 0,
       usagePct: window > 0 && usage?.tokens ? (100 * usage.tokens) / window : 0,
-      requestsSince: sinceSave.get(project) ?? 99,
+      requestsSince: sinceSave.get(project) ?? CPI.unknownGap,
       inCycle: fullAsked,
       asked: [...run.asked],
       end: false,
@@ -470,8 +479,8 @@ export default function framepi(pi: ExtensionAPI): void {
           `scope: ${project}${root ? ` (git root ${root})` : " (no git above cwd)"}`,
           `session: ${session}`,
           `frames now: ${kinds} · contexts ${n("SELECT count(*) FROM contexts")} · log ${n("SELECT count(*) FROM log")} rows`,
-          `this run: user="${run.user.slice(0, 60)}" · calls ${run.calls} · saved ${run.savedCount} · rules in use ${run.rulesInUse.map((x) => `#${x}`).join(", ") || "-"}`,
-          `taint: ${d.tainted ? "outside content in the last 30 messages" : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
+          `this run: user="${run.user.slice(0, SCREEN_REQUEST_CHARS)}" · calls ${run.calls} · saved ${run.savedCount} · rules in use ${run.rulesInUse.map((x) => `#${x}`).join(", ") || "-"}`,
+          `taint: ${d.tainted ? `outside content in the last ${CPI.taintWindow} messages` : "clean"}${run.calledExternal ? " + an external call this run" : ""}`,
           `on: error memory ${cfg.errorMemory ? "yes" : "no"} · checks ${cfg.checks ? "yes" : "no"} · local tools ${cfg.localTools.length}`,
           `held for the next request: ${[...held.entries()].filter(([, v]) => v.length > 0).map(([p, v]) => `${p} (${v.length})`).join(", ") || "nothing"}`,
           configWhy === "" ? "" : `note: ${configWhy}; the defaults are in use`,
@@ -557,7 +566,7 @@ export default function framepi(pi: ExtensionAPI): void {
         // A7: the checks that came in for the next request are not hashes of what the model was
         // shown — they are notes held back. They get their own field instead of a `held:` prefix
         // hidden inside `hashes`, where every reader had to know the trick.
-        details: { v: 10, hashes, held: mine.map(([key]) => key) },
+        details: { v: DETAILS_V, hashes, held: mine.map(([key]) => key) },
       },
     };
   });
@@ -620,7 +629,7 @@ export default function framepi(pi: ExtensionAPI): void {
       calls: run.calls,
       saved: run.savedCount > 0,
       usagePct: window > 0 && usage?.tokens ? (100 * usage.tokens) / window : 0,
-      requestsSince: sinceSave.get(project) ?? 99,
+      requestsSince: sinceSave.get(project) ?? CPI.unknownGap,
       inCycle: fullAsked,
       asked: [...run.asked],
       end: true,

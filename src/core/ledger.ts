@@ -11,6 +11,11 @@ import type { Conditions } from "./terms.ts";
 import type { Value } from "./frames.ts";
 
 export const DAY = 86_400_000;
+/** how long a second session's write waits before the memory answers `database is locked`: a run
+ * that waits three seconds does not notice, and one that waits a minute has lost the thread it was
+ * on — and the save is worth less than the run. */
+const BUSY_WAIT_MS = 3000;
+
 export const VERSION = 2; // the on-disk format: 2 adds the contexts table; a 1 file is migrated on open
 
 /** §3.5 — append-only: triggers forbid UPDATE and DELETE. */
@@ -127,7 +132,7 @@ export class Ledger {
     }
     // only then (§3.7): readers never block a writer; another session's write waits
     this.db.exec("PRAGMA journal_mode=WAL");
-    this.db.exec("PRAGMA busy_timeout=3000");
+    this.db.exec(`PRAGMA busy_timeout=${BUSY_WAIT_MS}`);
   }
 
   /** a file is ours when it holds nothing, or already holds the log; anything else is someone else's store. */

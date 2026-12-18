@@ -19,6 +19,10 @@ type Pattern = [family: number[], covers: number] | null;
 type Review = [ok: number, fail: number, shown: number[]] | null;
 
 /** Python compares a tuple element by element: numbers (and bools) by value, words by spelling. */
+/** the words of a frame's own values that make it findable as a relative: past this many, the
+ * frame's text has stopped being its description. */
+const RELATIVE_TERMS = 12;
+
 export type Cell = string | number | boolean;
 
 /** one column, ordered the way SQLite orders it: numbers as numbers, everything else as text. */
@@ -120,7 +124,7 @@ export class Index {
   relatives(fr: Value, sameRel = true): number[] {
     const kind = kindOf(fr);
     const rel = norm(fr[0] === "frame" ? fr[1] : "");
-    const terms = valueTokens(fr).slice(0, 12);
+    const terms = valueTokens(fr).slice(0, RELATIVE_TERMS);
     if (terms.length === 0) return this.ledger.loose(kind, rel, C.candidates);
     const sc = this.ledger.scopes();
     return (this.ledger.col(

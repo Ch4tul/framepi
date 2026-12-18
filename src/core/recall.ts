@@ -11,6 +11,13 @@ import { View } from "./view.ts";
 import { HEAL, learningLines } from "./memory.ts";
 import type { Ledger } from "./ledger.ts";
 
+/** the last results of a rule that come back with it: enough to show the rule is used, not a
+ * changelog of everything it ever touched. */
+const RESULTS_SHOWN = 3;
+/** a term that never appeared in the request sorts behind every term that did: the number says
+ * nothing except "last", and a real position is always below zero in this ordering. */
+const NOT_IN_REQUEST = -99;
+
 /** a frame with holes: `relation(role=value, role=A..B, role=?)` — at least one role= (§5.8) */
 const EXAMPLE = /^\s*([\p{L}_][\p{L}\p{N}_]*|_)\s*\(([^()]*=[^()]*)\)\s*$/us;
 
@@ -172,7 +179,7 @@ export class Recall {
       }
       if (l.isResult(i)) out.push(...this.view.render([], [i]));
       else out.push(...this.view.render([i, ...this.view.below(i, C.searchChars, C.searchLevels)],
-        l.children(i).filter((c) => l.isResult(c)).slice(-3)));
+        l.children(i).filter((c) => l.isResult(c)).slice(-RESULTS_SHOWN)));
       printed.push(...l.printed);
       const was = this.previous(i);
       if (was) out.push(`  (#${i} was: ${View.sanitize(was[0]).slice(0, 120)} · until ${was[1]})`);
@@ -277,7 +284,7 @@ export class Recall {
     let key: string | null = null;
     let best: [number, number] | null = null;
     for (const [r, n] of counts) {
-      const k: [number, number] = [n, first.includes(r) ? -first.indexOf(r) : -99];
+      const k: [number, number] = [n, first.includes(r) ? -first.indexOf(r) : NOT_IN_REQUEST];
       if (best === null || k[0] > best[0] || (k[0] === best[0] && k[1] > best[1])) { best = k; key = r; }
     }
     if (key !== null && (counts.get(key) as number) * 2 >= hits.length) {

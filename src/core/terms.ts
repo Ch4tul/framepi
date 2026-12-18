@@ -10,6 +10,10 @@ import { FrameError } from "./frames.ts";
 /** §8: a value with more words than this reads as a sentence, not a value. */
 const SENTENCE_WORDS = C.sentenceWords;
 
+/** a period with no end date: the far day the reference compares against. Nobody reaches it, and
+ * the alternative — an empty end — would sort before everything. */
+const OPEN_END = "9999-12-31";
+
 const RE_REF_FULL = /^#[1-9][0-9]*$/u;
 
 /** top-level role -> value, in WRITTEN order; positional arguments become `#1`, `#2`… */
@@ -237,7 +241,7 @@ export function parseWhen(s: string | null | undefined): [string, string] | null
     const a = pyStrip(s0.slice(0, i));
     const b = pyStrip(s0.slice(i + 2));
     start = one(a, false);
-    end = b.length > 0 ? one(b, true) : "9999-12-31";
+    end = b.length > 0 ? one(b, true) : OPEN_END;
   } else {
     start = one(s0, false);
     end = one(s0, true);

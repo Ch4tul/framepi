@@ -5,9 +5,11 @@
 import { C } from "./config.ts";
 import { withoutParent } from "./terms.ts";
 import { Index } from "./index.ts";
-import type { Ledger } from "./ledger.ts";
+import { DAY, type Ledger } from "./ledger.ts";
 
-const DAY = 86_400_000;
+/** how many retired ids a line names before it answers `…` instead of naming them: the point is
+ * that something was retired, not the full list. */
+const RETIRED_LISTED = 3;
 
 export class View {
   readonly ledger: Ledger;
@@ -52,7 +54,7 @@ export class View {
     const dead = (l.col("SELECT dst FROM cites WHERE src=? ORDER BY dst", i) as number[])
       .map(Number)
       .filter((x) => l.exists(x) && !l.active(x)); // of the visible scopes only
-    if (dead.length > 0) m += ` [retired: ${dead.slice(0, 3).map((x) => `#${x}`).join(", ")}${dead.length > 3 ? "…" : ""}]`;
+    if (dead.length > 0) m += ` [retired: ${dead.slice(0, RETIRED_LISTED).map((x) => `#${x}`).join(", ")}${dead.length > RETIRED_LISTED ? "…" : ""}]`;
     const [ok, fail] = this.index.score(i);
     if (ok + fail) m += ` [ok ${ok} · fail ${fail}]`;
     return m;

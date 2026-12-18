@@ -115,7 +115,7 @@ export function learningChecks(
   if (ids.length > 0) out.push([ids.map((i) => `use:${i}`).join(" "), CHECK.use(ids)]);
   for (const x of missedByRequest(mem, done)) if (!asked.has(`missed:${x}`)) out.push([`missed:${x}`, CHECK.missed(x)]);
   if (opts.failedThenOk && !opts.learned && !asked.has("lesson")) out.push(["lesson", CHECK.lesson()]);
-  if (opts.end && (opts.requestsSince ?? 99) >= CPI.heldGap) {
+  if (opts.end && (opts.requestsSince ?? CPI.unknownGap) >= CPI.heldGap) {
     if ((opts.calls ?? 0) >= CPI.callsWithoutSave && !opts.saved && !asked.has("long")) out.push(["long", CHECK.long()]);
     if ((opts.usagePct ?? 0) >= CPI.preCompactPct && !opts.inCycle && !asked.has("full")) out.push(["full", CHECK.full()]);
   }
