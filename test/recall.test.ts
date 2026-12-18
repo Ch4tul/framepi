@@ -139,14 +139,14 @@ test("the search budget closes with what the searches found, most often first", 
   for (let k = 0; k < C.recallBudget; k++)
     assert.ok(!r("Ana").startsWith("no more searches"), `call ${k + 1} of ${C.recallBudget} still searches`);
   const closing = r("Ana");
-  assert.ok(closing.startsWith("no more searches. What your searches found, most often first:"),
+  assert.ok(closing.startsWith("no more searches in this request. What your searches found, most often first:"),
     `call ${C.recallBudget + 1} closes: ${closing.slice(0, 70)}`);
   assert.ok(closing.endsWith("You have searched enough: answer from this and the block, or say you don't know."),
     `and its last line frees the answer: ${closing.slice(-90)}`);
   assert.match(closing, /Ana/, "and it hands over what the searches found, rendered as a search does");
-  assert.equal(r("Ana"), "no more searches: answer from what you have, or say you don't know.",
+  assert.equal(r("Ana"), "no more searches in this request: answer from what you have, or say you don't know.",
     "after the closing, every call answers with one short line");
-  assert.equal(r("Ana", "2025"), "no more searches: answer from what you have, or say you don't know.",
+  assert.equal(r("Ana", "2025"), "no more searches in this request: answer from what you have, or say you don't know.",
     "another period is not a fresh budget");
 });
 
@@ -162,7 +162,7 @@ test("a closing shows its notes and a line of text shows none: the reply carries
   const shown = [...w.l.printed];
   assert.ok(shown.length > 0, "the closing puts notes on the screen");
   assert.ok(closing.includes(`#${shown[0] as number}`), `and the text it says names them: ${closing.slice(0, 80)}`);
-  assert.equal(w.rec.recall("Ana"), "no more searches: answer from what you have, or say you don't know.");
+  assert.equal(w.rec.recall("Ana"), "no more searches in this request: answer from what you have, or say you don't know.");
   // the reply is one line and names nothing, so it must not carry the ids of the search before it:
   // they were published as details.hashes, which is where "this is on the screen" is read from
   assert.deepEqual(w.l.printed, [], "a reply that is only text printed nothing");
@@ -196,9 +196,9 @@ test("the closing says so when the searches found nothing", () => {
   w.mem.remember(["lives_in(who=Ana, city=Lisbon)"], [], "project");
   for (let k = 0; k < C.recallBudget; k++) assert.equal(w.rec.recall("chess open 2027 venue"), "nothing.");
   assert.equal(w.rec.recall("chess open 2027 venue"),
-    "no more searches. Your searches found nothing: answer from the block, or say you don't know.",
+    "no more searches in this request. Your searches found nothing: answer from the block, or say you don't know.",
     "the abstention question gets the answer it is asking for, not an eleventh search");
-  assert.equal(w.rec.recall("Ana"), "no more searches: answer from what you have, or say you don't know.",
+  assert.equal(w.rec.recall("Ana"), "no more searches in this request: answer from what you have, or say you don't know.",
     "and the door stays shut until an act of work");
 });
 

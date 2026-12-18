@@ -69,7 +69,7 @@ const cmp = (a: Cell[], b: Cell[]): number => {
  * at an act of work; that is what the harness does, not something the closing has to promise.
  */
 /** every call after the closing, until the next act of work */
-export const NO_MORE = "no more searches: answer from what you have, or say you don't know.";
+export const NO_MORE = "no more searches in this request: answer from what you have, or say you don't know.";
 /** 1.1.1 (A18b): the last line of a closing that found notes */
 export const ENOUGH = "You have searched enough: answer from this and the block, or say you don't know.";
 
@@ -142,11 +142,11 @@ export class Recall {
     if (top.length === 0) {
       l.printed = [];
       l.came = [];
-      return "no more searches. Your searches found nothing: answer from the block, or say you don't know.";
+      return "no more searches in this request. Your searches found nothing: answer from the block, or say you don't know.";
     }
     // the notes this closing puts on the screen are what its reply carries
     l.printed = top;
-    return ["no more searches. What your searches found, most often first:",
+    return ["no more searches in this request. What your searches found, most often first:",
       ...this.view.render(top.filter((x) => !l.isResult(x)), top.filter((x) => l.isResult(x)), top), ENOUGH].join("\n");
   }
 
