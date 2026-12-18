@@ -65,6 +65,7 @@ const modelId = rest.join("/");
 const temperature = opt("temperature", "0");
 const thinking = opt("thinking", "off");
 const limit = Number(opt("limit", "0"));
+// --workspace DIR: use DIR as the agent's workspace instead of bench/workspace (a real tree).
 // --only id1,id2 (or --only @file with one id per line): ask only the questions that matter. The
 // G1 replay wants the questions the previous version stopped at the cap, and reaching them at the
 // end of a whole world costs hours of GPU for evidence that fits in one screen.
@@ -278,8 +279,14 @@ for (const n of readdirSync(dirname(SB))) { // the other runs' workspaces: the s
 mkdirSync(join(SB, "run"), { recursive: true });
 mkdirSync(join(SB, "tmp"), { recursive: true });
 if (!existsSync(WS)) {
-  cpSync(join(here, "..", "workspace"), WS, { recursive: true });
-  if (V2) cpSync(join(here, "..", "workspace-2"), WS, { recursive: true, force: true });
+  // --workspace DIR: the workspace IS a real tree (G0: a disposable clone of the repository, so
+  // the agent edits code that exists and runs tests that exist, instead of the world's own files).
+  const base = opt("workspace", "");
+  if (base) cpSync(resolve(base), WS, { recursive: true });
+  else {
+    cpSync(join(here, "..", "workspace"), WS, { recursive: true });
+    if (V2) cpSync(join(here, "..", "workspace-2"), WS, { recursive: true, force: true });
+  }
 }
 mkdirSync(join(WS, "bin"), { recursive: true });
 for (const t of TOOLS) { // a client of the socket: it reveals nothing of the tools behind it
