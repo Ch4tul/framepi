@@ -59,13 +59,66 @@ that measures them is named, so they can be checked rather than believed.
   in CI. The measurements that came before the bench (a small LoCoMo set, the 22 adversarial instruction situations,
   the learning tasks) are the history of the design, in `docs/spec-1.04.md` and `docs/note-1.04.md`; they are no
   longer the test.
-- **A search that found nothing, made again, says so.** On a question whose answer was never saved, the local model
-  at temperature 0 called `framepi_recall` with the same query, byte for byte, 5 095 times in six hours: the bare
-  `nothing.` left the context unchanged, so greedy decoding never left it. Now the same search made again in the
-  same request (the same words in any case or order, the same `when`, `as_of` and `as`) answers
-  `nothing (same search as before).`, and the model decides what to do with that. The protocol and the tool
-  descriptions are byte for byte the same, so the prompt cache is kept; a request that never repeats a search reads
-  nothing new. Found by the framebench calibration (four questions took 10.9 of the 11.2 hours spent asking).
+- **A search that found nothing, made again, said so — and that, too, is gone.** On a question whose answer was
+  never saved, the local model at temperature 0 called `framepi_recall` with the same query, byte for byte, 5 095
+  times in six hours: the bare `nothing.` left the context unchanged, so greedy decoding never left it. Added during
+  this version was a second line — `nothing (same search as before).` — so the model could see it had already asked.
+  It is out again, in the same version: a reply that says *you asked this* is an invitation to ask differently, and
+  the search budget above ends the asking instead. An empty search now answers `nothing.` and the closing, when the
+  budget runs out, is what stops the loop. Kept apart by a test, because two versions of this text are now in the
+  history of one version: `test/recall.test.ts` ("the same empty search answers the same twice"). Found by the
+  framebench calibration (four questions took 10.9 of the 11.2 hours spent asking).
+- **A context's name is a name, whoever types it.** `Maria` and `maria` are one name said twice; compared byte for
+  byte they were two contexts, one of them named by nobody, and a save that asked for the label landed wherever the
+  database got there first. Label matching is case-insensitive on both doors — the tool and the command — through
+  one resolver (`Ledger.contextNamed`); the *name* (`p:…`, `g`) stays byte for byte, because a name is a key and not
+  a word. The same for the words that point: `THIS`, `G` and `P:…` are refused as labels, as the small-letter forms
+  already were. Alongside it: the checks held for a later request moved into their own field, `details.held`, instead
+  of riding inside `details.hashes` under a `held:` prefix; `limit per run (24)` lists what it dropped
+  (`limit per run (24), not saved: …`), the shape the per-call message already had, because a bare number left the
+  model believing its frames went in; and both limit messages read `C.perCall`/`C.perRun` rather than the words "8"
+  and "24" — a config that moves must not leave a number lying in a reply.
+- **The five bugs a code audit found, each pinned by a test that fails without it.** The audit is
+  `plans/auditoria-codigo.md`; what it found, in the order it found it:
+  1. **notes published that were never shown.** The closing returned its text without clearing what the call had
+     printed, so the next request was told it had been shown notes that never arrived. The closing now prints only
+     what it hands over, and a reply that is only text carries no `details.hashes` at all.
+  2. **the lenient repair corrupted text outside the BMP.** The scanner walked code points and cut with `slice`,
+     which counts UTF-16 units, so a role starting with a character outside the BMP came back a character short with
+     `=` at the front of its value: `note(𠀀name=a(b))` was saved as `note(𠀀nam="=a(b)")`, and the reply said
+     `𠀀nam was quoted` — in the one module whose promise is that it repairs only what has one reading. One array,
+     cut from it (`test/lenient.test.ts`).
+  3. **a label answered with case in one door and without it in the other** — the third bullet above.
+  4. **a sentence with a hole in it, and a test that could not see it** — the closing was glued from a constant
+     ending in a period plus `": answer…"`, so the model read `no more searches in this request.: answer…`, and the
+     test compared the constant with itself. The texts a model reads are literals now, written once, in one piece.
+  5. **two sources of truth about the fixtures, and the documented command destroyed them.** `README` and `AGENTS`
+     told you to run `npm run fixtures`, which ran the 1.04 Python over `test/fixtures/` and rewrote 16 of the 20 fixture files;
+     10 of the 120 tests then failed. The script is out of `package.json`, and `test/repo.test.ts` fails if a
+     document starts telling you to run it again.
+- **One variable names the memory a session works in.** `FRAMEPI_CONTEXT` says which context a session is in: one
+  name, one concept. A value that already points (`p:…`) is taken as it is — which is what a replay passes — and
+  `FB_PROJECT` is still read as the alias, so a round started before this resumes on the memory it started on. The
+  bench's runner sets both.
+- **The fixtures are frozen data; the TypeScript decides what behaviour is** (rule A12, `docs/REFERENCE-FROZEN.md`).
+  A behaviour changed on purpose regenerates its fixture from the TypeScript port and the difference is reviewed;
+  the Python that wrote the fixtures is no longer in the tree — it lives at the tag `reference-1.04`, which is what
+  `tools/difffuzz-sweep.ts` checks against when the question is what 1.04 did.
+- **A safety net before the cleanup, and the cleanup under it.** `tools/golden.ts` replays 22 recorded rounds —
+  sessions from two bench packs and the replays of the two measured rounds — against a fake host, with no model and
+  no network, the clock taken from the recorded timestamps: two passes agree byte for byte, and
+  `golden/manifest.sha256` is what a later change is checked against (`docs/golden.md`). Coverage of the union of the
+  suite and the gold reached 86,5% (the gate was 85%), and the lines neither had touched became six tests
+  (`test/edges.test.ts`): a memory written by a newer framepi is refused with the direction named, a log line that
+  cannot be read stays in the log and leaves `current`, a call cannot retire the world past its own ceiling, a frame
+  that cannot be parsed says which one it was. Then the cleanup: the dead code out (a ledger method only tests
+  called, two test-only accessors, four wrappers, an imported function nothing called, 32 exports nothing imported),
+  the duplicated truths merged (the whitespace class the Python uses, the comparison order, the length of a day, the
+  check sentences, the list of local tools, the label resolver), statements that were written at the call site moved
+  onto the ledger and prepared once, and every number in the config table carrying a line that says what it bounds.
+  The Python reference left the tree for the tag; the results left the repository root; the CI is written once.
+  Each step in and out of that section left the gold byte for byte identical, which is the only claim about the
+  cleanup worth making.
 
 ## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
 
