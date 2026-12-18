@@ -5,18 +5,32 @@ that measures them is named, so they can be checked rather than believed.
 
 ## Unreleased (1.1.1)
 
-- **A run runs out of searches and is handed what they found.** `framepi_recall` answers a request up to
-  `C.recallBudget` (10) times; the call after that does not search — it closes, giving back the notes this
-  run's searches put on the screen, the ones that came back most often first and the newest of the ties,
-  rendered as a search renders them. Every call after the closing answers with one line. The closing only
-  names notes that still hold and are still visible to the context asking. In the calibration, 120 questions
+- **A run runs out of searches and is handed what they found.** `framepi_recall` searches up to
+  `C.recallBudget` (10) times **between two acts of work** — a user message, or a call to a tool that
+  changes the workspace (`edit`, `write`); reading and running do not start the count again. The call
+  after the budget does not search — it closes, giving back the notes this streak's searches put on the
+  screen, the ones that came back most often first and the newest of the ties, rendered as a search
+  renders them: `no more searches in this request. What your searches found, most often first:` …
+  `You have searched enough: answer from this and the block, or say you don't know.` With nothing found:
+  `no more searches in this request. Your searches found nothing: answer from the block, or say you
+  don't know.` Every call after that: `no more searches in this request: answer from what you have, or
+  say you don't know.` Written whole, never a constant glued to a colon — a model used to read
+  `no more searches in this request.: answer from what you have`, which is one of the five bugs the code
+  audit found. The closing only names notes that still hold and are still visible to the context asking,
+  and a reply that is only text carries no `details.hashes`. In the calibration, 120 questions
   spent all 24 calls and framepi got **0** of them right, while the same model with no tool answered **86 of
   those same 120** (72%) — the tool was removing the obligation to answer; 44% of the searches inside those
   questions brought nothing new, and in 70% the answer was already on the screen. The A9
   (`nothing (same search as before)`) leaves with it: an invitation to try once more where this one ends the
   asking. Measured by the G6 (`r111a`, two rounds per side against the base, with and without the questions
   stopped at the cap); the criterion is the capped questions falling by half, the placar without them not
-  falling more than a point, and the mean of two rounds not below the base. `npm test` 118, smoke 23.
+  falling more than a point, and the mean of two rounds not below the base. The words themselves were put
+  through the same machine again (phase V): the 144 questions where the closing fires, replayed on a memory
+  that already holds the day, against the pair the G6b measured twice — and a text that said `no more
+  searches **for now**` failed in both worlds (cortadas 19 and 25 against 7/5 and 8/5; acertos 48,6 and
+  52,2 against bands of 58,1–63,5 and 62,7–70,1), while the words above pass in both. The ladder of the
+  three texts is in `bench/runner/v-ladder.py`, and its output in `v-vereditos-1.1.1.md`. `npm test` 128,
+  smoke 25.
 
 - **Japanese rules come back when the verb is conjugated.** A trigger word like 書く now finds 書いた in a request:
   a kanji stem followed by a kana the memory has seen alternate with the word's own after other kanji (く/い, る/た,
