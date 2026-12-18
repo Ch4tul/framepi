@@ -12,6 +12,7 @@ import { FrameError, frameOf, hashOf } from "../src/core/frames.ts";
 import type { Row } from "../src/core/ledger.ts";
 import type { Value } from "../src/core/frames.ts";
 import { frameTokens } from "../src/core/terms.ts";
+import { wire } from "./support.ts";
 
 const rng = (seed: number): (() => number) => {
   let s = seed >>> 0;
@@ -39,13 +40,7 @@ function fresh(): World {
   const l = new Ledger(":memory:");
   l.setContext(WORLD, "fuzz", ["g"], [WORLD, "g"]);
   l.setContext(HIDDEN, "escondido", ["g"], [HIDDEN]);
-  const index = new Index(l);          // one Index for the whole world: the morphology is learned once (§3.4)
-  const view = new View(l, index);
-  const gate = new Gate(l);
-  const mem = new Memory(l, gate, index);
-  const rec = new Recall(l, index, gate, view);
-  mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
-  return { l, gate, mem, rec };
+  return wire(l);
 }
 
 const pick = <T,>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.length)] as T;

@@ -16,7 +16,7 @@ import { Memory } from "../src/core/memory.ts";
 import { Recall } from "../src/core/recall.ts";
 import { C } from "../src/core/config.ts";
 import { requestFocus, type TrailEntry } from "../src/core/trail.ts";
-import { golden } from "./support.ts";
+import { golden, wire } from "./support.ts";
 
 const SEEDS = [7, 104, 1001, 20260, 31337, 424242, 555, 60606];
 
@@ -56,11 +56,7 @@ function world(f: Fixture): Ledger {
 for (const seed of SEEDS) {
   test(`seed ${seed}: the port answers the random script exactly as the reference did`, () => {
     const f = golden(`difffuzz-${seed}.json.gz`) as Fixture;
-    const l = world(f);
-    const index = new Index(l), view = new View(l, index), gate = new Gate(l);
-    const mem = new Memory(l, gate, index);
-    const rec = new Recall(l, index, gate, view);
-    mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
+    const { l, gate, mem, rec } = wire(world(f));
 
     f.script.forEach((c, i) => {
       l.project = c.project;

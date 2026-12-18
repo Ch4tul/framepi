@@ -43,20 +43,32 @@ export function runCall(w: World, c: Call): string {
   return w.mem.remember(c.frames, c.retire, c.scope);
 }
 
-/** an empty memory with the four contexts of the fixture: for a case that writes its own frames. */
-export function bareMemory(): World {
-  const l = new Ledger(":memory:");
-  for (const [name, label, sees, writes] of CONTEXTS) l.setContext(name, label, sees, writes);
+/** One memory, wired. One Index for the whole world — the morphology is learned once (§3.4) —
+ * one View, one Gate, and the read path handed to the write path, which is the only place the
+ * cycle between them is allowed to show: `Memory` says what a saved frame is worth with
+ * `Recall`'s moment, and nothing else passes it around.
+ *
+ * Four tests rebuilt these six objects by hand, and a fifth would: what drifts when they do is
+ * not the wiring, which is mechanical, but the one line that is not obvious — `momentText`.
+ */
+export function wire(l: Ledger): World {
   const index = new Index(l);
   const view = new View(l, index);
   const gate = new Gate(l);
   const mem = new Memory(l, gate, index);
   const rec = new Recall(l, index, gate, view);
   mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
+  return { l, gate, index, view, mem, rec, script: [] };
+}
+
+/** an empty memory with the four contexts of the fixture: for a case that writes its own frames. */
+export function bareMemory(): World {
+  const l = new Ledger(":memory:");
+  for (const [name, label, sees, writes] of CONTEXTS) l.setContext(name, label, sees, writes);
   l.project = "g";
   l.session = "S1";
   l.now = 110 * DAY;
-  return { l, gate, index, view, mem, rec, script: [] };
+  return wire(l);
 }
 
 export function builtMemory(): World {

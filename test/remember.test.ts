@@ -9,7 +9,7 @@ import { C } from "../src/core/config.ts";
 import { Memory } from "../src/core/memory.ts";
 import { Recall } from "../src/core/recall.ts";
 import type { Row } from "../src/core/ledger.ts";
-import { CONTEXTS, golden, runCall, type Call, type World } from "./support.ts";
+import { CONTEXTS, golden, runCall, wire, type Call, type World } from "./support.ts";
 
 const g = golden("remember-golden.json.gz");
 type Want = { text: string; printed: number[]; wrote: string[]; saved: number };
@@ -18,13 +18,7 @@ type Want = { text: string; printed: number[]; wrote: string[]; saved: number };
 function fresh(): World {
   const l = new Ledger(":memory:");
   for (const [name, label, sees, writes] of CONTEXTS) l.setContext(name, label, sees, writes);
-  const index = new Index(l);
-  const view = new View(l, index);
-  const gate = new Gate(l);
-  const mem = new Memory(l, gate, index);
-  const rec = new Recall(l, index, gate, view);
-  mem.momentText = (lines: string, written: string[]) => rec.moment(lines, written);
-  return { l, gate, index, view, mem, rec, script: [] };
+  return wire(l);
 }
 
 test("the same 43 calls say the same thing, in the same order", () => {
