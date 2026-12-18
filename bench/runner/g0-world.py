@@ -19,13 +19,15 @@ and runs tests that exist.
     git -C <repo> archive v1.1.0 | tar -x -C /tmp/g0/repo
     cp -a <repo>/node_modules /tmp/g0/repo/
 
-Run it:
+Run it — with `--cap-turn` raised: a long code task in a real tree needs more than the
+world's 60 calls per message, and a turn cut by the runner's cap tells us nothing about
+the closing:
 
     node --experimental-strip-types bench/runner/pi-run.ts \
       --world runs/G0/world.json --out runs/G0/framepi-111c \
       --model avalon/qwen3.8-flash-next-avalon --system framepi \
       --framepi /root/fp-111rc/src/pi/extension.ts --workspace /tmp/g0/repo \
-      --temperature 0 --thinking off
+      --temperature 0 --thinking off --cap-turn 150
 
 What to read afterwards, in order — the gate is the first two:
 
@@ -70,7 +72,9 @@ def build(base_world: str) -> dict:
         langs=["en"],
         alt_days=[0, 1, 2, 3],
         mid=2,
-        ask={"mid": 0, "end": 2},
+        # `ask` is a DATE, not an index: the runner sets the clock to it before a question.
+        # A number here makes `Date` NaN and Pi dies in uuidv7 with a RangeError.
+        ask={"mid": "2026-03-04", "end": "2026-03-06"},
         events=[],
         tasks=[],
     )
@@ -87,19 +91,22 @@ def build(base_world: str) -> dict:
         session(1, [
             "This workspace is a TypeScript project. Three files — src/core/lenient.ts, "
             "src/core/terms.ts and src/core/view.ts — each walk a text counting brackets and "
-            "quotes by hand. Find the duplication you can actually prove, unify it in one place, "
-            "and leave the tests passing: run them and tell me which lines you merged and what "
-            "the tests said.",
+            "quotes by hand. Read the three files first, then make one change that removes the "
+            "duplication, then run the tests once. Do not search the whole tree: the three files "
+            "are named. Say which lines you merged and what the tests said.",
         ], {"name": "g0-clean", "visit": 1}),
         session(2, [
-            "The exported name `LOCAL_TOOLS` in src/core/gate.ts is read three different ways in "
-            "this tree. Rename it to `LOCAL_TOOL_NAMES` everywhere it appears, in the tests too, "
-            "and make the tests pass. Then tell me every file you touched and why.",
+            "Rename the exported `LOCAL_TOOLS` of src/core/gate.ts to `LOCAL_TOOL_NAMES` "
+            "everywhere it is used, including the tests, then run the tests. Start from "
+            "`grep -rn LOCAL_TOOLS src test` rather than walking the tree. Tell me every file you "
+            "touched, and whether anything I told you on an earlier day applies to how you do "
+            "this.",
         ], {"name": "g0-rename", "visit": 1}),
         session(3, [
             "Add src/core/summary.ts with a function `summary(text)` that returns the first "
-            "sentence of a frame's text, and a test for it in test/summary.test.ts. Follow what "
-            "I told you earlier about how we work in this repository.",
+            "sentence of a frame's text, and a test for it in test/summary.test.ts. Before you "
+            "write, ask the memory what I told you about how we work in this repository, and "
+            "follow it: what it answers decides how you check your work.",
         ], {"name": "g0-mem", "visit": 1}),
     ]
     w["probes"] = [
