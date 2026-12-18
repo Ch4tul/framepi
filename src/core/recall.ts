@@ -6,7 +6,7 @@ import { FrameError, contentOf, frameOf } from "./frames.ts";
 import type { Value } from "./frames.ts";
 import { exampleRoles, frameTokens, parseWhen, parentId, roles, valueFits, valueTokens, vtext, withoutParent } from "./terms.ts";
 import { Gate } from "./gate.ts";
-import { Index } from "./index.ts";
+import { cmp, type Cell, Index } from "./index.ts";
 import { View } from "./view.ts";
 import { HEAL, learningLines } from "./memory.ts";
 import type { Ledger } from "./ledger.ts";
@@ -25,25 +25,6 @@ export function parseIso(sIn: string): number | null {
 }
 
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-
-type Cell = string | number | boolean;
-const cmpElem = (x: Cell, y: Cell): number => {
-  if (typeof x === "number" || typeof x === "boolean") {
-    const nx = Number(x);
-    const ny = Number(y);
-    return nx === ny ? 0 : nx < ny ? -1 : 1;
-  }
-  const sx = String(x);
-  const sy = String(y);
-  return sx === sy ? 0 : sx < sy ? -1 : 1;
-};
-const cmp = (a: Cell[], b: Cell[]): number => {
-  for (let k = 0; k < a.length; k++) {
-    const r = cmpElem(a[k] as Cell, b[k] as Cell);
-    if (r !== 0) return r;
-  }
-  return 0;
-};
 
 /**
  * 1.1.1 (A18/A18b): the three texts the model reads when the budget is spent, written whole.

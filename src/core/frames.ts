@@ -29,9 +29,14 @@ const PY_WS = "[ \\t\\n\\v\\f\\r\\x1c-\\x1f\\x85\\xa0\\u1680\\u2000-\\u200a\\u20
 const RE_WS_EDGE = new RegExp(`^${PY_WS}+|${PY_WS}+$`, "g");
 const RE_WS_RUN = new RegExp(`${PY_WS}+`, "g");
 
-const pyStrip = (s: string): string => s.replace(RE_WS_EDGE, "");
+/** Python's `str.strip()`, on Python's whitespace set. The one copy: `terms.ts` splits frames
+ * with the same rules, and two lists of characters that "look the same" drift apart in exactly
+ * the cases a test would not catch. */
+export const pyStrip = (s: string): string => s.replace(RE_WS_EDGE, "");
+/** Python's `x.split()`: the words, with nothing empty between them. */
+export const pySplit = (s: string): string[] => pyStrip(s).split(RE_WS_RUN).filter((w) => w.length > 0);
 /** Python's `' '.join(x.split())`: drop leading/trailing, collapse every run to one space. */
-const pyJoinSplit = (s: string): string => pyStrip(s).replace(RE_WS_RUN, " ");
+export const pyJoinSplit = (s: string): string => pyStrip(s).replace(RE_WS_RUN, " ");
 
 const BLANK = " \t\n";
 const ATOM_FORBIDDEN = new Set([",", "(", ")", "[", "]", "=", '"']);

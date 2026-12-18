@@ -1,7 +1,7 @@
 // M1/M3 — what a frame means once it is parsed: roles, words, references, kind, trigger
 // conditions, dates (§3.2–§3.4, §5.2, §2.4). Ported from reference/ref104.py; where the two
 // disagree, ref104.py wins. test/terms.test.ts is the proof.
-import { canon, parseArgs } from "./frames.ts";
+import { canon, parseArgs, pySplit, pyStrip } from "./frames.ts";
 import { C } from "./config.ts";
 import { norm, tokens, wordsOf } from "./language.ts";
 import type { Arg, Value } from "./frames.ts";
@@ -11,12 +11,6 @@ import { FrameError } from "./frames.ts";
 export const SENTENCE_WORDS = C.sentenceWords;
 
 const RE_REF_FULL = /^#[1-9][0-9]*$/u;
-// Python's str.strip()/str.split() set, not JS's: it keeps \x1c-\x1f and \x85 that trim() misses.
-const WS = "[ \\t\\n\\v\\f\\r\\x1c-\\x1f\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
-const RE_WS_EDGE = new RegExp(`^${WS}+|${WS}+$`, "g");
-const RE_WS_RUN = new RegExp(`${WS}+`, "g");
-const pyStrip = (s: string): string => s.replace(RE_WS_EDGE, "");
-const pySplit = (s: string): string[] => pyStrip(s).split(RE_WS_RUN).filter((w) => w.length > 0);
 
 /** top-level role -> value, in WRITTEN order; positional arguments become `#1`, `#2`… */
 export function roles(fr: Value): Map<string, Value> {

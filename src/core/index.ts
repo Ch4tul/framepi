@@ -19,8 +19,10 @@ export type Pattern = [family: number[], covers: number] | null;
 export type Review = [ok: number, fail: number, shown: number[]] | null;
 
 /** Python compares a tuple element by element: numbers (and bools) by value, words by spelling. */
-type Cell = string | number | boolean;
-const cmpCell = (x: Cell, y: Cell): number => {
+export type Cell = string | number | boolean;
+
+/** one column, ordered the way SQLite orders it: numbers as numbers, everything else as text. */
+export const cmpCell = (x: Cell, y: Cell): number => {
   if (typeof x === "number" || typeof x === "boolean") {
     const nx = Number(x);
     const ny = Number(y);
@@ -32,7 +34,9 @@ const cmpCell = (x: Cell, y: Cell): number => {
 };
 const isKnown = (x: unknown): x is Known => Array.isArray(x) && x.length === 5 && x[0] instanceof Map;
 
-const cmp = (a: Cell[], b: Cell[]): number => {
+/** two derived rows, in the order the reference sorts them by. The same comparator is what
+ * `recall.ts` sorts candidates with, so it lives here once. */
+export const cmp = (a: Cell[], b: Cell[]): number => {
   for (let k = 0; k < a.length; k++) {
     const r = cmpCell(a[k] as Cell, b[k] as Cell);
     if (r !== 0) return r;
