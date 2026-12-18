@@ -61,28 +61,51 @@ segurança para a fase L é: correr o tool e comparar contra o manifest.
 ## R4 — cobertura
 
 O `c8` não está instalado e a cobertura do V8 sobre `--experimental-strip-types` aponta
-para o `.ts` com offsets do `.js` raspado (não batem). Então (`runs/r-cov.sh`):
+para o `.ts` com offsets do `.js` raspado (não batem: 27 657 vs 27 602). Então
+(`runs/r-cov.sh`):
 
 1. `npx tsc --outDir .build-cov --sourceMap --rewriteRelativeImportExtensions` — o mesmo
    código, compilado, com maps (o ouro corrido a partir daqui dá texto **idêntico**);
-2. o ouro e `node --test .build-cov/test/*.test.js` com `NODE_V8_COVERAGE`;
+2. o ouro e `node --test .build-cov/test/*.test.js` com `NODE_V8_COVERAGE` (é preciso
+   copiar `test/fixtures/` e `package.json` para a árvore compilada: 132/134, os 2 que
+   faltam são testes que olham para a árvore do repo a partir do `cwd`);
 3. `tools/coverage-report.py` devolve cada linha ao `.ts` pelo source map.
 
 | | linhas de `src/` com código executadas |
 |---|---|
 | só o ouro | 2 849 / 3 685 = **77,3%** |
-| só a suite de testes | 3 153 / 3 685 = **85,6%** |
-| **ouro + testes** | 3 169 / 3 685 = **86,0%** — portão (≥ 85%) ✔ |
+| só a suite de testes | 3 153 / 3 685 = 85,6% |
+| ouro + testes, antes dos testes novos | 3 169 / 3 685 = 86,0% |
+| **ouro + testes, depois** | 3 186 / 3 685 = **86,5%** — portão (≥ 85%) ✔ |
 
-A suite publicada chega a 85,6% sozinha; o ouro acrescenta 16 linhas. Ficam de fora,
-e viram caso de teste unitário antes da fase L:
+O que o ouro sozinho não toca serve para outra coisa: as suas lacunas são os caminhos
+de conversa (comandos do `/framepi`, recusa de ficheiros), que os testes unitários já
+cobriam. O número que importa é a **união** — o que nenhuma das duas redes toca.
 
-| bloco | o que é | tocar com quê |
-|---|---|---|
-| `core/ledger.ts:356‑381` | `applyOp` — `edit`, `void`, `undo` aplicados ao diário | um teste que grava um fato, edita‑o, anula‑o, e lê o diário |
-| `pi/extension.ts:344‑357` | o `/framepi contexts …` | um teste que chama o comando com `contexts` e com um nome de contexto |
-| `core/lenient.ts:68‑89` | `splitRoles` — `who=Ana,where=Porto` dentro de parêntesis e aspas | um frame com vírgulas dentro de aspas |
-| `core/terms.ts:316‑325` | `parseWhen` com intervalos `..` (`0000..2026`) | um `when=2025..2026` num pedido de busca |
+Contra a união ficaram, e foram tratados (`test/edges.test.ts`, 6 testes, e duas
+asserções a mais em `test/extension.test.ts`; suite: 134/134):
+
+| bloco | o que é |
+|---|---|
+| `ledger.ts:104‑107` | um ficheiro escrito por um framepi mais novo é recusado, e a mensagem diz em que sentido erro |
+| `ledger.ts:436‑439` | uma linha do log com texto ilegível fica no log e sai do `current` |
+| `memory.ts:68‑70` | `retire` acima do tecto por chamada: o resto é nomeado e ignorado |
+| `memory.ts:187‑191` | um frame que não se lê não é gravado, e a resposta diz qual foi e porquê |
+| `terms.ts:183‑188` / `206‑211` | `without_parent`/`with_parent` não reescrevem texto ilegível |
+| `entries.ts:76‑80` | uma entrada de `compaction` é dita como compaction, com o que ficou |
+| `extension.ts:360‑366` / `379‑384` | `/framepi move` e `/framepi context` sem forma dizem o uso, não fazem nada |
+
+Ficam de fora da rede, com a razão dita:
+
+| bloco | porquê |
+|---|---|
+| `scope.ts:90,98` | abrir uma memória só de leitura — a correr como root, `chmod` não trava a escrita; precisava dum utilizador falso |
+| `ledger.ts:106` | o outro lado do ternário (`older … not migrated`) é inalcançável com `VERSION = 2`: 0 é vazio, 1 é migrado, 2 somos nós. Candidato a morrer ou a ficar comentado na fase L |
+| `ledger.ts:123‑125`, `470‑472`, `extension.ts:515` | `ROLLBACK` e o fecho duma base que nunca abriu — só acontecem quando o SQLite rebenta a meio |
+| `index.ts:40`, `recall.ts:45` | o `return` dum laço de `step()` sobre statements; artefacto de o mapa gerado linha a linha não distinguir o corpo do laço |
+| `language.ts:160‑162` | `endings()` é importada por `learn.ts` e nunca chamada: **código morto**, a fase L decide |
+| `memory.ts:189‑190`, `295‑296`, `terms.ts:186‑187`, `recall.ts:248‑285` | corpos de `catch (FrameError)`: os testes novos batem neles (verificado: `parseArgs("lives_in(who=Ana")` dá `FrameError`), mas o mapa por linha atribui a linha do `.ts` ao `.js` errado — o percentual é um **piso**, não um tecto |
+| `entries.ts:29` | o `return ""` de `textOf` com um formato de conteúdo que o Pi ainda não escreve |
 
 ## R5 — o que o bloco custa
 
