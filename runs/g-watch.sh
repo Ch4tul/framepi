@@ -19,6 +19,7 @@
 set -uo pipefail
 ROOT=/root/framepi
 cd "$ROOT"
+exec >> runs/g-watch.log 2>&1   # sem isto, o cão grita para /dev/null e ninguém sabe que esteve lá
 SAY() { echo "== $* · $(date -u '+%Y-%m-%d %H:%M:%S')"; }
 VERDICT=bench/results/1.1.1/g-verdict.md
 STOP_AT=$(( $(date +%s) + 46 * 3600 ))   # a campanha cabe aqui; se não couber, o cão sai e diz

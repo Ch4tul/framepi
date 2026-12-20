@@ -72,19 +72,33 @@ finished() { # <mundo> <label>
   [ -s "$d/answers.jsonl" ] && [ ! -e "$d/running.pid" ] && grep -q '"finished"' "$d/meta.json" 2>/dev/null
 }
 
-cost() { # <mundo> <label> — o que a ronda custou, na linha do fim
-  python3 - "runs/fb2/$1/$2" <<'EOF'
+cost() { # <mundo> <label> — o que a ronda custou, na linha do fim e no registo versionado
+  python3 - "runs/fb2/$1/$2" "$ROOT" <<'EOF'
 import json, os, sys
-d = sys.argv[1]
+d, root = sys.argv[1], sys.argv[2]
 m = json.load(open(os.path.join(d, "meta.json"), encoding="utf-8"))
 rows = [json.loads(l) for l in open(os.path.join(d, "answers.jsonl"), encoding="utf-8") if l.strip()]
 cut = sum(1 for r in rows if r.get("capped"))
-saves = sum(1 for r in rows for _ in (r.get("saves") or []) if True)
+saves = sum(len(r.get("saves") or []) for r in rows)
 print(f"{len(rows)} respostas · {cut} cortadas · {saves} saves · "
       f"commit {m.get('framepiCommit', '?')} · servidor {m.get('serverUptimeS', '?')} s")
+
+# Uma linha por ronda, num ficheiro versionado: quem chega daqui a 40 horas vê o que correu,
+# com que árvore e com que servidor, sem ter de abrir vinte `meta.json`.
+part = d.split(os.sep)                      # runs · fb2 · <mundo> · <ronda>
+out = os.path.join(root, "bench", "results", "1.1.1", "g-progress.tsv")
+head = ["world", "round", "answers", "cut", "saves", "framepiCommit", "benchCommit",
+        "serverUptimeS", "started", "finished"]
+new = not os.path.exists(out)
+row = [part[2], part[3], str(len(rows)), str(cut), str(saves),
+       str(m.get("framepiCommit", "?")), str(m.get("benchCommit", "?")),
+       str(m.get("serverUptimeS", "?")), str(m.get("started", "?")), str(m.get("finished", "?"))]
+with open(out, "a", encoding="utf-8") as f:
+    if new:
+        f.write("\t".join(head) + "\n")
+    f.write("\t".join(row) + "\n")
 EOF
 }
-
 round() { # <mundo> <label> <tree> <wanted HEAD>
   local w=$1 l=$2 t=$3 want=$4
   if finished "$w" "$l"; then
