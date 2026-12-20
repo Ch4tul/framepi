@@ -109,7 +109,7 @@ def main() -> int:
          "descrever uma árvore que nenhuma ronda correu.", ""]
 
     if missing:
-        L += ["## Rondas que faltam", ""]
+        L += ["## Rondas que faltam", "", "VEREDITO: NAO_DECIDIDO", ""]
         for w, r in missing:
             L.append(f"- `{wd(w)}/{r}` — sem `answers.jsonl`")
         L += ["", "**Veredicto: não decidido.** A régua conta mundos; um mundo a menos é a régua.", ""]
@@ -160,7 +160,10 @@ def main() -> int:
               f"({pct(pooled_aa['lo'])}): {'PASS' if c2 else 'FALHA'}", "",
               "**Veredito: " + ("PASS — sai, com a ressalva escrita."
                                 if (c1 and c2 and not missing) else
-                                "FAIL / não decidido — ver as linhas acima.") + "**", ""]
+                                "FAIL — ver as linhas acima.") + "**",
+              # uma linha só, para o cão de guarda e para quem vem depois de 40 horas:
+              # um `grep` não tem de adivinhar se o texto conta como decisão.
+              "VEREDITO: " + ("PASS" if (c1 and c2 and not missing) else "FAIL"), ""]
 
         L += ["## Proveniência de cada ronda", "",
               "| mundo | ronda | commit framepi | bench | servidor há | começou | acabou | pausado |",

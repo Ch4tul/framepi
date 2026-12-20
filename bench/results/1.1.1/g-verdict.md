@@ -15,8 +15,9 @@ descrever uma árvore que nenhuma ronda correu.
 
 ## Rondas que faltam
 
+VEREDITO: NAO_DECIDIDO
+
 - `fb2/A-en/framepi-110b` — sem `answers.jsonl`
-- `fb2/A-en/framepi-111c` — sem `answers.jsonl`
 - `fb2/B-pt/framepi-110b` — sem `answers.jsonl`
 - `fb2/B-pt/framepi-111c` — sem `answers.jsonl`
 - `fb2/C-ar/framepi-110b` — sem `answers.jsonl`
