@@ -54,25 +54,18 @@ def _merged(wname, runs, pool=False):
     return {k: sum(p[k] for p in per) / len(per) for k in keys}
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="")
-    ap.add_argument("--margin", type=float, default=0.03)
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("world", help="o mundo, ou vários separados por vírgula (C-ar,D-ja) para contar os dois juntos")
-    ap.add_argument("runs", nargs=4, help="A1 A2 B1 B2 — os dois primeiros de um lado, os outros dois do outro")
-    a = ap.parse_args()
-    global WD
-    runs, WD, wdir = a.runs, a.world, a.world
-    worlds = a.world.split(",")
-    pool = len(worlds) > 1
-    ga, gb = merged(worlds, runs[:2], pool) if pool else merged(worlds[0], runs[:2]), \
-             merged(worlds, runs[2:], pool) if pool else merged(worlds[0], runs[2:])
+def compare_groups(ga: dict, gb: dict, seed: int = 7) -> dict:
+    """O método do `framebench compare`, com um grupo a valer a média das rodadas do seu lado:
+    diferença por dimensão, todas as dimensões a pesarem o mesmo, bootstrap de 2 000 amostras a
+    reamostrar dentro de cada dimensão, intervalo nos percentis 50 e 1 949.
 
+    Está separado do `main` porque a fase G precisa do mesmo número para dois pares diferentes
+    (o A/A e o veredito) e os dois têm de sair do mesmo código — uma régua escrita duas vezes é
+    duas réguas. Devolve `da`, `db`, `lo`, `hi`, `res`, `dims`."""
     rows = defaultdict(list)
     for k in ga.keys() & gb.keys():
         rows[k[0]].append((ga[k], gb[k]))
-    rng = random.Random(a.seed)
+    rng = random.Random(seed)
     res = {}
     for d in DIMS:
         r = rows.get(d)
@@ -93,8 +86,26 @@ def main():
             s += sum(bb - aa for aa, bb in (rng.choice(r) for _ in r)) / len(r)
         boot.append(s / max(1, len(dims)))
     boot.sort()
-    lo, hi = boot[50], boot[1949]
-    verdict = "FAIL" if hi < 0 else "PASS" if lo > -a.margin else "INCONCLUSIVE"
+    return dict(da=da, db=db, lo=boot[50], hi=boot[1949], res=res, dims=dims)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="")
+    ap.add_argument("--margin", type=float, default=0.03)
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("world", help="o mundo, ou vários separados por vírgula (C-ar,D-ja) para contar os dois juntos")
+    ap.add_argument("runs", nargs=4, help="A1 A2 B1 B2 — os dois primeiros de um lado, os outros dois do outro")
+    a = ap.parse_args()
+    global WD
+    runs, WD, wdir = a.runs, a.world, a.world
+    worlds = a.world.split(",")
+    pool = len(worlds) > 1
+    ga, gb = merged(worlds, runs[:2], pool) if pool else merged(worlds[0], runs[:2]), \
+             merged(worlds, runs[2:], pool) if pool else merged(worlds[0], runs[2:])
+    c = compare_groups(ga, gb, a.seed)
+    res, dims, da, db, lo, hi = c["res"], c["dims"], c["da"], c["db"], c["lo"], c["hi"]
+    verdict = "FAIL" if c["hi"] < 0 else "PASS" if lo > -a.margin else "INCONCLUSIVE"
 
     L = [f"# média de duas rodadas: {wdir} · {' + '.join(runs[:2])} × {' + '.join(runs[2:])}", "",
          f"Overall {100 * da:.0f}% → {100 * db:.0f}%: **{100 * (db - da):+.1f} pontos "

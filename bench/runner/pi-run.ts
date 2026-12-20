@@ -420,6 +420,15 @@ if (!model) {
   process.exit(2);
 }
 
+/** how long the inference server has been up. A round that starts on a server restarted an hour
+ * ago is not comparable with one whose model never left RAM: the cache is warm or cold, and the
+ * first rounds pay for it. -1 says the process was not found. */
+function serverUptime(): number {
+  const r = spawnSync("bash", ["-c", 'p=$(pgrep -o -f llama-server) && ps -o etimes= -p "$p"'], { encoding: "utf8" });
+  const n = Number(String(r.stdout ?? "").trim());
+  return Number.isFinite(n) ? n : -1;
+}
+
 /**
  * G3 (15/12): every round records the commit of the tree its extension was read from, and the commit
  * of the bench itself. A round says `framepiVersion: 1.1.1` — which is true of six different trees in
@@ -454,6 +463,8 @@ const meta = {
     } catch { return "?"; }
   })() : null,
   started: new RealDate().toISOString(), transcript: flag("transcript"), cap: CAP,
+  serverUptimeS: serverUptime(),
+  note: opt("note", ""), // who launched this round, and with what: the driver writes "g:<world>:<label>"
 };
 writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 2));
 
