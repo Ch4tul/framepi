@@ -35,8 +35,18 @@ WORLDS=(A-en B-pt C-ar D-ja E-en F-pt G-ar H-ja I-en J-pt)
 
 SAY() { echo "== $* · $(date -u '+%Y-%m-%d %H:%M:%S')"; }
 
+busy() { # uma ronda viva? `runs/*/*/running.pid` não chega: os mundos do fb2 estão uma
+         #directoría mais fundo, e um pid de uma ronda rebentada não ocupa o servidor.
+  local p pid
+  for p in $(find runs -name running.pid 2>/dev/null); do
+    pid=$(cat "$p" 2>/dev/null)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 0
+  done
+  return 1
+}
+
 slot() { # um servidor, uma fila
-  while ls runs/*/*/running.pid >/dev/null 2>&1; do sleep 60; done
+  while busy; do sleep 60; done
   while [ -e runs/PAUSE ]; do SAY "runs/PAUSE existe — o slot é de quem pergunta"; sleep 120; done
 }
 
