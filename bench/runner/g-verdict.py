@@ -73,8 +73,12 @@ def meta(w: str, r: str) -> dict:
 
 def pair(worlds: list, a_runs: list, b_runs: list, seed: int) -> dict:
     if len(worlds) > 1:
-        ga = mc.merged(worlds, a_runs, True)  # each side: its own rounds, pooled across worlds
-        gb = mc.merged(worlds, b_runs, True)
+        # `merged` takes a path under runs/, so the fb2 prefix goes in here too: passing bare
+        # names makes it score the framebench-1 worlds that live at runs/A-en — which exist,
+        # which is worse than an error: it returns a number.
+        names = [wd(x) for x in worlds]
+        ga = mc.merged(names, a_runs, True)
+        gb = mc.merged(names, b_runs, True)
     else:
         ga = mc.merged(wd(worlds[0]), a_runs)
         gb = mc.merged(wd(worlds[0]), b_runs)
@@ -141,7 +145,7 @@ def main() -> int:
 
         pooled_aa = pair(have, [BASE_OLD, BASE_OLD], [BASE_NEW, BASE_NEW], a.seed)
         pooled_v = pair(have, [BASE_NEW, BASE_NEW], [CAND, CAND], a.seed)
-        L += ["", "## Os 10 mundos juntos", "",
+        L += ["", f"## Juntos: {len(have)} mundo(s) — a régua conta {len(have)} de {len(WORLDS)}", "",
               f"- **A/A**: {100 * pooled_aa['da']:.1f}% → {100 * pooled_aa['db']:.1f}% · "
               f"{pct(pooled_aa['db'] - pooled_aa['da'])} pontos "
               f"(95%: {pct(pooled_aa['lo'])} … {pct(pooled_aa['hi'])}) · "
