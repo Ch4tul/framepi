@@ -1488,3 +1488,32 @@ ficheiros nossos, privados.
 Prova da guarda, com ficheiros plantados em `/var/tmp`: uma frase do mundo → **recusa**
 (`/var/tmp/fp-copy.txt`); dois nomes inventados juntos → **recusa**; uma só colisão de
 substring → **deixa passar**; nada plantado → **deixa passar**. As quatro, a 22/12 00:34.
+
+## 22/12 01:44 UTC — pausa pedida; nada se perdeu
+
+Parado por pedido, com `touch runs/PAUSE`. A ronda em curso parou ao fim da pergunta que
+estava no ar (`PAUSE: ... waiting (01:44:20)`) e ficou à espera, viva, sem cortar pergunta a
+meio. O tempo parado é descontado (`pausedMs`), por isso as durações do `meta.json` continuam
+honestas.
+
+Onde está: `D-ja/framepi-110b` com `progress.json` = `{"day":21,"mid":true}` e `daystart.json`
+daquele dia — 22 dias vividos, 229 linhas de `ingest.jsonl`. Ao relançar, retoma no dia 21 e
+re-vive só esse dia a partir do instantâneo gravado; os 20 dias anteriores não se tocam.
+
+Estado da campanha: **8 rondas terminadas** (A-en 111c/110b/`q-search-b`, B-pt 110b/111c,
+C-ar 111c/110b/`q-search-b`), **15 por correr** (D-ja 110b a meio + D-ja 111c + D-ja
+`q-search-b` + E–J × 2). À média medida (1,35 h por ronda; `q-search-b` 2,05 h) são ~21 h de
+fila, com a guarda nova a custar ~1,5 min por ronda.
+
+Para voltar a_startar_, daqui a umas horas ou uns dias:
+
+    cd /root/framepi
+    rm runs/PAUSE                  # a ronda viva continua em ~2 s; o driver e o cão seguem-se
+    pgrep -af "pi-run|g-drive"     # se não estiver NINGUÉM vivo: bash runs/g-drive.sh
+    cat runs/g-drive.gate 2>/dev/null   # se existir, a campanha está parada por um motivo escrito
+
+O driver salta rondas terminadas e retoma as parciais; o cão (`runs/g-watch.sh`, 3658) não
+lança nada enquanto `runs/PAUSE` existir e não relança nunca com `g-drive.gate` escrito.
+Para ler quando se voltar: `runs/g-drive.log` (cada ronda e o que custou),
+`bench/results/1.1.1/g-progress.tsv` (uma linha por ronda), `bench/results/1.1.1/g-verdict.md`
+(o `VEREDITO:` sai sozinho no fim).
