@@ -4,6 +4,11 @@
 #
 #   · relança o driver se ele morrer com rondas por correr — o driver salta rondas
 #     terminadas e pára à primeira falha, por isso relançar é continuar, não repetir;
+#   · NUNCA relança com `runs/g-drive.gate` escrito: um portão (o guarda do sandbox, três
+#     tentativas numa ronda) é uma resposta, não uma morte. Foi isto que faltou: em D-ja o
+#     guarda recusou a mesma ronda 74 vezes e o cão relançou 73, porque ver o driver morto
+#     com rondas por acabar era, para este script, sempre "continua". Catorze horas de GPU
+#     e nenhuma pergunta feita ao modelo.
 #   · não relança se `runs/PAUSE` existir (o slot é de quem pergunta), se o veredito
 #     estiver decidido, ou se o motivo da morte for a campanha ter acabado;
 #   · se o servidor não responder, espera em vez de rebentar contra ele de dez em dez
@@ -53,6 +58,11 @@ while [ "$(date +%s)" -lt "$STOP_AT" ]; do
     sleep 600
     continue
   fi
+  if [ -s runs/g-drive.gate ]; then
+    SAY "PORTÃO: $(cat runs/g-drive.gate) — não relanço; arranja o motivo e apaga o ficheiro"
+    sleep 1800
+    continue
+  fi
   if round_alive; then
     if ! find runs/fb2 -name ingest.jsonl -newermt '-120 minutes' 2>/dev/null | grep -q .; then
       SAY "AVISO: ronda viva mas sem escrever há 120 min ($(find runs/fb2 -name running.pid | head -1))"
@@ -69,7 +79,14 @@ while [ "$(date +%s)" -lt "$STOP_AT" ]; do
       sleep 1800
       continue
     fi
-    SAY "driver morto com rondas por correr — relanço"
+    n=$(( $(cat runs/g-watch.count 2>/dev/null || echo 0) + 1 ))
+    if [ "$n" -gt 40 ]; then
+      SAY "já relancei $n vezes — alguma coisa não é um acidente; durmo 1 h em vez de martelar"
+      sleep 3600
+      continue
+    fi
+    echo "$n" > runs/g-watch.count
+    SAY "driver morto com rondas por correr — relanço (lançamento $n)"
     (setsid nohup bash runs/g-drive.sh >/dev/null 2>&1 &)
     sleep 120
   fi

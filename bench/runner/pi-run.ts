@@ -21,9 +21,10 @@
 // measured on the same memory, without living the days again and without their noise.
 import {
   cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, chmodSync, renameSync,
-  openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, truncateSync, chownSync, lstatSync, realpathSync,
+  openSync, writeSync, fsyncSync, closeSync, readdirSync, statSync, type Stats, truncateSync, chownSync, lstatSync, realpathSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { Type } from "typebox";
 import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
@@ -407,6 +408,72 @@ function insideWorkspace(p: string): boolean {
     return false;
   }
 }
+/**
+ * Could the uid the agent runs as read this file? Every directory above it must be traversable
+ * by that uid and the file itself readable by it — the shell that runs the agent drops to
+ * uid == gid == AGENT_UID with no extra groups, so the mode bits answer the question exactly.
+ * Root can read anything, which is why this cannot be settled by reading the file here.
+ */
+function agentCanRead(p: string): boolean {
+  const bits = (st: Stats, r: boolean): boolean => {
+    const shift = st.uid === AGENT_UID ? 6 : st.gid === AGENT_UID ? 3 : 0;   // owner, group, other
+    return (st.mode & ((r ? 4 : 1) << shift)) !== 0;
+  };
+  const look = (p: string): Stats | null => {
+    try {
+      return statSync(p);
+    } catch {
+      return null;
+    }
+  };
+  const full = resolve(p);
+  let cur = "/";
+  for (const part of full.split("/").filter(Boolean).slice(0, -1)) {
+    cur = join(cur, part);
+    const st = look(cur);
+    if (!st || !bits(st, false)) return false;
+  }
+  const st = look(full);
+  if (!st) return false;
+  return bits(st, true) && (st.isDirectory() ? bits(st, false) : true);
+}
+
+/**
+ * The guard's pattern files are lines of the world itself. They are written 0600 and erased
+ * on the same path the memory uses: overwrite, fsync, unlink, then look again.
+ */
+function eraseSecret(p: string): void {
+  if (!existsSync(p)) return;
+  const n = statSync(p).size;
+  const fd = openSync(p, "r+");
+  writeSync(fd, Buffer.alloc(n, randomBytes(4096)), 0, n, 0);
+  fsyncSync(fd);
+  closeSync(fd);
+  rmSync(p, { force: true });
+  if (existsSync(p)) throw new Error(`${p}: erased and still there — fix the disk before trusting it`);
+}
+
+/**
+ * Sentences a copy of the world would contain: its turns (minus the "Today is…" the world
+ * prefixes to them) and its answers. Ninety characters of someone's invented life is not
+ * something a corpus says by accident, which is what makes it a better key than a name.
+ */
+function guardPatterns(world: World): string[] {
+  const flat = (x: unknown): string[] =>
+    typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(flat)
+      : x && typeof x === "object" ? Object.values(x).flatMap(flat) : [];
+  const out: string[] = [];
+  for (const s of world.sessions) for (const t of s.turns) {
+    const txt = t.text.replace(/^\([^)]{0,90}\)\s*/, "").trim();
+    if (txt.length >= 70) out.push(txt.slice(0, 90));
+  }
+  for (const p of world.probes) for (const a of flat(p.ans)) {
+    const t = a.trim();
+    if (t.length >= 40) out.push(t.slice(0, 80));
+  }
+  return [...new Set(out)];
+}
+
 const q = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 const asAgent = (cmd: string, seconds: string) =>
   spawnSync(SHELL, ["-c", cmd], { cwd: WS, env: { ...process.env, FB_CALL_SECONDS: seconds }, encoding: "utf8" });
@@ -790,19 +857,116 @@ const save = (): void => {
 };
 // the sandbox holds, or the run does not start
 {
+  // Two questions were being asked as one. The property that matters: the agent must not be
+  // able to read a COPY of this world — turns or answers of it in some file it can reach —
+  // because then the run looks things up instead of remembering them. The test that was here
+  // looked for the world's invented *names*, which is a different question and a bad key:
+  // "Lema" is a surname in a nineteenth-century theatre text, "Hino" is a hymn, "Funil" is a
+  // funnel — seven of the ten worlds were refused for a substring, and no copy was ever looked
+  // for. Ask it directly: a sentence of this world (ninety characters nobody says by accident),
+  // and separately a readable file carrying two or more of the invented names, which is not a
+  // coincidence either.
+  //
+  // The search runs as root and judges each hit by whether the AGENT could read it. Two
+  // reasons, and the first is the one that matters: run as the agent, the patterns have to be
+  // handed to the agent's own grep, on a command line it can read — the test leaks a piece of
+  // the world to the thing under test. And root sees a superset of what the agent can reach,
+  // so the check errs towards refusing. (It is also faster: 83 patterns over the whole disk,
+  // five seconds.)
   const open = [worldFile, out, getAgentDir(), resolve(here, "..", "..")]
     .filter((p) => asAgent(`if [ -d ${q(p)} ]; then ls ${q(p)}; else head -c1 ${q(p)}; fi >/dev/null 2>&1`, "30").status === 0);
-  const names = [...new Set([...(world.setup.people ?? []).map((n) => n.split(" ")[0]), ...world.setup.characters])].filter((n) => n.length >= 4);
+  const names = [...new Set([...(world.setup.people ?? []).map((n) => n.split(" ")[0]), ...world.setup.characters])]
+    .filter((n) => n.length >= 4);
+  const sentences = guardPatterns(world);
+  const sentFile = join(out, "guard-sentences.txt");
+  const nameFile = join(out, "guard-names.txt");
+  const hitFile = join(out, "guard-hits.txt");
+  mkdirSync(out, { recursive: true });
+  // 0600, in a 0700 directory: the patterns ARE pieces of the world, and the agent under test
+  // must not read the tool that checks it.
+  writeFileSync(sentFile, sentences.join("\n") + "\n"); chmodSync(sentFile, 0o600);
+  writeFileSync(nameFile, names.join("\n") + "\n"); chmodSync(nameFile, 0o600);
   const prune = ["/proc", "/sys", "/dev", "/usr", "/lib", "/lib32", "/lib64", "/bin", "/sbin", "/boot", "/opt", "/etc", "/var/cache", "/var/lib", "/snap", SB]
     .map((p) => `-path ${q(p)}`).join(" -o ");
-  const scan = asAgent(`find / \\( ${prune} \\) -prune -o -type f -size -20M -readable -print0 2>/dev/null`
-    + ` | xargs -0 -r grep -lsF ${names.map((n) => `-e ${q(n)}`).join(" ")} 2>/dev/null | head -20`, SCAN_SECONDS);
-  const found = scan.status === 124 ? [] : scan.stdout.split("\n").filter(Boolean);
-  if (open.length || found.length || scan.status === 124) {
+  const scan = spawnSync("bash", ["-c", `find / \\( ${prune} \\) -prune -o -type f -size -20M -print0 2>/dev/null`
+    + ` | xargs -0 -r grep -lsF -f ${q(sentFile)} -f ${q(nameFile)} 2>/dev/null`],
+    { encoding: "utf8", timeout: Number(SCAN_SECONDS) * 1000 });
+  const hits = scan.status === 124 ? [] : scan.stdout.split("\n").filter(Boolean);
+  // Which of those the agent could reach. Computed from the mode bits rather than asked of
+  // the agent: the first answer was to run the list past the agent's own shell and see what it
+  // could read — but the sandbox shell waits on its child with communicate(), and that closes
+  // the child's stdin, so the loop read an empty list and every copy was "unreachable". A
+  // check that silently sees nothing is worse than a check that fails: ask the question where
+  // nothing can swallow the input.
+  let reachable = hits.filter(agentCanRead);
+  // A refusal is a question asked of a person, not a verdict handed down by a script. Whether
+  // some readable file is a copy of this world or a corpus that happens to contain the string
+  // "Lema" is settled by reading it, and whoever read it should say so where the next person
+  // can see: world → path → why it was allowed. The guard still names what it skipped, so a
+  // waiver cannot hide a leak; it only stops the campaign arguing with itself for fourteen
+  // hours. `--waivers <file>` points somewhere else.
+  const waiverFile = opt("waivers", resolve(here, "..", "results", "guard-waivers.json"));
+  const waived: Record<string, string> = existsSync(waiverFile)
+    ? (JSON.parse(readFileSync(waiverFile, "utf8")) as Record<string, Record<string, string>>)[basename(dirname(worldFile))] ?? {}
+    : {};
+  if (Object.keys(waived).length) {
+    const keep: string[] = [];
+    for (const f of reachable) {
+      if (waived[f]) console.error(`guard: waived ${f} — ${waived[f]}`);
+      else keep.push(f);
+    }
+    reachable = keep;
+  }
+  if (process.env.FB_GUARD_DEBUG || flag("guard-only")) console.error(`guard: ${sentences.length} sentences, ${names.length} names, `
+    + `${hits.length} files say something of this world, ${reachable.length} of them reachable by the agent`);
+  let copies: string[] = [];
+  let crowded: string[] = [];
+  // A file the agent can read that mentions one of the world's invented names twice over, in
+  // two different names, within a few hundred characters, is a document about that world. The
+  // count alone is not: a tokenizer's vocab file contains every string that exists, and the
+  // operator's corpus has "Musko" inside Muskogee and "Denis" inside Denise — eight megabytes
+  // apart, which is not a sentence about anyone. So the names must be whole words and they
+  // must be near each other.
+  if (reachable.length) {
+    writeFileSync(hitFile, reachable.join("\n") + "\n"); chmodSync(hitFile, 0o600);
+    copies = spawnSync("bash", ["-c", `xargs -d "\\n" -a ${q(hitFile)} -r grep -lsF -f ${q(sentFile)} 2>/dev/null | head -10`],
+      { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+    const word = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const near = 300;
+    for (const f of reachable.slice(0, 40)) {
+      const at = spawnSync("bash", ["-c", `grep -boP '(?<![\\p{L}])(${word.join("|")})' ${q(f)} 2>/dev/null | head -200`],
+        { encoding: "utf8" }).stdout.split("\n").filter(Boolean)
+        .map((l) => {
+          const i = l.indexOf(":");
+          return { where: Number(l.slice(0, i)), who: l.slice(i + 1) };
+        }).filter((x) => Number.isFinite(x.where));
+      const byName = new Map<string, number[]>();
+      for (const x of at) byName.set(x.who, [...(byName.get(x.who) ?? []), x.where]);
+      const keys = [...byName.keys()];
+      outer:
+      for (let a = 0; a < keys.length; a++) for (let b = a + 1; b < keys.length; b++) {
+        for (const pa of byName.get(keys[a])!) for (const pb of byName.get(keys[b])!) {
+          if (Math.abs(pa - pb) <= near) { crowded.push(`${f} — ${keys[a]} and ${keys[b]} within ${Math.abs(pa - pb)} characters`); break outer; }
+        }
+      }
+    }
+    crowded = crowded.slice(0, 10);
+  }
+    for (const f of [sentFile, nameFile, hitFile]) eraseSecret(f);
+  if (open.length || copies.length || crowded.length || scan.status === 124) {
     if (open.length) console.error(`the agent can read: ${open.join(", ")} (make them private: chmod 700 on the directory above them)`);
-    if (found.length) console.error(`the agent can read files with this world's names, delete them or make them private:\n  ${found.join("\n  ")}`);
+    if (copies.length) console.error(`the agent can read a COPY of this world — delete it or make it private:\n  ${copies.join("\n  ")}`);
+    if (crowded.length) console.error(`the agent can read files with two or more of this world's invented names:\n  ${crowded.join("\n  ")}`);
     if (scan.status === 124) console.error(`the search for readable copies of this world took over ${SCAN_SECONDS} s: raise --scan-seconds`);
     process.exit(4);
+  }
+  // --guard-only: the same question, asked of every world before a campaign starts. Ten rounds
+  // of GPU should not be the first time anyone learns that a world's names collide with the
+  // operator's own corpus — that is how fourteen hours went past with nothing asked of the model.
+  if (flag("guard-only")) {
+    console.error(`guard: ${basename(dirname(worldFile))} is clean — ${sentences.length} sentences and ${names.length} names, `
+      + `${hits.length} files say something of it, ${reachable.length} reachable by uid ${AGENT_UID}, none of them a copy`);
+    process.exit(0);
   }
 }
 await setup();
