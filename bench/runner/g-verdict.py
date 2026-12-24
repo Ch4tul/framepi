@@ -157,17 +157,22 @@ def main() -> int:
 
         c1 = fell >= 8
         c2 = pooled_v["lo"] >= pooled_aa["lo"]
+        # Uma régua que conta mundos não decide com meia dúzia deles. Escrever FAIL com
+        # rondas em falta é a pior coisa que este script pode fazer: "FAIL" é uma conclusão,
+        # e quem chega daqui a 40 horas não vai abrir a tabela para ver que só havia 3 mundos.
+        decided = not missing and len(have) >= len(WORLDS)   # `--worlds` com sub-conjunto é leitura, não decisão
         L += ["## Os dois critérios", "",
-              f"1. cortadas caem em ≥ 8 de {len(have)} mundos: **{fell} caíram** — "
-              f"{'PASS' if c1 else 'FALHA'}",
+              f"1. cortadas caem em ≥ 8 de {len(WORLDS)} mundos: **{fell} caíram** "
+              f"({len(have)} corridos) — {'PASS' if c1 else ('ainda não decide' if not decided else 'FALHA')}",
               f"2. ponta de baixo do veredito ({pct(pooled_v['lo'])}) ≥ ponta de baixo do A/A "
               f"({pct(pooled_aa['lo'])}): {'PASS' if c2 else 'FALHA'}", "",
-              "**Veredito: " + ("PASS — sai, com a ressalva escrita."
-                                if (c1 and c2 and not missing) else
-                                "FAIL — ver as linhas acima.") + "**",
+              "**Veredito: " + ("PASS — sai, com a ressalva escrita." if (c1 and c2 and decided)
+                                else ("ainda não decidido: faltam rondas, e a régua conta mundos."
+                                      if not decided else "FAIL — ver as linhas acima.")) + "**",
               # uma linha só, para o cão de guarda e para quem vem depois de 40 horas:
               # um `grep` não tem de adivinhar se o texto conta como decisão.
-              "VEREDITO: " + ("PASS" if (c1 and c2 and not missing) else "FAIL"), ""]
+              "VEREDITO: " + ("PASS" if (c1 and c2 and decided)
+                              else ("NAO_DECIDIDO" if not decided else "FAIL")), ""]
 
         L += ["## Proveniência de cada ronda", "",
               "| mundo | ronda | commit framepi | bench | servidor há | começou | acabou | pausado |",

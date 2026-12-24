@@ -17,22 +17,22 @@ descrever uma árvore que nenhuma ronda correu.
 
 | mundo | grupos | A/A B−A (95%) | veredito B−A (95%) | cortadas trás → frente | caiu? |
 |---|--:|---|---|---|---|
-| A-en | 232 | +3.8 (-1.7 … +9.5) | +0.9 (-4.5 … +6.1) | 6 → 1 (282 / 282 respostas) | sim |
-| B-pt | 232 | -2.6 (-8.6 … +3.2) | +5.8 (+0.1 … +11.7) | 16 → 2 (282 / 282 respostas) | sim |
-| C-ar | 232 | -1.8 (-7.3 … +3.7) | +10.1 (+3.1 … +16.8) | 45 → 8 (282 / 282 respostas) | sim |
+| A-en | 232 | +3.8 (-1.8 … +9.1) | +0.9 (-4.4 … +6.2) | 6 → 1 (282 / 282 respostas) | sim |
+| B-pt | 232 | -2.6 (-8.7 … +3.7) | +5.8 (-0.3 … +12.1) | 16 → 2 (282 / 282 respostas) | sim |
+| C-ar | 232 | -1.8 (-7.3 … +3.7) | +10.1 (+2.9 … +16.5) | 45 → 8 (282 / 282 respostas) | sim |
 
 ## Juntos: 3 mundo(s) — a régua conta 3 de 10
 
-- **A/A**: 76.4% → 76.2% · -0.2 pontos (95%: -3.4 … +3.3) · 696 grupos
-- **Veredito**: 76.2% → 81.8% · +5.6 pontos (95%: +1.9 … +9.0) · 696 grupos
+- **A/A**: 76.4% → 76.2% · -0.2 pontos (95%: -3.7 … +3.2) · 696 grupos
+- **Veredito**: 76.2% → 81.8% · +5.6 pontos (95%: +2.0 … +9.2) · 696 grupos
 
 ## Os dois critérios
 
-1. cortadas caem em ≥ 8 de 3 mundos: **3 caíram** — FALHA
-2. ponta de baixo do veredito (+1.9) ≥ ponta de baixo do A/A (-3.4): PASS
+1. cortadas caem em ≥ 8 de 10 mundos: **3 caíram** (3 corridos) — ainda não decide
+2. ponta de baixo do veredito (+2.0) ≥ ponta de baixo do A/A (-3.7): PASS
 
-**Veredito: FAIL — ver as linhas acima.**
-VEREDITO: FAIL
+**Veredito: ainda não decidido: faltam rondas, e a régua conta mundos.**
+VEREDITO: NAO_DECIDIDO
 
 ## Proveniência de cada ronda
 
