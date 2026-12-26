@@ -54,14 +54,16 @@ def _merged(wname, runs, pool=False):
     return {k: sum(p[k] for p in per) / len(per) for k in keys}
 
 
-def compare_groups(ga: dict, gb: dict, seed: int = 7) -> dict:
+def compare_groups(ga: dict, gb: dict, seed: int = 7, drop: list | None = None) -> dict:
     """O método do `framebench compare`, com um grupo a valer a média das rodadas do seu lado:
     diferença por dimensão, todas as dimensões a pesarem o mesmo, bootstrap de 2 000 amostras a
     reamostrar dentro de cada dimensão, intervalo nos percentis 50 e 1 949.
 
     Está separado do `main` porque a fase G precisa do mesmo número para dois pares diferentes
     (o A/A e o veredito) e os dois têm de sair do mesmo código — uma régua escrita duas vezes é
-    duas réguas. Devolve `da`, `db`, `lo`, `hi`, `res`, `dims`."""
+    duas réguas. `drop` tira dimensões do placar conjunto (o "core" sem o M3) sem escrever
+    segunda régua: `res` continua a mostrá-las, só o conjunto as não conta. Devolve `da`, `db`,
+    `lo`, `hi`, `res`, `dims`."""
     rows = defaultdict(list)
     for k in ga.keys() & gb.keys():
         rows[k[0]].append((ga[k], gb[k]))
@@ -75,7 +77,7 @@ def compare_groups(ga: dict, gb: dict, seed: int = 7) -> dict:
         bs = sorted(sum(bb - aa for aa, bb in (rng.choice(r) for _ in r)) / len(r) for _ in range(2000))
         res[d] = dict(n=len(r), a=sum(aa for aa, _ in r) / len(r), b=sum(bb for _, bb in r) / len(r),
                       diff=diff, lo=bs[50], hi=bs[1949])
-    dims = [d for d in DIMS if d in res]
+    dims = [d for d in DIMS if d in res and d not in (drop or [])]
     da = sum(res[d]["a"] for d in dims) / max(1, len(dims))
     db = sum(res[d]["b"] for d in dims) / max(1, len(dims))
     boot = []
@@ -95,29 +97,34 @@ def main():
     ap.add_argument("--margin", type=float, default=0.03)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("world", help="o mundo, ou vários separados por vírgula (C-ar,D-ja) para contar os dois juntos")
+    ap.add_argument("--drop", default="", help="dimensões fora do placar core, separadas por vírgula (M3)")
     ap.add_argument("runs", nargs=4, help="A1 A2 B1 B2 — os dois primeiros de um lado, os outros dois do outro")
     a = ap.parse_args()
     global WD
     runs, WD, wdir = a.runs, a.world, a.world
     worlds = a.world.split(",")
     pool = len(worlds) > 1
+    drop = [x for x in a.drop.split(",") if x]
     ga, gb = merged(worlds, runs[:2], pool) if pool else merged(worlds[0], runs[:2]), \
              merged(worlds, runs[2:], pool) if pool else merged(worlds[0], runs[2:])
-    c = compare_groups(ga, gb, a.seed)
+    c = compare_groups(ga, gb, a.seed, drop)
     res, dims, da, db, lo, hi = c["res"], c["dims"], c["da"], c["db"], c["lo"], c["hi"]
     verdict = "FAIL" if c["hi"] < 0 else "PASS" if lo > -a.margin else "INCONCLUSIVE"
 
     L = [f"# média de duas rodadas: {wdir} · {' + '.join(runs[:2])} × {' + '.join(runs[2:])}", "",
          f"Overall {100 * da:.0f}% → {100 * db:.0f}%: **{100 * (db - da):+.1f} pontos "
-         f"(95%: {100 * lo:+.1f} … {100 * hi:+.1f}, {sum(res[d]['n'] for d in dims)} grupos)**. "
-         f"Veredicto: **{verdict}**", "",
+         f"(95%: {100 * lo:+.1f} … {100 * hi:+.1f}, {sum(res[d]['n'] for d in dims)} grupos"
+         + (f", sem {', '.join(drop)}" if drop else "") + ")**. "
+         f"Veredicto: **{verdict}**"
+         + (f" — placar core sem {', '.join(drop)}; as dimensões excluídas continuam na tabela."
+            if drop else "") + ",", ""
          "Um grupo vale a média das duas rodadas do seu lado; sem mcnemar nem Holm, porque o resultado "
          "de um grupo deixa de ser 0/1. A margem é "
          f"{a.margin:.2f} — o que um sistema mostra contra si mesmo.", "",
          "| Dim | | grupos | A | B | B−A | 95% CI |", "|---|---|---|---|---|---|---|"]
-    for d in dims:
+    for d in [x for x in DIMS if x in res]:
         v = res[d]
-        L.append(f"| {d} | {report.NAMES.get(d, '')} | {v['n']} | "
+        L.append(f"| {d}{' · fora do core' if d in drop else ''} | {report.NAMES.get(d, '')} | {v['n']} | "
                  f"{100 * v['a']:.0f}% | {100 * v['b']:.0f}% | {100 * v['diff']:+.0f} | "
                  f"{100 * v['lo']:+.0f} … {100 * v['hi']:+.0f} |")
     L += ["", "PASS: a ponta de baixo do intervalo fica acima de −margem. FAIL: o intervalo inteiro "
