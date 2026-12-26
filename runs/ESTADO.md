@@ -1517,3 +1517,35 @@ lança nada enquanto `runs/PAUSE` existir e não relança nunca com `g-drive.gat
 Para ler quando se voltar: `runs/g-drive.log` (cada ronda e o que custou),
 `bench/results/1.1.1/g-progress.tsv` (uma linha por ronda), `bench/results/1.1.1/g-verdict.md`
 (o `VEREDITO:` sai sozinho no fim).
+
+## 26/12 21:20 UTC — G acabada: 23/23, `VEREDITO: PASS` nos três critérios
+
+A campanha fechou sozinha às 14:47 de 25/12 (`== G acabada` no `runs/g-drive.log`). Ficou
+~30 h à espera de alguém a olhá-la; não havia nada para vigiar — o cão viu `G acabada` e saiu.
+
+**Veredito (110b × 111c, 2320 grupos, os 10 mundos juntos):** 73,8% → 79,5% · **+5,7**
+(95% +3,6 … +7,7). O A/A do mesmo código duas vezes: 75,0% → 73,8% · −1,2 (95% −3,1 … +0,9).
+
+1. cortadas caem em ≥ 8 de 10 mundos → caíram em **10** (6→1, 16→2, 45→8, 62→15, 11→1,
+   18→1, 37→8, 71→12, 14→1, 18→1) — PASS
+2. ponta de baixo **+3,6** ≥ ponta de baixo do A/A **−3,1** — PASS
+3. `111c` acima do `search` (A-en, C-ar, D-ja juntos): 71,4% → 78,2% · **+6,9**
+   (95% +3,1 … +10,6) — PASS
+
+**Faltava o critério 3.** O plano tem três regras; o `g-verdict.py` avaliava duas e escrevia
+`VEREDITO: PASS`. Corrigido em `7b74d05`: agora avalia as três e a linha de máquina só sai
+quando a do `search` está escrita.
+
+**O que a média esconde:** o ganho vem de C-ar (+10,1), D-ja (+9,7) e H-ja (+17,2). A-en
+(+0,9), E-en (+1,2), G-ar (+2,8) estão dentro do ruído próprio; I-en fica em −0,8
+(95% −6,1 … +5,0) com as cortadas a caírem na mesma (14→1). Contra o `search`, o D-ja é
++0,5 (95% −6,7 … +8,0) — o que passa é o conjunto, não cada mundo.
+
+**Estado da máquina:** nada a correr; servidor livre; `runs/g-drive.gate` não existe.
+
+**O que o plano põe depois disto (`plans/plano-1.1.1-final.md`, "Depois do G3, só com o meu
+ok"):** (1) 1 h com raciocínio ligado nas perguntas que cortavam em C-ar/D-ja, diagnóstico
+apenas; (2) o release — subir a versão, tag `v1.1.1`, publicar, com as notas a dizerem contra
+que árvore foi medido (1.1.0 + A8 + A9) e qual é o tamanho do ruído; (3) o `g3-pack` parte 1
+(os compares, o tsv por ronda, as perdas da 1.1.1 por mundo com 3 sessões de perda, a árvore
+de aprendizado, o resultado da fase V, os `meta.json`).
