@@ -1549,3 +1549,31 @@ apenas; (2) o release — subir a versão, tag `v1.1.1`, publicar, com as notas 
 que árvore foi medido (1.1.0 + A8 + A9) e qual é o tamanho do ruído; (3) o `g3-pack` parte 1
 (os compares, o tsv por ronda, as perdas da 1.1.1 por mundo com 3 sessões de perda, a árvore
 de aprendizado, o resultado da fase V, os `meta.json`).
+
+## 26/12 23:55 UTC — pack parte 1 feito; hora de raciocínio corrida; nada em falta
+
+**Pack:** `bench/results/1.1.1/g-pack/` (28 entradas, 300 KB em `.tar.gz`), regenerável com
+`bash bench/results/1.1.1/scripts/g-pack.sh`. Contém os compares (veredito, A/A, 111c × média
+das duas 1.1.0, core sem M3), `numeros.tsv` (30 rondas × 16 colunas, com fechamentos),
+`arvores.tsv`, `perdas-<mundo>.md` + sessões, `classificacao.md`, `fase-v/`, `meta/` e um
+`LEIA-ME.md` com a ressalva escrita.
+
+**Três silêncios arrumados no caminho** (commit `2a228f7`): as ferramentas do pack estavam
+partidas pelo L1 (a raiz subia três níveis e caía em `bench/results` — entrou `scripts/repo.py`);
+o `g6-numbers` contava **zero fechamentos** porque procurava `export const NO_MORE` e em 1.1.1
+é um const de módulo; e as rondas nunca tinham sido pontuadas (`scores.jsonl` — 50 pontuações
+corridas). Ficam com a raiz velha, partidas: `b3-f4`, `g4-atoms`, `g4-report`, `g5a`,
+`g6b-compare`, `g6b-stamp`.
+
+**Hora de raciocínio** (`runs/fb2/<mundo>/r-think-*`, driver `runs/think-drive.sh`): 130
+perguntas cortadas, voltadas a perguntar sobre a memória da própria ronda, com thinking médio.
+Durou **1 h 28** (21:35 → 23:04), não as 5‑6 h que eu tinha estimado. Resultado em
+`g-pack/diagnostico-raciocinio.md`: **129 de 130 deixam de bater o tecto de 25 chamadas**,
+a mediana cai de 25 chamadas / 39‑52 s para **4‑5 chamadas / 12‑18 s**, e 76 passam a acertar —
+mas esse último número é um **tecto**, porque o `--replay` copia o `fp` com os notes que as
+outras perguntas do fim gravaram (88 no D‑ja, 119 no C‑ar); para medir o efeito do raciocínio
+sem memória emprestada era preciso um instantâneo da memória antes das perguntas do fim, e o
+runner só guarda `memory-mid`. Isso ficou no backlog.
+
+**Estado:** nada a correr, GPU livre, nenhum portão. Falta só o release (bump, `CHANGELOG`,
+tag `v1.1.1`, publicar), que é do dono.
