@@ -44,6 +44,11 @@ _spec.loader.exec_module(mc)  # main() is guarded; this only takes merged() and 
 
 WORLDS = ["A-en", "B-pt", "C-ar", "D-ja", "E-en", "F-pt", "G-ar", "H-ja", "I-en", "J-pt"]
 BASE_OLD, BASE_NEW, CAND = "framepi-110", "framepi-110b", "framepi-111c"
+# O terceiro critério pré-registrado: o `search` (bm25 + memory_search, sem framepi) é o que
+# qualquer agente apanha de graça, medido na mesma hora e nos mesmos mundos. Faltou aqui
+# durante uma campanha inteira: o ficheiro dizia PASS com dois critérios avaliados quando o
+# plano tinha três, e "PASS" lido por alguém não pergunta quantos critérios houve.
+SEARCH, SEARCH_WORLDS = "q-search-b", ["A-en", "C-ar", "D-ja"]
 
 
 def wd(w: str) -> str:
@@ -160,7 +165,8 @@ def main() -> int:
         # Uma régua que conta mundos não decide com meia dúzia deles. Escrever FAIL com
         # rondas em falta é a pior coisa que este script pode fazer: "FAIL" é uma conclusão,
         # e quem chega daqui a 40 horas não vai abrir a tabela para ver que só havia 3 mundos.
-        decided = not missing and len(have) >= len(WORLDS)   # `--worlds` com sub-conjunto é leitura, não decisão
+        decided = not missing and len(have) >= len(WORLDS)
+        search_ready = len([w for w in SEARCH_WORLDS if rows(w, SEARCH) and rows(w, CAND)]) == len(SEARCH_WORLDS)   # `--worlds` com sub-conjunto é leitura, não decisão
         L += ["## Os dois critérios", "",
               f"1. cortadas caem em ≥ 8 de {len(WORLDS)} mundos: **{fell} caíram** "
               f"({len(have)} corridos) — {'PASS' if c1 else ('ainda não decide' if not decided else 'FALHA')}",
@@ -170,9 +176,46 @@ def main() -> int:
                                 else ("ainda não decidido: faltam rondas, e a régua conta mundos."
                                       if not decided else "FAIL — ver as linhas acima.")) + "**",
               # uma linha só, para o cão de guarda e para quem vem depois de 40 horas:
-              # um `grep` não tem de adivinhar se o texto conta como decisão.
-              "VEREDITO: " + ("PASS" if (c1 and c2 and decided)
-                              else ("NAO_DECIDIDO" if not decided else "FAIL")), ""]
+              # um `grep` não tem de adivinhar se o texto conta como decisão. Quando o
+              # critério do `search` está para ser escrito, esta linha ainda não é decisão.
+              "" if search_ready else
+              ("VEREDITO: " + ("PASS" if (c1 and c2 and decided)
+                               else ("NAO_DECIDIDO" if not decided else "FAIL"))), ""]
+
+        # critério 3 — 111c acima do `search` nos três mundos juntos
+        have_s = [w for w in SEARCH_WORLDS if rows(w, SEARCH) and rows(w, CAND)]
+        if len(have_s) == len(SEARCH_WORLDS):
+            p3 = pair(have_s, [SEARCH], [CAND], a.seed)
+            c3 = p3["lo"] > 0
+            per3 = []
+            for w in have_s:
+                x = pair([w], [SEARCH], [CAND], a.seed)
+                per3.append(f"{w}: {pct(x['db'] - x['da'])} (95% {pct(x['lo'])} … {pct(x['hi'])}), "
+                            f"cortadas {cut(w, SEARCH)} → {cut(w, CAND)}")
+            L += ["", "## Critério 3 — contra o `search` (`q-search-b`, sem framepi)", "",
+                  f"- **`{CAND}` − `{SEARCH}`** em {', '.join(have_s)} juntos: "
+                  f"{100 * p3['da']:.1f}% → {100 * p3['db']:.1f}% · {pct(p3['db'] - p3['da'])} pontos "
+                  f"(95%: {pct(p3['lo'])} … {pct(p3['hi'])}) · "
+                  f"{sum(p3['res'][d]['n'] for d in p3['dims'])} grupos", "",
+                  *[f"- {x}" for x in per3], "",
+                  f"3. `{CAND}` fica acima do `search` (ponta de baixo > 0): "
+                  f"{'PASS' if c3 else 'FALHA'}", ""]
+        else:
+            c3 = None
+            L += ["", "## Critério 3 — contra o `search`", "",
+                  "- ainda sem as rondas todas: " + ", ".join(f"{w} sem `{SEARCH}`" for w in SEARCH_WORLDS
+                                                              if w not in have_s), ""]
+        if decided and c3 is not None:
+            L += ["## Os três critérios, juntos", "",
+                  f"1. cortadas caem em ≥ 8 de 10 mundos: {'PASS' if c1 else 'FALHA'}",
+                  f"2. ponta de baixo do veredito ≥ ponta de baixo do A/A: {'PASS' if c2 else 'FALHA'}",
+                  f"3. `{CAND}` acima do `search`: {'PASS' if c3 else 'FALHA'}", "",
+                  "**Veredito: " + ("PASS — sai, com a ressalva escrita; os três critérios passaram."
+                                    if (c1 and c2 and c3) else "FAIL — ver as linhas acima.") + "**",
+                  "VEREDITO: " + ("PASS" if (c1 and c2 and c3) else "FAIL"), ""]
+        elif c3 is None:
+            L += ["**A régua não decide enquanto faltar o critério do `search`** — ver acima.", "",
+                  "VEREDITO: NAO_DECIDIDO", ""]
 
         L += ["## Proveniência de cada ronda", "",
               "| mundo | ronda | commit framepi | bench | servidor há | começou | acabou | pausado |",
