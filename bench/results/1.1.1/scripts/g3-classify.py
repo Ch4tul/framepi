@@ -17,10 +17,13 @@ import argparse
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bench"))
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo import root
+ROOT = root(__file__)
+sys.path.insert(0, os.path.join(ROOT, "bench"))
 from framebench import report  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SYSTEMS = ["q-none", "q-bm25", "q-search", "q-full", "framepi-110", "framepi-111"]
 
 

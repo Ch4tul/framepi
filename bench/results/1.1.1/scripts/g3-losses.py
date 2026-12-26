@@ -18,9 +18,13 @@ import os
 import shutil
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo import root
+ROOT = root(__file__)
+sys.path.insert(0, os.path.join(ROOT, "bench"))
 def scores(w, r):
     d = {}
     for l in open(os.path.join(ROOT, "runs", "fb2", w, r, "scores.jsonl"), encoding="utf-8"):

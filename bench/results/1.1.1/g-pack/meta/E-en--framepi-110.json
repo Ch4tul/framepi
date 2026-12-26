@@ -1,0 +1,30 @@
+{
+  "bench": "framebench-2",
+  "seed": "E",
+  "lang": "en",
+  "system": "framepi",
+  "model": "avalon/qwen3.8-flash-next-avalon",
+  "thinking": "off",
+  "temperature": "0",
+  "framepi": "/root/fp-110/src/pi/extension.ts",
+  "project": "p:fb2180d2ad5f010b",
+  "replay": null,
+  "framepiVersion": "1.1.0",
+  "started": "2026-12-14T07:25:05.936Z",
+  "transcript": false,
+  "cap": {
+    "question": 24,
+    "turn": 60,
+    "tokens": 16000
+  },
+  "finished": "2026-12-14T08:26:43.724Z",
+  "answers": {
+    "n": 282,
+    "capped": 18,
+    "median_s": 4,
+    "mean_s": 7,
+    "max_s": 71
+  },
+  "paused_s": 0,
+  "bench_tag": "fb-2.0"
+}

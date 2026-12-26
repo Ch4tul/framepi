@@ -24,10 +24,13 @@ import statistics
 import sys
 from typing import Any
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bench"))
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo import root
+ROOT = root(__file__)
+sys.path.insert(0, os.path.join(ROOT, "bench"))
 from framebench import report  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # as rondas que interessam, na ordem em que fazem sentido ler
 ROUNDS = ["framepi-r110", "framepi-r110b", "framepi-r111q", "framepi-r111q2", "framepi-r111s",
           "framepi-r111a", "framepi-r111a2"]
@@ -45,12 +48,19 @@ def closing_line(extension=None):
             # 1.1.1 (A18b): o facto mora no `STOP` e as três linhas começam todas por ele — é o
             # marcador mais curto que nenhuma resposta de busca tem. O `NO_MORE` passou a ser um
             # template literal (`${STOP}: …`), que a expressão antiga, de aspas, já não apanhava.
-            stop = re.search(r'export const STOP = "([^"]+)"', src)
+            # `export` deixou de lá estar: em 1.1.1 o `NO_MORE` é um const de módulo em
+            # `src/core/recall.ts`, não uma exportação — a expressão antiga, com `export`,
+            # voltava None e o fechamento contava zero em todas as rondas, o que é pior do
+            # que um erro: é um número plausível errado.
+            stop = re.search(r'(?:export\s+)?const STOP = "([^"]+)"', src)
             if stop:
                 return stop.group(1)
-            m = re.search(r'export const NO_MORE = "([^"]+)"', src)
+            m = re.search(r'(?:export\s+)?const NO_MORE = "([^"]+)"', src)
             if m:
-                return m.group(1)
+                # as duas linhas do fechamento — a que nada encontrou e a que encontrou notas —
+                # começam com a mesma frase; o resto é o que muda. O que se procura na sessão
+                # é o começo partilhado, senão conta-se só metade dos fechamentos.
+                return m.group(1).split(":")[0].strip()
         except OSError:
             continue
     return None

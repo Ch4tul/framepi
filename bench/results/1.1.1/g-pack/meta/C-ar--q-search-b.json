@@ -1,0 +1,33 @@
+{
+  "bench": "framebench-2",
+  "seed": "C",
+  "lang": "ar",
+  "system": "search",
+  "model": "avalon/qwen3.8-flash-next-avalon",
+  "thinking": "off",
+  "temperature": "0",
+  "framepi": null,
+  "project": null,
+  "framepiCommit": null,
+  "benchCommit": "05319f6+untracked",
+  "replay": null,
+  "framepiVersion": null,
+  "started": "2026-12-21T06:47:48.889Z",
+  "transcript": false,
+  "cap": {
+    "question": 24,
+    "turn": 60,
+    "tokens": 16000
+  },
+  "serverUptimeS": 35382,
+  "note": "g:C-ar:q-search-b",
+  "finished": "2026-12-21T08:50:16.684Z",
+  "answers": {
+    "n": 282,
+    "capped": 26,
+    "median_s": 5,
+    "mean_s": 12,
+    "max_s": 142
+  },
+  "paused_s": 0
+}

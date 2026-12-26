@@ -1,0 +1,33 @@
+{
+  "bench": "framebench-2",
+  "seed": "H",
+  "lang": "ja",
+  "system": "framepi",
+  "model": "avalon/qwen3.8-flash-next-avalon",
+  "thinking": "off",
+  "temperature": "0",
+  "framepi": "/root/fp-110b/src/pi/extension.ts",
+  "project": "p:1817ca4567ca6940",
+  "framepiCommit": "da61fb3",
+  "benchCommit": "0b457ee-dirty",
+  "replay": null,
+  "framepiVersion": "1.1.0",
+  "started": "2026-12-25T06:02:56.359Z",
+  "transcript": false,
+  "cap": {
+    "question": 24,
+    "turn": 60,
+    "tokens": 16000
+  },
+  "serverUptimeS": 59255,
+  "note": "g:H-ja:framepi-110b",
+  "finished": "2026-12-25T07:57:07.470Z",
+  "answers": {
+    "n": 282,
+    "capped": 71,
+    "median_s": 6,
+    "mean_s": 16,
+    "max_s": 129
+  },
+  "paused_s": 0
+}

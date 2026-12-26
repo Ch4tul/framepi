@@ -22,10 +22,15 @@ import argparse
 import itertools
 import json
 import os
+
 import sqlite3
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo import root
+ROOT = root(__file__)
+sys.path.insert(0, os.path.join(ROOT, "bench"))
+
 W = ["A-en", "B-pt", "C-ar", "D-ja", "E-en", "F-pt", "G-ar", "H-ja", "I-en", "J-pt"]
 
 
