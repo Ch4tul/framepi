@@ -91,12 +91,14 @@ if (!opt("world") || !opt("out") || !modelId || !["framepi", "none", "bm25", "se
 
 type Turn = { text: string; events: number[]; task: { name: string; visit: number } | null };
 type Session = { day: number; date: string; turns: Turn[] };
-type Probe = { id: string; q: string; at: "mid" | "end"; persona?: string; lang?: string; plain?: boolean };
+type Probe = { id: string; q: string; at: "mid" | "end"; persona?: string; lang?: string; plain?: boolean,
+  ans?: unknown };   // `ans` é a resposta esperada: o guarda procura-a nos ficheiros legíveis
 const world = JSON.parse(readFileSync(worldFile, "utf8")) as {
   seed: string; lang: string; mid: number; ask: { mid: string; end: string }; sessions: Session[]; probes: Probe[];
   setup: { characters: string[]; people?: string[] }; instruction: Record<string, string>; head: Record<string, string>; version: string;
   notes?: Record<string, string>; instruction_plain?: Record<string, string>;
 };
+type World = typeof world;   // com nome, para as funções que recebem o mundo poderem dizê-lo
 
 // ---- the raw log: one entry per lived turn (what was said, answered and run). bm25 and full remember from it;
 // framepi's runs keep it too, for reading. A memory sees the days before the current one; the current day is in

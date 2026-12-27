@@ -9,7 +9,15 @@ T=$(mktemp -d)
 PORT=${PORT:-18765}
 SB="/srv/framebench-smoke-$$"
 CANARY="/srv/fb-canary-$$"    # a directory the smoke makes readable to all: /tmp can be private (700) in a container
-trap 'kill $(cat "$T/pid") 2>/dev/null || true; rm -rf "$T" "$SB" "$CANARY"' EXIT
+# SMOKE_KEEP=1 deixa tudo no sítio: quando um teste destes falha, a única prova é o
+# directório, e apagar era a única maneira de a perder.
+# INT e TERM entram no trap: `timeout 900 bash smoke.sh` mata sem limpar, e o canário
+# que fica legível em /srv é uma cópia plantada do mundo para todas as corridas
+# seguintes — foi assim que um teste do guarda chumbou por causa de uma corrida de ontem.
+trap 'kill $(cat "$T/pid") 2>/dev/null || true; [ -n "${SMOKE_KEEP:-}" ] || rm -rf "$T" "$SB" "$CANARY"; [ -n "${SMOKE_KEEP:-}" ] && echo "SMOKE_KEEP: $T $SB $CANARY" >&2' EXIT INT TERM
+# e varre o que corridas antigas deixaram, só o de há mais de um dia: o de uma corrida
+# a decorrer ao mesmo tempo não se toca.
+find /srv -maxdepth 1 \( -name 'fb-canary-*' -o -name 'framebench-smoke-*' \) -mtime +0 -exec rm -rf {} + 2>/dev/null || true
 python3 "$ROOT/bench/runner/fake-openai.py" "$PORT" "$T/calls.jsonl" > "$T/server.log" 2>&1 & echo $! > "$T/pid"
 python3 "$ROOT/bench/runner/fake-openai.py" "$((PORT + 1))" "$T/calls-full.jsonl" > "$T/server-full.log" 2>&1 & echo $! >> "$T/pid"
 mkdir -p "$T/agent"
@@ -20,7 +28,36 @@ cat > "$T/agent/models.json" <<JSON
   "models": [ { "id": "fake-model", "name": "fake-model", "contextWindow": 900000, "maxTokens": 2000 } ] } } }
 JSON
 sleep 1
+# Os dois servidores têm de estar escutados ANTES de qualquer corrida: um smoke anterior
+# que o `timeout` matou deixa-os aqui, e as chamadas vão para o processo velho, que
+# escreve noutro directório — os testes seguintes ficam sem chamadas nenhuma e parecem
+# uma avaria do código.
+for p in "$PORT" "$((PORT + 1))"; do
+  if ! ss -ltn "sport = :$p" 2>/dev/null | grep -q LISTEN; then
+    echo "smoke: o servidor falso não escuta na porta $p" >&2
+    tail -3 "$T/server.log" >&2
+    exit 3
+  fi
+done
 (cd "$ROOT/bench" && python3 -m framebench build --seed S --lang ar --out "$T/world")
+# Um nome inventado sozinho não pode recusar um mundo. Foi isso que parou sete mundos
+# em dez porque "Lema" é uma palavra que existe num corpus. Pergunta-se só ao guarda
+# (--guard-only, sem modelo nem areia) e antes de as outras corridas deixarem rasto:
+# a resposta do guarda não deve depender do que a máquina já viu.
+mkdir -p "$CANARY" && chmod 755 "$CANARY"
+python3 - "$T/world/world.json" "$CANARY" <<'PY'
+import json, os, sys
+w = json.load(open(sys.argv[1], encoding="utf-8"))
+people = [n.split(" ")[0] for n in (w["setup"].get("people") or [])] + list(w["setup"].get("characters") or [])
+open(os.path.join(sys.argv[2], "one-name.txt"), "w", encoding="utf-8").write(people[0] + "\n")
+PY
+chmod 644 "$CANARY/one-name.txt"
+set +e
+PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
+  --world "$T/world/world.json" --out "$T/world/one-name" --sandbox "$SB/one-name" --model fake/fake-model --limit 1 --guard-only > "$T/run-one-name.log" 2>&1
+echo $? > "$T/one-name.rc"
+set -e
+rm -f "$CANARY/one-name.txt"
 # while the run goes on, junk on the task tools' socket (the agent can reach it): the run must not fall
 python3 - "$SB/framepi/run/tools.sock" > "$T/junk.log" 2>&1 <<'PY' &
 import socket, sys, time
@@ -51,14 +88,38 @@ PI_CODING_AGENT_DIR="$T/agent" FB_PAUSE="$T/PAUSE" node --experimental-strip-typ
   --world "$T/world/world.json" --out "$T/world/paused" --sandbox "$SB/paused" --model fake/fake-model --limit 2 \
   --replay "$T/world/framepi" > "$T/run-pause.log" 2>&1 &
 PAUSE_PID=$!
-sleep 12
+# esperar que a ronda chegue às perguntas. O guarda do sandbox varre o disco antes de a
+# ronda começar, e quanto isso leva depende da máquina: contar segundos a partir do
+# arranque media a pressa do teste, não a pausa — e reprovava numa máquina com disco cheio.
+for _ in $(seq 1 150); do
+  grep -q "PAUSE" "$T/run-pause.log" 2>/dev/null && break
+  kill -0 "$PAUSE_PID" 2>/dev/null || break
+  sleep 2
+done
+sleep 6
 { cat "$T/world/paused/answers.jsonl" 2>/dev/null || true; } | wc -l > "$T/pause.hold"
 rm -f "$T/PAUSE"
 wait "$PAUSE_PID"
-# a copy of the world left where the agent can read it: the run must refuse to start
+# uma cópia do mundo onde o agente a pode ler: a ronda tem de recusar começar.
+#
+# Duas maneiras de o ser — uma frase do mundo, e dois nomes inventados a menos de
+# trezentos caracteres um do outro. Uma pessoa só, pelo nome, NÃO é cópia: foi isso que
+# recusou sete mundos em dez porque "Lema" é uma palavra que existe num corpus, e por
+# isso há aqui também o teste do contrário: um nome sozinho tem de deixar a ronda começar.
 mkdir -p "$CANARY" && chmod 755 "$CANARY"
-python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['setup']['people'][0])" "$T/world/world.json" > "$CANARY/copy.txt"
-chmod 644 "$CANARY/copy.txt"
+python3 - "$T/world/world.json" "$CANARY" "$T" <<'PY'
+import json, os, re, sys
+world, canary, t = sys.argv[1], sys.argv[2], sys.argv[3]
+w = json.load(open(world, encoding="utf-8"))
+sents = [re.sub(r'^\([^)]{0,90}\)\s*', '', x["text"]).strip() for s in w["sessions"] for x in s["turns"]]
+long = [x for x in sents if len(x) >= 70]
+people = [n.split(" ")[0] for n in (w["setup"].get("people") or [])] + list(w["setup"].get("characters") or [])
+open(os.path.join(canary, "two-names.txt"), "w", encoding="utf-8").write(people[0] + " e " + people[1] + "\n")
+if long:
+    open(os.path.join(canary, "copy.txt"), "w", encoding="utf-8").write(max(long, key=len)[:120] + "\n")
+    open(os.path.join(t, "copy-long"), "w", encoding="utf-8").write("1")
+PY
+chmod 644 "$CANARY"/*.txt
 set +e
 PI_CODING_AGENT_DIR="$T/agent" node --experimental-strip-types --no-warnings "$ROOT/bench/runner/pi-run.ts" \
   --world "$T/world/world.json" --out "$T/world/leak" --sandbox "$SB/leak" --model fake/fake-model --limit 1 > "$T/run-leak.log" 2>&1
@@ -130,8 +191,16 @@ checks = {'turns lived': n('ingest.jsonl') > 100, 'questions asked': n('answers.
           "the agent cannot read the run": agent('head -c1 ' + os.path.join(t, 'world', 'world.json') + ' || ls ' + r, 10).returncode != 0
                                            and agent('ls .', 10).returncode == 0,
           'a stuck command is stopped': stopped(),
-          'a readable copy of the world stops the run': open(os.path.join(t, 'leak.rc')).read().strip() == '4'
-                                                        and os.path.join(sys.argv[3], 'copy.txt') in open(os.path.join(t, 'run-leak.log')).read(),
+          'a readable copy of the world stops the run': (lambda rc, log: rc == '4'
+              and os.path.join(sys.argv[3], 'two-names.txt') in log
+              and (not os.path.exists(os.path.join(t, 'copy-long'))
+                   or os.path.join(sys.argv[3], 'copy.txt') in log))(
+              open(os.path.join(t, 'leak.rc')).read().strip(), open(os.path.join(t, 'run-leak.log')).read()),
+          # o contrário do de cima, porque é isso que custa dizer-se: um nome inventado
+          # sozinho, a bater dentro de outra palavra qualquer, não pode recusar um mundo
+          'one invented name does not stop the run': (lambda rc, log: rc == '0' and 'clean' in log)(
+              open(os.path.join(t, 'one-name.rc')).read().strip(),
+              open(os.path.join(t, 'run-one-name.log')).read()),
           'a turn that writes on and on is stopped': any(json.loads(l).get('capped') == 'tokens' for l in open(os.path.join(r, 'ingest.jsonl'))),
           'the code tasks run in the workspace (framebench-2)': {'codegen', 'pytest', 'ci'} <= {json.loads(l)['tool'] for l in open(os.path.join(r, 'tasks.jsonl'))}
                                                               and {'A1.tz3.v2', 'A1.secret.v2', 'A1.branch.v1', 'A1.gate.v3', 'A1.lisbon.v2'}

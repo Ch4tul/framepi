@@ -53,6 +53,14 @@ What lives in git is `golden/manifest.sha256` (the 24 hashes), `golden/index.tsv
 `golden/blocks.tsv`; the `.txt` files are 84 MB of generated text and are gitignored. The
 safety net for phase L is: run the tool, compare against the manifest.
 
+**The manifest moves for one reason.** Each transcript's last line prints the version the
+extension reports (`framepi 1.1.1 — <dir>/framepi/framepi.sqlite`), so a release re-freezes the
+24 hashes and nothing else may. When they move and the printed version did not change,
+behaviour changed — which is the finding, not the failure. Ask where: `diff` the old
+transcript against the new one. At the 1.1.1 release the 22 transcripts disagreed at byte
+3 761 733 of 3 762 105 and nowhere else: the only difference was `framepi 1.1.0` becoming
+`framepi 1.1.1`.
+
 `index.tsv` — per round: sessions, requests, blocks, recalls, remembers, closings, `after`,
 refused, `tool_results`, bytes. `blocks.tsv` — one row per request:
 `world session request chars facts rules results`.

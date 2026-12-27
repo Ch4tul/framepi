@@ -17,6 +17,10 @@ they matter.
 - **Outside content stays at arm's length.** What the agent read on the web is stored marked
   ⚠ and kept out of everything that comes back unasked: a rule a hostile page asked for does
   not reach the next session until a local run, or your own words, confirm it.
+- **It stops searching when searching is done.** Once a request has searched enough, the tool
+  says so and says what to do with what was found — answer from it, or say you don't know.
+  Without that line the agent searches until the harness stops it; with it, the questions cut
+  off mid-search fell in 10 of the 10 measured worlds (62 → 15, 71 → 12, 45 → 8).
 - **Nothing extra runs.** No second model, no network, no background process. It adds two
   tools and about 760 tokens of fixed instructions per request — the protocol block (407 tok,
   1 628 characters) and the two tool descriptions (349 tok), the same every time — so the prompt
@@ -129,21 +133,43 @@ A file that is not valid JSON is ignored, and `/framepi` says which file and why
 
 ## How well it works
 
-This package implements [spec 1.04](docs/spec-1.04.md): the text it sends into every request is
-[`docs/protocol-1.04.txt`](docs/protocol-1.04.txt), byte for byte. It changes only with a new
-spec version, and the release notes say when it does — a protocol change is a new spec version,
-not a fix, because it costs every reader's prompt cache.
+This package implements [spec 1.04](docs/spec-1.04.md) as amended by
+[spec 1.1.1](docs/spec-1.1.1.md), which keeps 1.04's behaviour and changes what the harness may
+act on alone. The text it sends into every request is still
+[`docs/protocol-1.04.txt`](docs/protocol-1.04.txt), byte for byte — 1.1.1 changed the tool
+answers, not the block every request pays for, because a protocol change is a new spec version
+and costs every reader's prompt cache.
 
 Every version is measured with **framebench** ([`bench/`](bench/README.md)): one test of 16 dimensions of memory —
 details, updates, multi-hop, facts asked in other words, other forms or another language, episodes, time, one person
 from every side, beliefs and rumours, role-play perspective, inference from a stated trait, learning from a tool that
-failed, preferences, abstention, provenance, retraction and interference — 235 questions per world plus tool tasks,
-in conversations that switch between two languages (English and Portuguese; Arabic and English; Japanese and English).
-The answers are computed by the same generator that wrote the conversations, so there is no answer key to get wrong
-and no judge; questions come in minimal pairs, so guessing does not pass. It runs on your machine with your model.
+failed, preferences, abstention, provenance, retraction and interference. In **framebench‑2** a world is 24 lived days
+and 282 questions, and the suite is ten worlds in four language pairs (English, Portuguese, Arabic, Japanese against
+English). The answers are computed by the same generator that wrote the conversations, so there is no answer key to get
+wrong and no judge; questions come in minimal pairs, so guessing does not pass. It runs on your machine with your model.
 
-Results for this version: *pending calibration* (per model: framepi side by side with the same agent with no memory,
-with BM25 over the raw log of past days, and with the whole log in context; tokens per question beside each).
+### Results for 1.1.1
+
+Measured on a local 12B‑class model at 4‑bit, temperature 0, ten worlds, three rounds per side, the rule for deciding
+written before the first round ran:
+
+| | the same code run twice (the noise floor) | 1.1.1 over 1.1.0 |
+|---|---|---|
+| overall score, ten worlds together | **−1,2** points (95% −3,1 … +0,9) | **+5,7** points (95% +3,6 … +7,7) |
+| questions cut off by the tool-call cap | — | fell in **10 of 10 worlds** (6→1, 16→2, 45→8, 62→15, 11→1, 18→1, 37→8, 71→12, 14→1, 18→1) |
+| against the same agent with BM25 + a search tool over its own log | — | **+6,9** points (95% +3,1 … +10,6), three worlds |
+
+The first row is the honest part: running the *same* code twice moves this test by about a point either way, and a gain
+smaller than that is this system measured against itself. Three worlds (A‑en +0,9, E‑en +1,2, G‑ar +2,8) sit inside
+that band and one (I‑en −0,8, 95% −6,1 … +5,0) is negative without being distinguishable; the gain is carried by the
+Arabic and Japanese worlds (+10,1, +9,7, +17,2). One dimension — role-play perspective — went down 6 points
+(95% −14 … +1), which is why the "core" score that drops it is reported next to the overall one (+5,8, 95% +4,0 …
++7,5). Cut-off questions are scored as answered without an answer, so the drop in cuts and the score gain are the same
+effect counted twice, not two results.
+
+Everything behind these numbers — what each world lost, the sessions where it lost it, the tool calls and seconds per
+question, and the release's own rule and its three criteria — is in
+[`bench/results/1.1.1/g-pack/`](bench/results/1.1.1/g-pack/LEIA-ME.md).
 
 How the design got here, before the bench existed, is in [`docs/spec-1.04.md`](docs/spec-1.04.md) and
 [`docs/note-1.04.md`](docs/note-1.04.md).

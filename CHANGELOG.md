@@ -3,7 +3,32 @@
 Numbers that appear here were measured on the machine they were written on; the command
 that measures them is named, so they can be checked rather than believed.
 
-## Unreleased (1.1.1)
+## 1.1.1 — 2026-12-27
+
+**What it was measured against, and what it cost.** The side behind is not the `v1.1.0` tag: it
+is the tree the behind-rounds actually ran (`8286ee3` plus the runner graft, committed as
+`bench/110b` at `da61fb3`). Ten worlds, three rounds per side, temperature 0, one local model,
+the decision rule written before the first round ran (three criteria, pre-registered):
+
+- overall, ten worlds together: **73,8% → 79,5%, +5,7 points (95% +3,6 … +7,7)**;
+- the same code run twice, to size the noise: **−1,2 (95% −3,1 … +0,9)** — anything inside that
+  band is this system against itself, and three worlds (A-en +0,9, E-en +1,2, G-ar +2,8) plus one
+  negative-but-indistinguishable world (I-en −0,8, 95% −6,1 … +5,0) live there. The gain is
+  carried by C-ar (+10,1), D-ja (+9,7) and H-ja (+17,2);
+- cut-off questions fell in **10 of 10 worlds**; cut-off questions score as answered-without-an-answer,
+  so that drop and the score gain are one effect counted twice;
+- against the same agent with BM25 + a search tool over its own log: **+6,9 (95% +3,1 … +10,6)**
+  in the three worlds where that arm was run (per-world D-ja is only +0,5, 95% −6,7 … +8,0);
+- role-play perspective (M3) went **down 6 points** (95% −14 … +1), which is why the core score
+  without it is reported beside the overall one (+5,8, 95% +4,0 … +7,5).
+
+Reproduced with `bash bench/results/1.1.1/scripts/g-pack.sh`; verdict, per-world losses, sessions,
+per-round costs and the release rule are in `bench/results/1.1.1/g-pack/`. One diagnostic ran
+afterwards and decides nothing: the 130 questions that had been cut, asked again over the memory
+the round left with reasoning on — **129 of 130 no longer hit the call cap** (median 25 calls and
+39–52 s → 4–5 calls and 12–18 s). Its hit rate is a ceiling, not a measurement: `--replay` copies
+the memory as the round left it, which includes notes the other end-phase questions wrote.
+
 
 - **A run runs out of searches and is handed what they found.** `framepi_recall` searches up to
   `C.recallBudget` (10) times **between two acts of work** — a user message, or a call to a tool that
@@ -119,6 +144,17 @@ that measures them is named, so they can be checked rather than believed.
   The Python reference left the tree for the tag; the results left the repository root; the CI is written once.
   Each step in and out of that section left the gold byte for byte identical, which is the only claim about the
   cleanup worth making.
+
+**The harness, too.** The bench's guard used to refuse a whole world because one invented name
+appeared somewhere readable — "Lema" is a word in a corpus, and seven of ten worlds refused for
+it while a watchdog relaunched the same refusal for fourteen hours. A file is now a copy when it
+holds a **sentence** of the world, or **two** of its invented names as whole words within 300
+characters of each other; one name alone is not a copy, and `bench/runner/smoke.sh` tests both
+sides of that, in that order. The gold manifest is re-frozen at the version this release prints
+(`docs/golden.md` says why that is the only thing allowed to move it). The smoke keeps its
+directory when `SMOKE_KEEP=1` and refuses to start when a previous smoke still holds the port,
+because calls going to a dead server's process look exactly like a code fault.
+
 
 ## 1.1.0 — 2026-12-02: the audit's fixes, and the user's own words
 
