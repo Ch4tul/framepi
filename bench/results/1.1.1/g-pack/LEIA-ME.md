@@ -86,6 +86,9 @@ Isto era do plano e não estava no pack. A régua é a do bench (`report.costs`,
   diagnóstico, não entra na régua; fica em `runs/fb2/<mundo>/r-think-*`.
 - Os braços `bm25` / `none` / `full`: só existem no A-en (e `bm25`/`none` no B-pt), de
   15‑16/12. A classificação entre sistemas só é honesta nos três mundos com `q-search-b`.
+- O **`q-search` antigo do B-pt** (16/12), que o plano lista como indicativo: tem **uma** ronda,
+  e o classificador do bench pede duas — `falta uma ronda`, diz ele, e tem razão. Os números
+  crus estão em `runs/fb2/B-pt/q-search/`; não entra em nenhuma tabela daqui.
 
 ## Regenerar
 
