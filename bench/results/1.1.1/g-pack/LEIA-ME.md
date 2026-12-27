@@ -38,7 +38,7 @@
 | `compares/g-verdict.md` | o veredito por mundo, o A/A, os três critérios, a proveniência de cada ronda |
 | `compares/g-progress.tsv` | uma linha por ronda: cortadas, saves, commit, servidor, horas |
 | `compares/g-vs-mean110.md`, `g-core-noM3.md`, `g-verdict-noM3.md` | 111c contra a média das duas 1.1.0; o placar core sem o M3 |
-| `numeros.tsv` | 30 rondas × 16 colunas: placar, placar sem cortadas, cortadas, **fechamentos e fechamentos certos**, segundos por pergunta (mediana/média/máxima), horas, FALSO_DESCONHECIDO |
+| `numeros.tsv` | 30 rondas × 22 colunas: placar, placar sem cortadas, cortadas, **fechamentos e fechamentos certos**, segundos por pergunta (mediana/média/máxima), horas, FALSO_DESCONHECIDO |
 | `arvores.tsv` | a árvore de aprendizado de cada ronda: notas, regras, pares duplicados, ramos fora do pai, novas, edições |
 | `perdas-<mundo>.md` | o que a 1.1.0 acertava e a 1.1.1 erra, pergunta a pergunta, com o tipo de erro |
 | `perdas-<mundo>-sessoes/` | as sessões dessas perguntas — o que o modelo realmente viu |
@@ -57,6 +57,28 @@
   mundos, não cada mundo.
 - Os **fechamentos** são novos: 0 nas rondas de trás, 13 a 94 perguntas por mundo na 1.1.1
   (`numeros.tsv`, colunas `closed`/`closed_ok`). É onde a queda das cortadas acontece.
+
+## Tokens por pergunta e por turno vivido
+
+Isto era do plano e não estava no pack. A régua é a do bench (`report.costs`, a mesma do
+`framebench table`), não uma conta à parte: seis colunas novas no `numeros.tsv` —
+`tok_q_in`/`tok_q_out`/`tok_q_cache` e `tok_turn_in`/`tok_turn_out`/`tok_turn_cache`.
+
+| ronda | frescos por pergunta (in / out) | lidos do cache | total por pergunta | total por turno vivido |
+|---|---|---|---|---|
+| `framepi-110` | 2 956 / 234 | 25 608 | 29 092 | 30 464 |
+| `framepi-110b` | 3 062 / 217 | 29 131 | 32 921 | 29 080 |
+| `framepi-111c` | 3 274 / 218 | 18 948 | **22 824** | 31 525 |
+
+- **o total lido por pergunta caiu 30,7%** (mediana 32 921 → 22 824), em **7 de 10** mundos;
+- os tokens **frescos** por pergunta subiram 7% em mediana: a 1.1.1 não pede menos texto novo,
+  pede menos voltas — o que desaparece é o acumulado das buscas repetidas, que é o cache;
+- por mundo subiu em C‑ar (36 368 → 37 853), F‑pt (22 922 → 24 662) e G‑ar (34 625 → 39 003);
+  desceu mais em J‑pt (34 523 → 16 546), I‑en (23 079 → 13 915) e H‑ja (57 061 → 37 641);
+- as instruções fixas de que o README fala (407 + 349 = **756 tokens**) são ~3% disto: o que a
+  1.1.1 mexe é no resto, e é por isso que o número se lê separado do placar;
+- **isto é custo, não qualidade**: os +5,7 pontos e estes tokens são eixos separados, e nenhum
+  se anula com o outro.
 
 ## O que NÃO está aqui
 

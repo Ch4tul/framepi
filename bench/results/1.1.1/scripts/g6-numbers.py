@@ -5,8 +5,12 @@
 
 Por ronda: o placar inteiro, o placar **sem as perguntas cortadas no teto** e quantas cortadas, quantos
 fechamentos do A18 dispararam e quantos deles saíram certos, chamadas por pergunta, segundos por
-pergunta (mediana, média, máximo) e os segundos passados com `runs/PAUSE` levantado, `FALSE_UNKNOWN` e
-as classes do I1.
+pergunta (mediana, média, máximo) e os segundos passados com `runs/PAUSE` levantado, `FALSE_UNKNOWN`,
+as classes do I1 e os **tokens** — por pergunta e por turno vivido, com o que veio do cache à parte.
+
+Os tokens vêm da régua do bench (`report.costs`), não de uma conta minha: são os mesmos números que
+o `framebench table` mostra. Separar o `cacheRead` é o que deixa ver se as instruções fixas de 760
+tokens estão mesmo a ser lidas do cache ou a ser pagas de cada vez.
 
 O placar é o do bench (`report.score_run` e `report.summarize`), não um parecido: é o mesmo número que
 sai em `framebench score` e nos compares. A linha do fechamento é lida de `src/core/recall.ts`, para
@@ -97,7 +101,8 @@ def ms_stats(path):
 
 
 HEAD = ["world", "round", "n", "overall", "no_capped", "capped", "closed", "closed_ok",
-        "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "hours", "FALSE_UNKNOWN", "I1 by class"]
+        "calls_q", "s_q_med", "s_q_mean", "s_q_max", "paused_s", "hours", "FALSE_UNKNOWN", "I1 by class",
+        "tok_q_in", "tok_q_out", "tok_q_cache", "tok_turn_in", "tok_turn_out", "tok_turn_cache"]
 
 
 def hours(meta):
@@ -145,7 +150,10 @@ def row(world, wdir, rundir, name, line):
     line = closing_line(meta.get("framepi")) or line
     items: Any = report.score_run(world, rundir)
     summ: Any = report.summarize(items)
-    cost: Any = (report.costs(rundir) or {}).get("question", {})
+    allcost: Any = report.costs(rundir) or {}
+    cost: Any = allcost.get("question", {})
+    turn: Any = allcost.get("ingest_turn", {})
+    tok = lambda c, k: f"{float(c.get(k) or 0.0):.0f}"
     ok = {it["id"]: bool(it["ok"]) for it in items}
     closed = closed_in(rundir, line)
     answers = os.path.join(rundir, "answers.jsonl")
@@ -157,7 +165,9 @@ def row(world, wdir, rundir, name, line):
             str(len(closed)), str(sum(1 for c in closed if ok.get(c))),
             f"{float(cost.get('tools') or 0.0):.2f}", str(st["median"]), str(st["mean"]), str(st["mx"]),
             str(meta.get("paused_s", 0)), hours(meta), str(fu),
-            ",".join(f"{k}:{v}" for k, v in sorted(i1.items(), key=lambda x: -x[1]))]
+            ",".join(f"{k}:{v}" for k, v in sorted(i1.items(), key=lambda x: -x[1])),
+            tok(cost, "input"), tok(cost, "output"), tok(cost, "cacheRead"),
+            tok(turn, "input"), tok(turn, "output"), tok(turn, "cacheRead")]
 
 
 def main():
