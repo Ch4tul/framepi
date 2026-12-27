@@ -1,5 +1,9 @@
 # Pack da fase G (parte 1) — 23/23 rondas, 25/12
 
+> **`entrega.md`** — o que aconteceu depois destas rondas: a 1.1.1 foi publicada (`fbd6dfe`,
+> `v1.1.1`, `framepi@1.1.1`), e `git diff b260094..fbd6dfe -- src` são 0 linhas: o código
+> publicado é exactamente o que aqui foi medido.
+
 ## O que foi medido, e contra quê
 
 - **Frente:** a árvore `111-rel` (`b260094`) — a candidata a `v1.1.1`.
